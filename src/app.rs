@@ -3,7 +3,14 @@ use rand::{
     rngs::ThreadRng,
 };
 use tui::widgets::ListState;
+use postgres::{Client, NoTls};
+//use postgres::types::Type;
+use std::error::Error;
 
+fn get_connection() -> Result<Client, Box<dyn Error>> {
+    let client = Client::connect("host=localhost user=mental dbname=postgres", NoTls)?;
+    return Result::Ok(client)
+}
 
 const LOGS: [(&str, &str); 26] = [
     ("Event1", "INFO"),
@@ -201,6 +208,7 @@ pub struct App<'a> {
     pub barchart: Vec<(&'a str, u64)>,
     pub servers: Vec<Server<'a>>,
     pub enhanced_graphics: bool,
+    pub pgclient: Client,
 }
 
 impl<'a> App<'a> {
@@ -211,6 +219,7 @@ impl<'a> App<'a> {
         let sin1_points = sin_signal.by_ref().take(100).collect();
         let mut sin_signal2 = SinSignal::new(0.1, 2.0, 10.0);
         let sin2_points = sin_signal2.by_ref().take(200).collect();
+        let pgconnection = get_connection().expect("Error connecting to posgresql");
         App {
             title,
             should_quit: false,
@@ -264,6 +273,7 @@ impl<'a> App<'a> {
                 },
             ],
             enhanced_graphics,
+            pgclient: pgconnection,
         }
     }
 

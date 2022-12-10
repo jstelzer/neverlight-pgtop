@@ -1,4 +1,5 @@
 use crate::app::App;
+use Vec;
 use tui::{
     backend::Backend,
     layout::{Constraint, Direction, Layout, Rect},
@@ -52,7 +53,7 @@ where
         .split(area);
     draw_gauges(f, app, cells[0]);
     draw_charts(f, app, cells[1]);
-    draw_text(f, cells[2]);
+    draw_text(f, app,  cells[2]);
 }
 
 fn draw_gauges<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
@@ -244,37 +245,27 @@ where
     }
 }
 
-fn draw_text<B>(f: &mut Frame<B>, area: Rect)
+fn draw_text<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
 where
     B: Backend,
 {
-    let text = vec![
-        Spans::from("This is a paragraph with several lines. You can change style your text the way you want"),
-        Spans::from(""),
-        Spans::from(vec![
-            Span::from("For example: "),
-            Span::styled("under", Style::default().fg(Color::Red)),
-            Span::raw(" "),
-            Span::styled("the", Style::default().fg(Color::Green)),
-            Span::raw(" "),
-            Span::styled("rainbow", Style::default().fg(Color::Blue)),
-            Span::raw("."),
-        ]),
-        Spans::from(vec![
-            Span::raw("Oh and if you didn't "),
-            Span::styled("notice", Style::default().add_modifier(Modifier::ITALIC)),
-            Span::raw(" you can "),
-            Span::styled("automatically", Style::default().add_modifier(Modifier::BOLD)),
-            Span::raw(" "),
-            Span::styled("wrap", Style::default().add_modifier(Modifier::REVERSED)),
-            Span::raw(" your "),
-            Span::styled("text", Style::default().add_modifier(Modifier::UNDERLINED)),
-            Span::raw(".")
-        ]),
-        Spans::from(
-            "One more thing is that it should display unicode characters: 10€"
-        ),
-    ];
+    let query = "SELECT S.pid,  age(clock_timestamp(), query_start),  usename,  query,  L.mode,  L.locktype,  L.granted
+                     FROM pg_stat_activity S
+                     inner join pg_locks L on S.pid = L.pid
+                     order by L.granted, L.pid DESC".to_owned();
+    let mut text = Vec::new();
+    text.push(Spans::from("pid | username | age | mode | locktype | granted".to_owned()));
+    for row in  app.pgclient.query(&query, &[]).expect("Unable to execute query") {
+        let username :String = row.get("usename");
+        let pid :i32  = row.get("pid");
+        let pid_str :String = pid.to_string();
+//        let age :String = row.get("age");
+        let mode :String = row.get("mode");
+        let locktype :String = row.get("locktype");
+        let granted :bool = row.get("granted");
+        text.push(Spans::from(format!("{} | {} | {} | {} | {} ", pid_str, username, mode, locktype, granted)));
+    }
+
     let block = Block::default().borders(Borders::ALL).title(Span::styled(
         "Footer",
         Style::default()
