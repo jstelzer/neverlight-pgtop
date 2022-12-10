@@ -2,7 +2,15 @@
 name = "pgtop"
 version = "0.1.0"
 edition = "2021"
-
+authors = ["Jason Stelzer <mental@neverlight.com>"]
+description = """
+A tui to monitor postgres
+"""
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
+tui = "0.19.0"
+crossterm = "0.25"
+argh = "0.1"
+postgres = "0.19.4"
+rand = "0.8"
