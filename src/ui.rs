@@ -14,7 +14,7 @@ use tui::{
 };
 
 pub fn draw<B: Backend>(f: &mut Frame<B>, app: &mut App) {
-    let chunks = Layout::default()
+    let cells = Layout::default()
         .constraints([Constraint::Length(3), Constraint::Min(0)].as_ref())
         .split(f.size());
     let titles = app
@@ -27,11 +27,11 @@ pub fn draw<B: Backend>(f: &mut Frame<B>, app: &mut App) {
         .block(Block::default().borders(Borders::ALL).title(app.title))
         .highlight_style(Style::default().fg(Color::Yellow))
         .select(app.tabs.index);
-    f.render_widget(tabs, chunks[0]);
+    f.render_widget(tabs, cells[0]);
     match app.tabs.index {
-        0 => draw_first_tab(f, app, chunks[1]),
-        1 => draw_second_tab(f, app, chunks[1]),
-        2 => draw_third_tab(f, app, chunks[1]),
+        0 => draw_first_tab(f, app, cells[1]),
+        1 => draw_second_tab(f, app, cells[1]),
+        2 => draw_third_tab(f, app, cells[1]),
         _ => {}
     };
 }
@@ -40,7 +40,7 @@ fn draw_first_tab<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
 where
     B: Backend,
 {
-    let chunks = Layout::default()
+    let cells = Layout::default()
         .constraints(
             [
                 Constraint::Length(9),
@@ -50,16 +50,16 @@ where
             .as_ref(),
         )
         .split(area);
-    draw_gauges(f, app, chunks[0]);
-    draw_charts(f, app, chunks[1]);
-    draw_text(f, chunks[2]);
+    draw_gauges(f, app, cells[0]);
+    draw_charts(f, app, cells[1]);
+    draw_text(f, cells[2]);
 }
 
 fn draw_gauges<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
 where
     B: Backend,
 {
-    let chunks = Layout::default()
+    let cells = Layout::default()
         .constraints(
             [
                 Constraint::Length(2),
@@ -84,7 +84,7 @@ where
         )
         .label(label)
         .ratio(app.progress);
-    f.render_widget(gauge, chunks[0]);
+    f.render_widget(gauge, cells[0]);
 
     let sparkline = Sparkline::default()
         .block(Block::default().title("Sparkline:"))
@@ -95,7 +95,7 @@ where
         } else {
             symbols::bar::THREE_LEVELS
         });
-    f.render_widget(sparkline, chunks[1]);
+    f.render_widget(sparkline, cells[1]);
 
     let line_gauge = LineGauge::default()
         .block(Block::default().title("LineGauge:"))
@@ -106,7 +106,7 @@ where
             symbols::line::NORMAL
         })
         .ratio(app.progress);
-    f.render_widget(line_gauge, chunks[2]);
+    f.render_widget(line_gauge, cells[2]);
 }
 
 fn draw_charts<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
@@ -118,32 +118,20 @@ where
     } else {
         vec![Constraint::Percentage(100)]
     };
-    let chunks = Layout::default()
+    let cells = Layout::default()
         .constraints(constraints)
         .direction(Direction::Horizontal)
         .split(area);
     {
-        let chunks = Layout::default()
+        let cells = Layout::default()
             .constraints([Constraint::Percentage(50), Constraint::Percentage(50)].as_ref())
-            .split(chunks[0]);
+            .split(cells[0]);
         {
-            let chunks = Layout::default()
-                .constraints([Constraint::Percentage(50), Constraint::Percentage(50)].as_ref())
-                .direction(Direction::Horizontal)
-                .split(chunks[0]);
+            // let cells = Layout::default()
+            //     .constraints([Constraint::Percentage(50), Constraint::Percentage(50)].as_ref())
+            //     .direction(Direction::Horizontal)
+            //     .split(cells[0]);
 
-            // Draw tasks
-            let tasks: Vec<ListItem> = app
-                .tasks
-                .items
-                .iter()
-                .map(|i| ListItem::new(vec![Spans::from(Span::raw(*i))]))
-                .collect();
-            let tasks = List::new(tasks)
-                .block(Block::default().borders(Borders::ALL).title("List"))
-                .highlight_style(Style::default().add_modifier(Modifier::BOLD))
-                .highlight_symbol("> ");
-            f.render_stateful_widget(tasks, chunks[0], &mut app.tasks.state);
 
             // Draw logs
             let info_style = Style::default().fg(Color::Blue);
@@ -169,7 +157,7 @@ where
                 })
                 .collect();
             let logs = List::new(logs).block(Block::default().borders(Borders::ALL).title("List"));
-            f.render_stateful_widget(logs, chunks[1], &mut app.logs.state);
+            f.render_stateful_widget(logs, cells[0], &mut app.logs.state);
         }
 
         let barchart = BarChart::default()
@@ -190,7 +178,7 @@ where
             )
             .label_style(Style::default().fg(Color::Yellow))
             .bar_style(Style::default().fg(Color::Green));
-        f.render_widget(barchart, chunks[1]);
+        f.render_widget(barchart, cells[1]);
     }
     if app.show_chart {
         let x_labels = vec![
@@ -252,7 +240,7 @@ where
                         Span::styled("20", Style::default().add_modifier(Modifier::BOLD)),
                     ]),
             );
-        f.render_widget(chart, chunks[1]);
+        f.render_widget(chart, cells[1]);
     }
 }
 
@@ -301,7 +289,7 @@ fn draw_second_tab<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
 where
     B: Backend,
 {
-    let chunks = Layout::default()
+    let cells = Layout::default()
         .constraints([Constraint::Percentage(30), Constraint::Percentage(70)].as_ref())
         .direction(Direction::Horizontal)
         .split(area);
@@ -329,7 +317,7 @@ where
             Constraint::Length(15),
             Constraint::Length(10),
         ]);
-    f.render_widget(table, chunks[0]);
+    f.render_widget(table, cells[0]);
 
     let map = Canvas::default()
         .block(Block::default().title("World").borders(Borders::ALL))
@@ -377,14 +365,14 @@ where
         })
         .x_bounds([-180.0, 180.0])
         .y_bounds([-90.0, 90.0]);
-    f.render_widget(map, chunks[1]);
+    f.render_widget(map, cells[1]);
 }
 
 fn draw_third_tab<B>(f: &mut Frame<B>, _app: &mut App, area: Rect)
 where
     B: Backend,
 {
-    let chunks = Layout::default()
+    let cells = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Ratio(1, 2), Constraint::Ratio(1, 2)])
         .split(area);
@@ -425,5 +413,5 @@ where
             Constraint::Ratio(1, 3),
             Constraint::Ratio(1, 3),
         ]);
-    f.render_widget(table, chunks[0]);
+    f.render_widget(table, cells[0]);
 }

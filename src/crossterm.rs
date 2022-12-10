@@ -23,7 +23,7 @@ pub fn run(tick_rate: Duration, enhanced_graphics: bool) -> Result<(), Box<dyn E
     let mut terminal = Terminal::new(backend)?;
 
     // create app and run it
-    let app = App::new("Crossterm Demo", enhanced_graphics);
+    let app = App::new("PgTop", enhanced_graphics);
     let res = run_app(&mut terminal, app, tick_rate);
 
     // restore terminal
@@ -59,9 +59,7 @@ fn run_app<B: Backend>(
                 match key.code {
                     KeyCode::Char(c) => app.on_key(c),
                     KeyCode::Left => app.on_left(),
-                    KeyCode::Up => app.on_up(),
                     KeyCode::Right => app.on_right(),
-                    KeyCode::Down => app.on_down(),
                     _ => {}
                 }
             }
