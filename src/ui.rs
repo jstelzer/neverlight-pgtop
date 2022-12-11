@@ -250,7 +250,7 @@ where
     B: Backend,
 {
     let mut text = Vec::new();
-    for row in app.pgclient.get_lock_info() {
+    for row in app.pgclient.get_lock_info().expect("error unwrapping rows") {
        text.push(Spans::from(row));
     }
     

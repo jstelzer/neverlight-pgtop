@@ -1,5 +1,5 @@
 use postgres::{Client, NoTls};
-//use std::error::Error;
+use std::error::Error;
 //use postgres::types::Type;
 pub struct PgClient {
     client: Client,
@@ -15,7 +15,7 @@ impl PgClient {
 }
 
 impl PgClient {
-    pub fn get_lock_info(&mut self) -> Vec<String> {
+    pub fn get_lock_info(&mut self) -> Result<Vec<String>, Box<dyn Error>> {
         let query = "SELECT S.pid,  age(clock_timestamp(), query_start)::text,  usename,  query,  L.mode,  L.locktype,  L.granted
                      FROM pg_stat_activity S
                      inner join pg_locks L on S.pid = L.pid
@@ -32,6 +32,6 @@ impl PgClient {
             let granted :bool = row.get("granted");
             text.push(format!("{} | {} | {} | {} | {} | {}", pid_str, username, age, mode, locktype, granted));
         }
-        return text
+        Ok(text)
     }
 }
