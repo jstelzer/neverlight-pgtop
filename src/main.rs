@@ -1,6 +1,7 @@
 mod app;
 mod crossterm;
 mod ui;
+mod pgutils;
 use crate::crossterm::run;
 use argh::FromArgs;
 use std::{error::Error, time::Duration};
