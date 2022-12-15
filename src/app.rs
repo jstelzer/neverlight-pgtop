@@ -1,9 +1,9 @@
+use crate::pgutils::PgClient;
 use rand::{
     distributions::{Distribution, Uniform},
     rngs::ThreadRng,
 };
 use tui::widgets::ListState;
-use crate::pgutils::PgClient;
 
 const LOGS: [(&str, &str); 26] = [
     ("Event1", "INFO"),
@@ -145,7 +145,6 @@ impl<T> StatefulList<T> {
             items,
         }
     }
-
 }
 
 pub struct Signal<S: Iterator> {
@@ -266,10 +265,9 @@ impl<'a> App<'a> {
                 },
             ],
             enhanced_graphics,
-            pgclient: pgclient,
+            pgclient,
         }
     }
-
 
     pub fn on_right(&mut self) {
         self.tabs.next();

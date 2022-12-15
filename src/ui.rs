@@ -1,5 +1,4 @@
 use crate::app::App;
-use Vec;
 use tui::{
     backend::Backend,
     layout::{Constraint, Direction, Layout, Rect},
@@ -53,7 +52,7 @@ where
         .split(area);
     draw_gauges(f, app, cells[0]);
     draw_charts(f, app, cells[1]);
-    draw_text(f, app,  cells[2]);
+    draw_text(f, app, cells[2]);
 }
 
 fn draw_gauges<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
@@ -128,11 +127,10 @@ where
             .constraints([Constraint::Percentage(50), Constraint::Percentage(50)].as_ref())
             .split(cells[0]);
         {
-            // let cells = Layout::default()
-            //     .constraints([Constraint::Percentage(50), Constraint::Percentage(50)].as_ref())
-            //     .direction(Direction::Horizontal)
-            //     .split(cells[0]);
-
+            let cells = Layout::default()
+                .constraints([Constraint::Percentage(50), Constraint::Percentage(50)].as_ref())
+                .direction(Direction::Horizontal)
+                .split(cells[0]);
 
             // Draw logs
             let info_style = Style::default().fg(Color::Blue);
@@ -251,9 +249,9 @@ where
 {
     let mut text = Vec::new();
     for row in app.pgclient.get_lock_info().expect("error unwrapping rows") {
-       text.push(Spans::from(row));
+        text.push(Spans::from(row));
     }
-    
+
     let block = Block::default().borders(Borders::ALL).title(Span::styled(
         "Footer",
         Style::default()
@@ -284,6 +282,7 @@ where
         };
         Row::new(vec![s.name, s.location, s.status]).style(style)
     });
+    // TODO -- learn from this example
     let table = Table::new(rows)
         .header(
             Row::new(vec!["Server", "Location", "Status"])
