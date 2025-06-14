@@ -1,8 +1,9 @@
 use crate::pgutils::PgClient;
 use rand::{
-    distributions::{Distribution, Uniform},
+    Rng,
     rngs::ThreadRng,
 };
+use rand::distr::Uniform;
 use tui::widgets::ListState;
 
 const LOGS: [(&str, &str); 26] = [
@@ -70,8 +71,8 @@ pub struct RandomSignal {
 impl RandomSignal {
     pub fn new(lower: u64, upper: u64) -> RandomSignal {
         RandomSignal {
-            distribution: Uniform::new(lower, upper),
-            rng: rand::thread_rng(),
+            distribution: Uniform::new(lower, upper).expect("invalid uniform range"),
+            rng: rand::rng(),
         }
     }
 }
@@ -79,7 +80,7 @@ impl RandomSignal {
 impl Iterator for RandomSignal {
     type Item = u64;
     fn next(&mut self) -> Option<u64> {
-        Some(self.distribution.sample(&mut self.rng))
+        Some(self.rng.sample(self.distribution))
     }
 }
 
