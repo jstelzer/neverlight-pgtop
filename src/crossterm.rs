@@ -9,7 +9,7 @@ use std::{
     io,
     time::{Duration, Instant},
 };
-use tui::{
+use ratatui::{
     backend::{Backend, CrosstermBackend},
     Terminal,
 };
