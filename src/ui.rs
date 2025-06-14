@@ -94,9 +94,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
     match app.selected_query {
         PredefinedQuery::LockInfo => {
             let rows = app.dbclient.lock_info().unwrap_or_default();
-            let header = Row::new(vec![
-                Cell::from("pid"), Cell::from("age"), Cell::from("usename"), Cell::from("query"), Cell::from("mode"), Cell::from("locktype"), Cell::from("granted")
-            ]);
+            let header = Row::new(crate::pgutils::LockInfo::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.pid.to_string()),
                 Cell::from(row.age.as_str()),
@@ -121,9 +119,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         },
         PredefinedQuery::TableBloat => {
             let rows = app.dbclient.table_bloat().unwrap_or_default();
-            let header = Row::new(vec![
-                Cell::from("current_database"), Cell::from("schemaname"), Cell::from("tablename"), Cell::from("tbloat"), Cell::from("wastedbytes"), Cell::from("iname"), Cell::from("ibloat"), Cell::from("wastedibytes")
-            ]);
+            let header = Row::new(crate::pgutils::TableBloat::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.current_database.as_str()),
                 Cell::from(row.schemaname.as_str()),
@@ -154,9 +150,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                     return;
                 }
             };
-            let header = Row::new(vec![
-                Cell::from("datname"), Cell::from("usename"), Cell::from("client_addr"), Cell::from("application_name"), Cell::from("state"), Cell::from("query_start"), Cell::from("query")
-            ]);
+            let header = Row::new(crate::pgutils::ActiveConnection::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.datname.as_deref().unwrap_or_default()),
                 Cell::from(row.usename.as_deref().unwrap_or_default()),
@@ -179,9 +173,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         },
         PredefinedQuery::DatabaseSizes => {
             let rows = app.dbclient.database_sizes().unwrap_or_default();
-            let header = Row::new(vec![
-                Cell::from("datname"), Cell::from("size")
-            ]);
+            let header = Row::new(crate::pgutils::DatabaseSize::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.datname.as_str()),
                 Cell::from(row.size.as_str()),
@@ -199,9 +191,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         },
         PredefinedQuery::LongRunningTransactions => {
             let rows = app.dbclient.long_running_transactions().unwrap_or_default();
-            let header = Row::new(vec![
-                Cell::from("datname"), Cell::from("pid"), Cell::from("usename"), Cell::from("state"), Cell::from("backend_xmin"), Cell::from("xact_start")
-            ]);
+            let header = Row::new(crate::pgutils::LongRunningTransaction::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.datname.as_str()),
                 Cell::from(row.pid.to_string()),

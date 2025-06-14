@@ -43,7 +43,6 @@ impl DbClient {
         "#).load::<LongRunningTransaction>(&mut self.conn)?;
         Ok(results)
     }
-    // TODO: Implement other canned queries using Diesel
 }
 
 #[allow(dead_code)]
@@ -64,6 +63,12 @@ impl PredefinedQuery {
     }
 }
 
+impl LongRunningTransaction {
+    pub const HEADERS: [&'static str; 6] = [
+        "datname", "pid", "usename", "state", "backend_xmin", "xact_start"
+    ];
+}
+
 #[derive(QueryableByName, Debug, Clone)]
 pub struct LockInfo {
     #[diesel(sql_type = diesel::sql_types::Integer)]
@@ -80,6 +85,12 @@ pub struct LockInfo {
     pub locktype: String,
     #[diesel(sql_type = diesel::sql_types::Bool)]
     pub granted: bool,
+}
+
+impl LockInfo {
+    pub const HEADERS: [&'static str; 7] = [
+        "pid", "age", "usename", "query", "mode", "locktype", "granted"
+    ];
 }
 
 #[derive(QueryableByName, Debug, Clone)]
@@ -102,6 +113,12 @@ pub struct TableBloat {
     pub wastedibytes: i64,
 }
 
+impl TableBloat {
+    pub const HEADERS: [&'static str; 8] = [
+        "Database", "Schema", "Table", "Table Bloat", "Wasted Bytes", "Index", "Index Bloat", "Wasted Index Bytes"
+    ];
+}
+
 #[derive(QueryableByName, Debug, Clone)]
 #[diesel(check_for_backend(diesel::pg::Pg))]
 pub struct ActiveConnection {
@@ -121,12 +138,24 @@ pub struct ActiveConnection {
     pub query: Option<String>,
 }
 
+impl ActiveConnection {
+    pub const HEADERS: [&'static str; 7] = [
+        "datname", "usename", "client_addr", "application_name", "state", "query_start", "query"
+    ];
+}
+
 #[derive(QueryableByName, Debug, Clone)]
 pub struct DatabaseSize {
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub datname: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub size: String,
+}
+
+impl DatabaseSize {
+    pub const HEADERS: [&'static str; 2] = [
+        "datname", "size"
+    ];
 }
 
 impl DbClient {
