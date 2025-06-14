@@ -56,25 +56,37 @@ impl<'a> TabsState<'a> {
     }
 }
 #[allow(dead_code)]
+use crate::pgutils::PredefinedQuery;
+use crossterm::event::KeyCode;
+
 pub struct App<'a> {
     pub title: &'a str,
     pub should_quit: bool,
     pub tabs: TabsState<'a>,
     pub progress: f64,
-    pub enhanced_graphics: bool,
+
     pub pgclient: PgClient,
+    pub selected_query: PredefinedQuery,
+    pub query_modal_open: bool,
+    pub query_modal_index: usize,
 }
 
+
 impl<'a> App<'a> {
-    pub fn new(title: &'a str, enhanced_graphics: bool) -> App<'a> {
+
+
+    pub fn new(title: &'a str) -> App<'a> {
         let pgclient = PgClient::new();
         App {
             title,
             should_quit: false,
             tabs: TabsState::new(vec!["Main", "Servers"]),
             progress: 0.0,
-            enhanced_graphics,
+    
             pgclient,
+            selected_query: PredefinedQuery::LockInfo,
+            query_modal_open: false,
+            query_modal_index: 0,
         }
     }
 
@@ -86,14 +98,45 @@ impl<'a> App<'a> {
         self.tabs.previous();
     }
 
-    pub fn on_key(&mut self, c: char) {
-        match c {
-            'q' => {
-                self.should_quit = true;
+
+    pub fn on_key_code(&mut self, code: KeyCode) {
+        use crate::pgutils::PredefinedQuery;
+        let queries = [PredefinedQuery::LockInfo]; // Extend as needed
+        if self.query_modal_open {
+            match code {
+                KeyCode::Char('j') | KeyCode::Down => {
+                    self.query_modal_index = (self.query_modal_index + 1) % queries.len();
+                }
+                KeyCode::Char('k') | KeyCode::Up => {
+                    if self.query_modal_index == 0 {
+                        self.query_modal_index = queries.len() - 1;
+                    } else {
+                        self.query_modal_index -= 1;
+                    }
+                }
+                KeyCode::Enter => {
+                    self.selected_query = queries[self.query_modal_index];
+                    self.query_modal_open = false;
+                }
+                KeyCode::Esc => {
+                    self.query_modal_open = false;
+                }
+                _ => {}
             }
-            _ => {}
+        } else {
+            match code {
+                KeyCode::Char('q') => {
+                    self.should_quit = true;
+                }
+                KeyCode::Char('Q') => {
+                    self.query_modal_open = true;
+                    self.query_modal_index = 0;
+                }
+                _ => {}
+            }
         }
     }
+
 
     pub fn on_tick(&mut self) {
         // Update progress

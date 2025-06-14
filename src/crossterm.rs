@@ -14,7 +14,7 @@ use ratatui::{
     Terminal,
 };
 
-pub fn run(tick_rate: Duration, enhanced_graphics: bool) -> Result<(), Box<dyn Error>> {
+pub fn run(tick_rate: Duration) -> Result<(), Box<dyn Error>> {
     // setup terminal
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -23,7 +23,7 @@ pub fn run(tick_rate: Duration, enhanced_graphics: bool) -> Result<(), Box<dyn E
     let mut terminal = Terminal::new(backend)?;
 
     // create app and run it
-    let app = App::new("PgTop", enhanced_graphics);
+    let app = App::new("PgTop");
     let res = run_app(&mut terminal, app, tick_rate);
 
     // restore terminal
@@ -57,10 +57,9 @@ fn run_app<B: Backend>(
         if crossterm::event::poll(timeout)? {
             if let Event::Key(key) = event::read()? {
                 match key.code {
-                    KeyCode::Char(c) => app.on_key(c),
                     KeyCode::Left => app.on_left(),
                     KeyCode::Right => app.on_right(),
-                    _ => {}
+                    _ => app.on_key_code(key.code),
                 }
             }
         }
