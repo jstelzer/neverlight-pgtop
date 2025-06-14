@@ -66,17 +66,4 @@ fn main() -> crossterm::Result<()> {
     // Ok(())
 }
 ```
-Integrating with TUI Libraries
-If you are using a higher-level TUI library (like ratatui, formerly tui-rs), they also support mouse events and provide abstractions for handling them, including mapping clicks to widgets like tabs or column headers.
 
-You would need to:
-Enable mouse capture.
-In your event loop, handle Event::Mouse and map the coordinates to your UI elements (tabs, headers, etc.).
-Update your UI state accordingly.
-Summary
-Yes, crossterm supports mouse events. You can detect clicks and their positions.
-You need to implement logic to map mouse coordinates to UI elements (tabs, headers, etc.).
-If using a TUI library, check its documentation for more ergonomic mouse support.
-If you want, I can show you how to add basic mouse support to your current event loop or help map mouse clicks to specific UI elements in your codebase. Would you like a concrete example for your app?
-
-Feedback submitted
