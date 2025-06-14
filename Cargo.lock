@@ -649,6 +649,7 @@ dependencies = [
  "argh",
  "crossterm 0.29.0",
  "postgres",
+ "postgres-types",
  "rand",
  "ratatui",
 ]

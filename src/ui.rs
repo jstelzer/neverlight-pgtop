@@ -43,7 +43,7 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
         text::Span,
     };
     let area = centered_rect(40, 30, f.area());
-    let queries = vec![PredefinedQuery::LockInfo]; // Extend as needed
+    let queries = vec![PredefinedQuery::LockInfo, PredefinedQuery::TableBloat];
     use ratatui::text::Line;
     let items: Vec<Line> = queries.iter().enumerate().map(|(i, q)| {
         if i == app.query_modal_index {
@@ -131,6 +131,50 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 .column_spacing(2)
                 .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
 
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::TableBloat => {
+            use ratatui::widgets::{Table, Row, Cell};
+            use ratatui::text::Span;
+            use ratatui::layout::Constraint;
+            let rows = app.pgclient.run_predefined_query(PredefinedQuery::TableBloat).expect("error running bloat query");
+            if rows.is_empty() {
+                let para = ratatui::widgets::Paragraph::new("No table bloat data.")
+                    .block(ratatui::widgets::Block::default().title("Table Bloat"));
+                f.render_widget(para, area);
+                return;
+            }
+            // Use column names from the first row
+            let columns = rows[0].columns();
+            let header_cells = columns.iter().map(|col| {
+                Cell::from(Span::styled(col.name(), Style::default().add_modifier(Modifier::BOLD)))
+            });
+            let header = Row::new(header_cells)
+                .style(Style::default().fg(Color::Cyan))
+                .bottom_margin(1);
+            let data_rows = rows.iter().map(|row| {
+                let cells = columns.iter().enumerate().map(|(i, _)| {
+                    // Try to get the value as a string, regardless of type
+                    let val: String =
+                        row.try_get::<usize, String>(i).ok()
+                        .or_else(|| row.try_get::<usize, i64>(i).ok().map(|v| v.to_string()))
+                        .or_else(|| row.try_get::<usize, f64>(i).ok().map(|v| v.to_string()))
+                        .or_else(|| row.try_get::<usize, bool>(i).ok().map(|v| v.to_string()))
+
+                        .unwrap_or_else(|| "".to_string());
+                    Cell::from(val)
+                });
+                Row::new(cells)
+            });
+            let constraints = vec![Constraint::Length(16); columns.len()];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(ratatui::widgets::Block::default().title(Span::styled(
+                    "Table Bloat",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
             f.render_widget(table, area);
         }
     }

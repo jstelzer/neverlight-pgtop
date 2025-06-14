@@ -101,7 +101,7 @@ impl<'a> App<'a> {
 
     pub fn on_key_code(&mut self, code: KeyCode) {
         use crate::pgutils::PredefinedQuery;
-        let queries = [PredefinedQuery::LockInfo]; // Extend as needed
+        let queries = [PredefinedQuery::LockInfo, PredefinedQuery::TableBloat];
         if self.query_modal_open {
             match code {
                 KeyCode::Char('j') | KeyCode::Down => {
