@@ -9,7 +9,16 @@ pub struct DbClient {
 
 impl DbClient {
     pub fn new() -> Self {
-        let database_url = env::var("DATABASE_URL").expect("DATABASE_URL must be set");
+        let database_url = match env::var("DATABASE_URL") {
+            Ok(url) => url,
+            Err(_) => {
+                let host = env::var("PGHOST").unwrap_or_else(|_| "localhost".to_string());
+                let user = env::var("PGUSER").unwrap_or_else(|_| "postgres".to_string());
+                let password = env::var("PGPASSWORD").unwrap_or_else(|_| "postgres".to_string());
+                let db = env::var("PGDATABASE").unwrap_or_else(|_| "postgres".to_string());
+                format!("postgres://{}:{}@{}:5432/{}", user, password, host, db)
+            }
+        };
         let conn = PgConnection::establish(&database_url)
             .expect("Error connecting to database");
         DbClient { conn }
