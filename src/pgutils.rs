@@ -1,6 +1,5 @@
 use postgres::{Client, NoTls};
 use std::error::Error;
-//use postgres::types::Type;
 pub struct PgClient {
     client: Client,
 }
@@ -8,8 +7,17 @@ pub struct PgClient {
 impl PgClient {
     pub fn new() -> Self {
         PgClient {
-            client: Client::connect(&format!("host={} user={} password={} dbname={}", std::env::var("PG_HOST").unwrap(), std::env::var("PG_USER").unwrap(), std::env::var("PG_PASSWORD").unwrap(), std::env::var("PG_DB").unwrap()), NoTls)
-                .expect("Unable to connect to the database"),
+            client: Client::connect(
+                &format!(
+                    "host={} user={} password={} dbname={}",
+                    std::env::var("PGHOST").unwrap(),
+                    std::env::var("PGUSER").unwrap(),
+                    std::env::var("PGPASSWORD").unwrap(),
+                    std::env::var("PGDATABASE").unwrap()
+                ),
+                NoTls
+            )
+            .expect("Unable to connect to the database"),
         }
     }
 }
@@ -18,31 +26,34 @@ const LOCK_INFO_QUERY: &str = "SELECT S.pid,  age(clock_timestamp(), query_start
                      FROM pg_stat_activity S
                      inner join pg_locks L on S.pid = L.pid
                      order by L.granted, L.pid DESC";
-//TODO: Create a struct for the lock info
+#[derive(Debug, Clone)]
+pub struct LockInfo {
+    pub pid: i32,
+    pub age: String,
+    pub usename: String,
+    // pub query: String, // (unused)
+    pub mode: String,
+    pub locktype: String,
+    pub granted: bool,
+}
 
 impl PgClient {
-    // document that the header row is first
-    // and leave the layout/format to the ui code.
-    pub fn get_lock_info(&mut self) -> Result<Vec<String>, Box<dyn Error>> {
-        let mut text = Vec::new();
-        text.push("pid | username | age | mode | locktype | granted".to_owned());
-        for row in self
-            .client
-            .query(LOCK_INFO_QUERY, &[])
-            .expect("Unable to execute query")
-        {
-            let username: String = row.get("usename");
-            let pid: i32 = row.get("pid");
-            let pid_str: String = pid.to_string();
-            let age: String = row.get("age");
-            let mode: String = row.get("mode");
-            let locktype: String = row.get("locktype");
-            let granted: bool = row.get("granted");
-            text.push(format!(
-                "{} | {} | {} | {} | {} | {}",
-                pid_str, username, age, mode, locktype, granted
-            ));
+    /// Returns lock info as a vector of LockInfo structs, one per row in the query.
+    pub fn get_lock_info(&mut self) -> Result<Vec<LockInfo>, Box<dyn Error>> {
+        let mut locks = Vec::new();
+        for row in self.client.query(LOCK_INFO_QUERY, &[])? {
+            let lock = LockInfo {
+                pid: row.get(0),
+                age: row.get(1),
+                usename: row.get(2),
+
+                mode: row.get(4),
+                locktype: row.get(5),
+                granted: row.get(6),
+            };
+            locks.push(lock);
         }
-        Ok(text)
+        Ok(locks)
     }
+
 }

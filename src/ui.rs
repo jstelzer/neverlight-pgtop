@@ -8,7 +8,7 @@ use tui::{
     widgets::canvas::{Canvas, Line, Map, MapResolution, Rectangle},
     widgets::{
         Axis, BarChart, Block, Borders, Cell, Chart, Dataset, Gauge, LineGauge, List, ListItem,
-        Paragraph, Row, Sparkline, Table, Tabs, Wrap,
+        Row, Sparkline, Table, Tabs,
     },
     Frame,
 };
@@ -247,20 +247,50 @@ fn draw_text<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
 where
     B: Backend,
 {
-    let mut text = Vec::new();
-    for row in app.pgclient.get_lock_info().expect("error unwrapping rows") {
-        text.push(Spans::from(row));
-    }
+    use tui::widgets::{Table, Row, Cell};
+    use tui::text::Span;
 
-    let block = Block::default().borders(Borders::ALL).title(Span::styled(
-        "Footer",
-        Style::default()
-            .fg(Color::Magenta)
-            .add_modifier(Modifier::BOLD),
-    ));
-    let paragraph = Paragraph::new(text).block(block).wrap(Wrap { trim: true });
-    f.render_widget(paragraph, area);
+    let lock_info = app.pgclient.get_lock_info().expect("error unwrapping rows");
+
+    let header_cells = [
+        "pid", "username", "age", "mode", "locktype", "granted"
+    ].iter().map(|h| Cell::from(Span::styled(*h, Style::default().add_modifier(Modifier::BOLD))));
+    let header = Row::new(header_cells)
+        .style(Style::default().fg(Color::Magenta))
+        .bottom_margin(1);
+
+    let rows = lock_info.into_iter().map(|row| {
+        Row::new(vec![
+            Cell::from(row.pid.to_string()),
+            Cell::from(row.usename),
+            Cell::from(row.age),
+            Cell::from(row.mode),
+            Cell::from(row.locktype),
+            Cell::from(format!("{}", row.granted)),
+        ])
+    });
+
+    let table = Table::new(rows)
+        .header(header)
+        .block(Block::default().borders(Borders::ALL).title(Span::styled(
+            "Postgres Locks",
+            Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+        )))
+        .widths(&[
+            Constraint::Length(8),      // pid
+            Constraint::Length(14),     // username
+            Constraint::Length(16),     // age
+            Constraint::Length(12),     // mode
+            Constraint::Length(14),     // locktype
+            Constraint::Length(8),      // granted
+        ])
+        .column_spacing(2)
+        .highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+    f.render_widget(table, area);
 }
+
+
 
 fn draw_second_tab<B>(f: &mut Frame<B>, app: &mut App, area: Rect)
 where
@@ -282,7 +312,6 @@ where
         };
         Row::new(vec![s.name, s.location, s.status]).style(style)
     });
-    // TODO -- learn from this example
     let table = Table::new(rows)
         .header(
             Row::new(vec!["Server", "Location", "Status"])
