@@ -16,11 +16,6 @@ Down the road
 * add cli args to establish conns/add new ones
 * add list all for config(s)
 
-## tui
-
-Migrate from `tui` to `ratatui`. It's much more interactive and has a lot more features.
-https://ratatui.rs
-
 ## Mouse
 
 Right now I just drive everything from the keyboard.
