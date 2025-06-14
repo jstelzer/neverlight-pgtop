@@ -9,9 +9,9 @@ A tui to monitor postgres
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+diesel = { version = "2.0", features = ["postgres", "chrono"] }
 ratatui = "0.29.0"
 crossterm = "0.29"
-argh = "0.1"
-postgres = "0.19.10"
+clap = { version = "4", features = ["derive"] }
 rand = "0.9"
-postgres-types = "0.2"

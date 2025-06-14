@@ -1,4 +1,4 @@
-use crate::pgutils::PgClient;
+use crate::pgutils::DbClient;
 use rand::{
     Rng,
     rngs::ThreadRng,
@@ -65,7 +65,7 @@ pub struct App<'a> {
     pub tabs: TabsState<'a>,
     pub progress: f64,
 
-    pub pgclient: PgClient,
+    pub dbclient: DbClient,
     pub selected_query: PredefinedQuery,
     pub query_modal_open: bool,
     pub query_modal_index: usize,
@@ -76,14 +76,14 @@ impl<'a> App<'a> {
 
 
     pub fn new(title: &'a str) -> App<'a> {
-        let pgclient = PgClient::new();
+        let dbclient = DbClient::new();
         App {
             title,
             should_quit: false,
-            tabs: TabsState::new(vec!["Main", "Servers"]),
+            tabs: TabsState::new(vec!["Main"]),
             progress: 0.0,
     
-            pgclient,
+            dbclient,
             selected_query: PredefinedQuery::LockInfo,
             query_modal_open: false,
             query_modal_index: 0,
@@ -100,8 +100,7 @@ impl<'a> App<'a> {
 
 
     pub fn on_key_code(&mut self, code: KeyCode) {
-        use crate::pgutils::PredefinedQuery;
-        let queries = [PredefinedQuery::LockInfo, PredefinedQuery::TableBloat];
+        let queries = crate::pgutils::PredefinedQuery::all();
         if self.query_modal_open {
             match code {
                 KeyCode::Char('j') | KeyCode::Down => {

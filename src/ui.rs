@@ -21,7 +21,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .collect::<Vec<_>>();
     let mut tab_row = titles;
     // Add the [Q] Queries button to the tab bar
-    tab_row.push(Span::styled(" [Q] Queries ", Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)));
+    tab_row.push(Span::styled(" [Q] Queries (case matters). [q] Quits", Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)));
     let tabs = Tabs::new(tab_row)
         .block(Block::default().borders(Borders::ALL).title(app.title))
         .select(app.tabs.index);
@@ -43,7 +43,7 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
         text::Span,
     };
     let area = centered_rect(40, 30, f.area());
-    let queries = vec![PredefinedQuery::LockInfo, PredefinedQuery::TableBloat];
+    let queries = PredefinedQuery::all();
     use ratatui::text::Line;
     let items: Vec<Line> = queries.iter().enumerate().map(|(i, q)| {
         if i == app.query_modal_index {
@@ -93,36 +93,22 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
 
     match app.selected_query {
         PredefinedQuery::LockInfo => {
-            let lock_info = app.pgclient.get_lock_info().expect("error unwrapping rows");
-            let header_cells = [
-                "pid", "username", "age", "mode", "locktype", "granted"
-            ].iter().map(|h| Cell::from(Span::styled(*h, Style::default().add_modifier(Modifier::BOLD))));
-            let header = Row::new(header_cells)
-                .style(Style::default().fg(Color::Magenta))
-                .bottom_margin(1);
+            let rows = app.dbclient.lock_info().unwrap_or_default();
+            let header = Row::new(vec![
+                Cell::from("pid"), Cell::from("age"), Cell::from("usename"), Cell::from("query"), Cell::from("mode"), Cell::from("locktype"), Cell::from("granted")
+            ]);
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.pid.to_string()),
+                Cell::from(row.age.as_str()),
+                Cell::from(row.usename.as_str()),
+                Cell::from(row.query.as_str()),
+                Cell::from(row.mode.as_str()),
+                Cell::from(row.locktype.as_str()),
+                Cell::from(row.granted.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 7];
 
-            let rows: Vec<_> = lock_info.into_iter().map(|row| {
-                Row::new(vec![
-                    Cell::from(row.pid.to_string()),
-                    Cell::from(row.usename),
-                    Cell::from(row.age),
-                    Cell::from(row.mode),
-                    Cell::from(row.locktype),
-                    Cell::from(row.granted.to_string()),
-                ])
-            }).collect();
-
-            let table = Table::new(
-                rows,
-                [
-                    Constraint::Length(8),      // pid
-                    Constraint::Length(14),     // username
-                    Constraint::Length(16),     // age
-                    Constraint::Length(12),     // mode
-                    Constraint::Length(14),     // locktype
-                    Constraint::Length(8),      // granted
-                ]
-            )
+            let table = Table::new(data_rows, constraints)
                 .header(header)
                 .block(Block::default().title(Span::styled(
                     "Postgres Locks",
@@ -134,43 +120,101 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::TableBloat => {
-            use ratatui::widgets::{Table, Row, Cell};
-            use ratatui::text::Span;
-            use ratatui::layout::Constraint;
-            let rows = app.pgclient.run_predefined_query(PredefinedQuery::TableBloat).expect("error running bloat query");
-            if rows.is_empty() {
-                let para = ratatui::widgets::Paragraph::new("No table bloat data.")
-                    .block(ratatui::widgets::Block::default().title("Table Bloat"));
-                f.render_widget(para, area);
-                return;
-            }
-            // Use column names from the first row
-            let columns = rows[0].columns();
-            let header_cells = columns.iter().map(|col| {
-                Cell::from(Span::styled(col.name(), Style::default().add_modifier(Modifier::BOLD)))
-            });
-            let header = Row::new(header_cells)
-                .style(Style::default().fg(Color::Cyan))
-                .bottom_margin(1);
-            let data_rows = rows.iter().map(|row| {
-                let cells = columns.iter().enumerate().map(|(i, _)| {
-                    // Try to get the value as a string, regardless of type
-                    let val: String =
-                        row.try_get::<usize, String>(i).ok()
-                        .or_else(|| row.try_get::<usize, i64>(i).ok().map(|v| v.to_string()))
-                        .or_else(|| row.try_get::<usize, f64>(i).ok().map(|v| v.to_string()))
-                        .or_else(|| row.try_get::<usize, bool>(i).ok().map(|v| v.to_string()))
-
-                        .unwrap_or_else(|| "".to_string());
-                    Cell::from(val)
-                });
-                Row::new(cells)
-            });
-            let constraints = vec![Constraint::Length(16); columns.len()];
+            let rows = app.dbclient.table_bloat().unwrap_or_default();
+            let header = Row::new(vec![
+                Cell::from("current_database"), Cell::from("schemaname"), Cell::from("tablename"), Cell::from("tbloat"), Cell::from("wastedbytes"), Cell::from("iname"), Cell::from("ibloat"), Cell::from("wastedibytes")
+            ]);
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.current_database.as_str()),
+                Cell::from(row.schemaname.as_str()),
+                Cell::from(row.tablename.as_str()),
+                Cell::from(row.tbloat.as_str()),
+                Cell::from(row.wastedbytes.as_str()),
+                Cell::from(row.iname.as_str()),
+                Cell::from(row.ibloat.as_str()),
+                Cell::from(row.wastedibytes.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 8];
             let table = Table::new(data_rows, constraints)
                 .header(header)
-                .block(ratatui::widgets::Block::default().title(Span::styled(
+                .block(Block::default().title(Span::styled(
                     "Table Bloat",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::ActiveConnections => {
+            let rows = match app.dbclient.active_connections() {
+                Ok(rows) => rows,
+                Err(e) => {
+                    eprintln!("active_connections error: {e}");
+                    std::thread::sleep(std::time::Duration::from_secs(10));
+                    return;
+                }
+            };
+            let header = Row::new(vec![
+                Cell::from("datname"), Cell::from("usename"), Cell::from("client_addr"), Cell::from("application_name"), Cell::from("state"), Cell::from("query_start"), Cell::from("query")
+            ]);
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.datname.as_deref().unwrap_or_default()),
+                Cell::from(row.usename.as_deref().unwrap_or_default()),
+                Cell::from(row.client_addr.as_ref().map(|ip| ip.to_string()).unwrap_or_default()),
+                Cell::from(row.application_name.as_deref().unwrap_or_default()),
+                Cell::from(row.state.as_deref().unwrap_or_default()),
+                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap_or_default()),
+                Cell::from(row.query.as_deref().unwrap_or_default()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 7];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Active Connections",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::DatabaseSizes => {
+            let rows = app.dbclient.database_sizes().unwrap_or_default();
+            let header = Row::new(vec![
+                Cell::from("datname"), Cell::from("size")
+            ]);
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.datname.as_str()),
+                Cell::from(row.size.as_str()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 2];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Database Sizes",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::LongRunningTransactions => {
+            let rows = app.dbclient.long_running_transactions().unwrap_or_default();
+            let header = Row::new(vec![
+                Cell::from("datname"), Cell::from("pid"), Cell::from("usename"), Cell::from("state"), Cell::from("backend_xmin"), Cell::from("xact_start")
+            ]);
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.datname.as_str()),
+                Cell::from(row.pid.to_string()),
+                Cell::from(row.usename.as_str()),
+                Cell::from(row.state.as_str()),
+                Cell::from(row.backend_xmin.map(|x| x.to_string()).unwrap_or_default()),
+                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap_or_default()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 6];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Long Running Transactions",
                     Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
                 )))
                 .column_spacing(2)
@@ -179,4 +223,3 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         }
     }
 }
-
