@@ -295,7 +295,6 @@ impl<'a> App<'a> {
         if self.progress > 1.0 {
             self.progress = 0.0;
         }
-
         self.sparkline.on_tick();
         self.signals.on_tick();
 

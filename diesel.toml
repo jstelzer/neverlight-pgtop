@@ -1,0 +1,10 @@
+[print_schema]
+schema = "pg_catalog"
+file = "src/schema.rs"
+filter = { only_tables = ["jps_demo"] }
+
+
+[print_schema.postgres]
+schema = "pg_catalog"
+file = "src/schema.rs"
+filter = { only_tables = ["pg_statistic"] }

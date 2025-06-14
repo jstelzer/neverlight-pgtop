@@ -7,9 +7,8 @@ pub struct PgClient {
 
 impl PgClient {
     pub fn new() -> Self {
-        //TODO: parameterize this
         PgClient {
-            client: Client::connect("host=localhost user=mental dbname=postgres", NoTls)
+            client: Client::connect(&format!("host={} user={} password={} dbname={}", std::env::var("PG_HOST").unwrap(), std::env::var("PG_USER").unwrap(), std::env::var("PG_PASSWORD").unwrap(), std::env::var("PG_DB").unwrap()), NoTls)
                 .expect("Unable to connect to the database"),
         }
     }
@@ -19,8 +18,9 @@ const LOCK_INFO_QUERY: &str = "SELECT S.pid,  age(clock_timestamp(), query_start
                      FROM pg_stat_activity S
                      inner join pg_locks L on S.pid = L.pid
                      order by L.granted, L.pid DESC";
+//TODO: Create a struct for the lock info
+
 impl PgClient {
-    // todo: change this to return a Vec<Vec<String>>
     // document that the header row is first
     // and leave the layout/format to the ui code.
     pub fn get_lock_info(&mut self) -> Result<Vec<String>, Box<dyn Error>> {
