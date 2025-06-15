@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, Write};
-use std::path::{PathBuf};
+use std::path::PathBuf;
 use dirs_next::config_dir;
 
 const CONFIG_FILE: &str = "pgtop/config.json";

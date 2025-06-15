@@ -75,14 +75,12 @@ pub struct App<'a> {
 impl<'a> App<'a> {
 
 
-    pub fn new(title: &'a str) -> App<'a> {
-        let dbclient = DbClient::new();
+    pub fn new(title: &'a str, dbclient: DbClient) -> App<'a> {
         App {
             title,
             should_quit: false,
             tabs: TabsState::new(vec!["Main"]),
             progress: 0.0,
-    
             dbclient,
             selected_query: PredefinedQuery::LockInfo,
             query_modal_open: false,

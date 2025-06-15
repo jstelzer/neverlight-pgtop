@@ -3,30 +3,36 @@ mod crossterm;
 mod pgutils;
 mod remote;
 mod ui;
-use crate::crossterm::run;
 use clap::Parser;
-use std::{error::Error, time::Duration};
+use std::error::Error;
+use crate::remote::{PasswordConfig, RemoteConfig, add_remote, list_remotes, remove_remote};
 
 /// Pgtop commandline args
 #[derive(Parser, Debug)]
 #[clap(author, version, about, long_about = None)]
 pub struct Cli {
-    /// time in ms between two ticks. Used when running the main UI.
-    #[clap(long, default_value_t = 250)]
-    pub tick_rate: u64,
-
     #[clap(subcommand)]
-    pub command: Option<Commands>,
+    pub command: Commands,
 }
 
 #[derive(clap::Subcommand, Debug)]
 pub enum Commands {
+    /// Monitor a remote database
+    Monitor {
+        /// Name of the remote to use
+        remote: String,
+        /// time in ms between two ticks. Used when running the main UI.
+        #[clap(long, default_value_t = 250)]
+        tick_rate: u64,
+    },
     /// Manage remotes (database connection profiles)
     Remote {
         #[clap(subcommand)]
         action: RemoteAction,
     },
 }
+
+
 
 #[derive(clap::Subcommand, Debug)]
 pub enum RemoteAction {
@@ -64,9 +70,34 @@ pub enum RemoteAction {
 fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
-        Some(Commands::Remote { action }) => match action {
+        Commands::Monitor { remote, tick_rate } => {
+            let config = match remote::load_config() {
+                Ok(cfg) => cfg,
+                Err(e) => {
+                    eprintln!("Failed to load config: {}", e);
+                    return Ok(());
+                }
+            };
+            let remote_cfg = config.remotes.iter().find(|r| &r.name == remote);
+            if let Some(rcfg) = remote_cfg {
+                let password = match &rcfg.password {
+                    remote::PasswordConfig::Plaintext { value } => value.as_str(),
+                    remote::PasswordConfig::Keyring { .. } => {
+                        eprintln!("Keyring integration not yet implemented. Please use a plaintext password for now.");
+                        return Ok(());
+                    }
+                };
+                let dbclient = pgutils::DbClient::new(rcfg, password);
+                let tick_rate = std::time::Duration::from_millis(*tick_rate);
+                let mut app = app::App::new("pgtop", dbclient);
+                crossterm::run(&mut app, tick_rate)?;
+            } else {
+                eprintln!("Remote '{}' not found in config.", remote);
+                return Ok(());
+            }
+        },
+        Commands::Remote { action } => match action {
             RemoteAction::Add { name, host, port, user, database } => {
-                use remote::{add_remote, RemoteConfig, PasswordConfig, list_remotes};
                 let host = match host {
                     Some(h) => h.clone(),
                     None => {
@@ -140,7 +171,6 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
             RemoteAction::Remove { name } => {
-                use remote::{remove_remote, list_remotes};
                 match remove_remote(name) {
                     Ok(()) => {
                         println!("Remote '{}' removed.", name);
@@ -158,10 +188,6 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
         },
-        None => {
-            let tick_rate = Duration::from_millis(cli.tick_rate);
-            run(tick_rate)?;
-        }
     }
-    Ok(())
+    Ok(())  
 }
