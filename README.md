@@ -12,9 +12,90 @@ Add a way to visualize the following
 
 Down the road
 
-* establish a config format
-* add cli args to establish conns/add new ones
+I'm doing this before going much further with tabs.
+I want to remove the need for .env/.envrc files as much as possible.
+
+* establish a config format. Serialized json should be ok. 
+* make sure secrets get persisted in a secure way.
+* add cli args to establish  remotes. Rip off inspiration from git.
 * add list all for config(s)
+
+Usage examples
+```
+pgtop remote add mydb
+pgtop remote list
+pgtop remote remove mydb
+pgtop monitor mydb
+```
+
+Those commands should drop you into a modal that allows you to fill out the details.
+If you choose to save your password, the backend should put it in a secure location using the `keyring` crate.
+
+The backend logic for generating the config should be in `remote.rs`.
+The cli parsing should be in `main.rs`.
+
+The location of the config file will be in `~/.config/pgtop/config.json`.
+
+With the assumption that for now the only secret will be the password, and it will do something  like this:
+```
+    let entry = Entry::new("my-service", "my-name")?;
+    entry.set_password("topS3cr3tP4$$w0rd")?
+```
+The format of the file will look like this:
+```
+{
+    "remotes": [
+        {
+            "name": "mydb",
+            "host": "localhost",
+            "port": 5432,
+            "user": "postgres",
+            "password": {
+                "backend": "keyring",
+                "keyring_service": "pgtop",
+                "keyring_name": "mydb"
+            }
+            "database": "postgres"
+        },
+        {
+            "name": "prod",
+            "host": "prod.example.com",
+            "port": 5432,
+            "user": "postgres",
+            "password": {
+                "backend": "keyring",
+                "keyring_service": "pgtop",
+                "keyring_name": "prod"
+            }
+            "database": "postgres"
+        }
+    ]
+}
+```
+If we really want to store passwords in plain text, we could do something like this:
+```
+{
+    "remotes": [
+        {
+            "name": "mydb",
+            "host": "localhost",
+            "port": 5432,
+            "user": "postgres",
+            "password": {
+                "backend": "plaintext",
+                "value": "topS3cr3tP4$$w0rd"
+            }
+            "database": "postgres"
+        }
+    ]
+}
+```
+I refuse to do this for now on the basis that it's not secure.
+
+For now, there's  no default. Connect explicitely to avoid confusion and be clear about what you're connecting to.
+
+For now, quit and restart to connect to a different remote.
+
 
 ## Mouse
 
@@ -61,4 +142,54 @@ fn main() -> crossterm::Result<()> {
     // Ok(())
 }
 ```
+
+## Tabs
+
+This is all coming later now that I got the framework operational.
+
+🧠 1. Performance
+🔸 Long-running queries
+
+🔸 Slow transactions
+
+🔸 High I/O / sequential scans
+
+🔸 Temp file usage
+
+📊 2. Monitoring
+🔹 Active connections
+
+🔹 IDLE in transaction
+
+🔹 Table bloat
+
+🔹 Lock contention
+
+🔒 3. Locking
+🔹 Blocked vs blocking PIDs
+
+🔹 Lock wait time
+
+🔹 Deadlocks (if detectable)
+
+🗄 4. Storage
+🔹 Per-db and per-table size
+
+🔹 Index bloat
+
+🔹 TOAST usage
+
+🧪 5. Query Experiments / Playground
+🔹 Raw SQL REPL
+
+🔹 Config check (e.g. SHOW ALL)
+
+🔹 EXPLAIN planner interface?
+
+⚙️ 6. Settings / Runtime
+🔹 Autovacuum stats
+
+🔹 Background writer stats
+
+🔹 Checkpoints, WAL stats
 
