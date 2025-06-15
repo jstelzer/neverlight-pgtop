@@ -5,6 +5,7 @@ mod remote;
 mod ui;
 use clap::Parser;
 use std::error::Error;
+use std::io;
 use crate::remote::{PasswordConfig, RemoteConfig, add_remote, list_remotes, remove_remote};
 
 /// Pgtop commandline args
@@ -147,9 +148,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     // Show current config
                     if let Ok(remotes) = list_remotes() {
                         println!("Remotes:");
-                        for r in remotes {
-                            println!("- {}@{}:{}/{}", r.user, r.host, r.port, r.database);
-                        }
+                        let _ = display_remotes(remotes, Some(false));
                     }
                 }
             }
@@ -158,13 +157,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                 match list_remotes() {
                     Ok(remotes) => {
                         println!("Remotes:");
-                        for r in remotes {
-                            if *verbose {
-                                println!("- {}@{}:{}/{}", r.user, r.host, r.port, r.database);
-                            } else {
-                                println!("- {}", r.name);
-                            }
+                        let mut show = false;
+                        if *verbose {
+                            show = true;
                         }
+                        let _ = display_remotes(remotes, Some(show));
                     }
                     Err(e) => {
                         eprintln!("Failed to list remotes: {}", e);
@@ -176,12 +173,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                     Ok(()) => {
                         println!("Remote '{}' removed.", name);
                         // Show current config
-                        if let Ok(remotes) = list_remotes() {
-                            println!("Remotes:");
-                            for r in remotes {
-                                println!("- {}@{}:{}/{}", r.user, r.host, r.port, r.database);
-                            }
-                        }
+                        let _ = if let Ok(remotes) = list_remotes() {
+                            let _ =  display_remotes(remotes, Some(false));
+                        };
                     }
                     Err(e) => {
                         eprintln!("Failed to remove remote: {}", e);
@@ -191,4 +185,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         },
     }
     Ok(())  
+}
+
+fn display_remotes(remotes: Vec<RemoteConfig>, verbose: Option<bool>) -> io::Result<()> {
+    for r in remotes {
+        if verbose.is_some() {
+            println!("- {}@{}:{}/{}", r.user, r.host, r.port, r.database);
+        } else {
+            println!("- {}", r.name);
+        }
+    }
+    Ok(())
 }

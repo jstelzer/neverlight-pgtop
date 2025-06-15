@@ -2,3 +2,4 @@
 .aider*
 .env
 .envrc
+postgres_data
