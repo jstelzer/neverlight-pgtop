@@ -34,7 +34,7 @@ If you choose to save your password, the backend should put it in a secure locat
 The backend logic for generating the config should be in `remote.rs`.
 The cli parsing should be in `main.rs`.
 
-The location of the config file will be in `~/.config/pgtop/config.json`.
+The location of the config file will be in `~/.config/pgtop/config.json` on linux. On macos the crate I'm using to resolve the path does the right thing and you end up with `~/Library/Application Support/pgtop/config.json`.
 
 With the assumption that for now the only secret will be the password, and it will do something  like this:
 ```
@@ -154,21 +154,54 @@ fn main() -> crossterm::Result<()> {
 
 This is all coming later now that I got the framework operational.
 
+**Legend:**
+- 🧠 = Performance/Analysis
+- 📊 = Monitoring/Stats
+- 🔸 = Issue/Alert
+- 🔹 = Stat/Metric
+
+---
+
 🧠 1. Performance
-🔸 Long-running queries
-
-🔸 Slow transactions
-
-🔸 High I/O / sequential scans
-
-🔸 Temp file usage
+- 🔸 **Long-running queries** — Identify and terminate problematic queries.
+- 🔸 **Slow transactions** — See which sessions are holding up the system.
+- 🔸 **High I/O / sequential scans** — Surface tables doing heavy sequential scans.
+- 🔸 **Temp file usage** — Spot queries causing excessive temp file creation.
 
 📊 2. Monitoring
-🔹 Active connections
+- 🔹 **Active connections** — View all current client connections.
+- 🔹 **IDLE in transaction** — Find sessions that are idle in transaction (potentially holding locks).
+- 🔹 **Table bloat** — Estimate and display tables with significant bloat.
 
-🔹 IDLE in transaction
+---
 
-🔹 Table bloat
+### Future Tabs & Ideas
+
+⚙️ 3. Settings / Runtime
+- 🔹 Config check (e.g. SHOW ALL)
+- 🔹 Autovacuum stats
+
+🔒 4. Locks / Blocking
+- 🔹 Blocking chains
+- 🔹 Lock contention analysis
+
+🔄 5. Replication
+- 🔹 Streaming replication status
+- 🔹 Lag metrics
+
+🧩 6. Extensions
+- 🔹 pg_stat_statements integration
+- 🔹 Other useful Postgres extensions
+
+---
+
+**User Stories:**
+- Quickly identify queries that are causing high I/O.
+- Spot idle transactions that might be holding locks.
+- See which tables are suffering from bloat or inefficient queries.
+- Surface configuration or runtime issues at a glance.
+
+As the app evolves, each tab will offer both summary and detail views, with keyboard shortcuts for fast navigation.
 
 🔹 Lock contention
 
@@ -191,7 +224,7 @@ This is all coming later now that I got the framework operational.
 
 🔹 Config check (e.g. SHOW ALL)
 
-🔹 EXPLAIN planner interface?
+🔹 EXPLAIN planner interface? https://explain.depesz.com/ is probably better at what this than i am.
 
 ⚙️ 6. Settings / Runtime
 🔹 Autovacuum stats
