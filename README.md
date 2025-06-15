@@ -96,6 +96,13 @@ For now, there's  no default. Connect explicitely to avoid confusion and be clea
 
 For now, quit and restart to connect to a different remote.
 
+## Keyring
+
+The first time you connect to a backend that requires a keyring, you will be prompted for your password.
+This prompt ensures your password is never exposed in your shell history, environment variables, or process list.
+Once entered, the password will be securely stored in your system keyring and used automatically in future sessions.
+
+For now, the prompt is simple and occurs in the terminal.
 
 ## Mouse
 

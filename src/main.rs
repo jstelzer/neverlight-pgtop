@@ -80,14 +80,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             };
             let remote_cfg = config.remotes.iter().find(|r| &r.name == remote);
             if let Some(rcfg) = remote_cfg {
-                let password = match &rcfg.password {
-                    remote::PasswordConfig::Plaintext { value } => value.as_str(),
-                    remote::PasswordConfig::Keyring { .. } => {
-                        eprintln!("Keyring integration not yet implemented. Please use a plaintext password for now.");
+                // Get password, prompting and storing in keyring if needed
+                let password = match remote::get_or_prompt_password(rcfg) {
+                    Ok(pw) => pw,
+                    Err(e) => {
+                        eprintln!("Failed to get password: {}", e);
                         return Ok(());
                     }
                 };
-                let dbclient = pgutils::DbClient::new(rcfg, password);
+                let dbclient = pgutils::DbClient::new(rcfg, &password);
                 let tick_rate = std::time::Duration::from_millis(*tick_rate);
                 let mut app = app::App::new("pgtop", dbclient);
                 crossterm::run(&mut app, tick_rate)?;

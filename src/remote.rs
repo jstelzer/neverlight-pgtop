@@ -3,6 +3,9 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use dirs_next::config_dir;
+use keyring::Entry;
+use rpassword::read_password;
+
 
 const CONFIG_FILE: &str = "pgtop/config.json";
 
@@ -70,6 +73,15 @@ pub fn add_remote(new_remote: RemoteConfig) -> io::Result<()> {
 
 pub fn remove_remote(name: &str) -> io::Result<()> {
     let mut config = load_config()?;
+    // Find the remote to remove (if any)
+    if let Some(to_remove) = config.remotes.iter().find(|r| r.name == name) {
+        // If the password backend is keyring, remove from keyring
+        if let PasswordConfig::Keyring { keyring_service, keyring_name } = &to_remove.password {
+            let entry = Entry::new(keyring_service, keyring_name)
+                .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}")))?;
+            let _ = entry.delete_password(); // Ignore error if not present
+        }
+    }
     let before = config.remotes.len();
     config.remotes.retain(|r| r.name != name);
     if config.remotes.len() == before {
@@ -82,4 +94,27 @@ pub fn remove_remote(name: &str) -> io::Result<()> {
 pub fn list_remotes() -> io::Result<Vec<RemoteConfig>> {
     let config = load_config()?;
     Ok(config.remotes)
+}
+
+/// Attempts to retrieve the password for a remote, prompting and storing in keyring if not found.
+pub fn get_or_prompt_password(rcfg: &RemoteConfig) -> io::Result<String> {
+    match &rcfg.password {
+        PasswordConfig::Plaintext { value } => Ok(value.clone()),
+        PasswordConfig::Keyring { keyring_service, keyring_name } => {
+            let entry = Entry::new(keyring_service, keyring_name)
+                .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}")))?;
+            match entry.get_password() {
+                Ok(password) => Ok(password),
+                Err(_) => {
+                    eprint!("Password for remote '{}': ", rcfg.name);
+                    io::stdout().flush()?;
+                    let password = read_password()
+                        .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("prompt error: {e}")))?;
+                    entry.set_password(&password)
+                        .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring set error: {e}")))?;
+                    Ok(password)
+                }
+            }
+        }
+    }
 }
