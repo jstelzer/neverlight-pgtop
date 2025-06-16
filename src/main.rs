@@ -4,10 +4,10 @@ mod pgutils;
 mod queries;
 mod remote;
 mod ui;
+use crate::remote::{add_remote, list_remotes, remove_remote, PasswordConfig, RemoteConfig};
 use clap::Parser;
 use std::error::Error;
 use std::io;
-use crate::remote::{PasswordConfig, RemoteConfig, add_remote, list_remotes, remove_remote};
 
 /// Pgtop commandline args
 #[derive(Parser, Debug)]
@@ -33,8 +33,6 @@ pub enum Commands {
         action: RemoteAction,
     },
 }
-
-
 
 #[derive(clap::Subcommand, Debug)]
 pub enum RemoteAction {
@@ -68,7 +66,6 @@ pub enum RemoteAction {
     },
 }
 
-
 fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
@@ -98,9 +95,15 @@ fn main() -> Result<(), Box<dyn Error>> {
                 eprintln!("Remote '{}' not found in config.", remote);
                 return Ok(());
             }
-        },
+        }
         Commands::Remote { action } => match action {
-            RemoteAction::Add { name, host, port, user, database } => {
+            RemoteAction::Add {
+                name,
+                host,
+                port,
+                user,
+                database,
+            } => {
                 let host = match host {
                     Some(h) => h.clone(),
                     None => {
@@ -175,7 +178,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                         println!("Remote '{}' removed.", name);
                         // Show current config
                         let _ = if let Ok(remotes) = list_remotes() {
-                            let _ =  display_remotes(remotes, Some(false));
+                            let _ = display_remotes(remotes, Some(false));
                         };
                     }
                     Err(e) => {
@@ -185,12 +188,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         },
     }
-    Ok(())  
+    Ok(())
 }
 
 fn display_remotes(remotes: Vec<RemoteConfig>, verbose: Option<bool>) -> io::Result<()> {
+    let v = verbose.unwrap();
     for r in remotes {
-        if verbose.is_some() {
+        if v {
             println!("- {}@{}:{}/{}", r.user, r.host, r.port, r.database);
         } else {
             println!("- {}", r.name);

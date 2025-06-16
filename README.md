@@ -195,6 +195,11 @@ This is all coming later now that I got the framework operational.
 
 ---
 
+Migrate to https://github.com/cornucopia-rs/cornucopia .... unmaintained. Active fork https://github.com/halcyonnouveau/clorinde
+
+Diesel isnt really buying me much. Most all of the queries i need are using raw sql on views in the postgres catalog.
+Bonus: I get async for queries and _generated_ types for the results.
+
 **User Stories:**
 - Quickly identify queries that are causing high I/O.
 - Spot idle transactions that might be holding locks.
