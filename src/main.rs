@@ -1,6 +1,7 @@
 mod app;
 mod crossterm;
 mod pgutils;
+mod queries;
 mod remote;
 mod ui;
 use clap::Parser;
