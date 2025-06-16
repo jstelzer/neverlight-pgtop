@@ -2,15 +2,10 @@
 
 I want a more visual way to see what's going on in pg in my terminal.
 
-Add a way to visualize the following
 
-* Show Table Bloats
-* Locks
-* Slow Queries (in flight, time spent?)
 
 ## Config
 
-Down the road
 
 I'm doing this before going much further with tabs.
 I want to remove the need for .env/.envrc files as much as possible.
@@ -21,7 +16,7 @@ I want to remove the need for .env/.envrc files as much as possible.
 * add list all for config(s)
 
 Usage examples
-```
+```bash
 pgtop remote add mydb
 pgtop remote list
 pgtop remote remove mydb
@@ -37,12 +32,15 @@ The cli parsing should be in `main.rs`.
 The location of the config file will be in `~/.config/pgtop/config.json` on linux. On macos the crate I'm using to resolve the path does the right thing and you end up with `~/Library/Application Support/pgtop/config.json`.
 
 With the assumption that for now the only secret will be the password, and it will do something  like this:
-```
+
+```rust
     let entry = Entry::new("my-service", "my-name")?;
     entry.set_password("topS3cr3tP4$$w0rd")?
 ```
+
 The format of the file will look like this:
-```
+
+```json
 {
     "remotes": [
         {
@@ -72,8 +70,10 @@ The format of the file will look like this:
     ]
 }
 ```
+
 If we really want to store passwords in plain text, we could do something like this:
-```
+
+```json
 {
     "remotes": [
         {
@@ -90,7 +90,7 @@ If we really want to store passwords in plain text, we could do something like t
     ]
 }
 ```
-I refuse to do this for now on the basis that it's not secure.
+I refuse to do this (plaintext) for now on the basis that it's not secure.
 
 For now, there's  no default. Connect explicitely to avoid confusion and be clear about what you're connecting to.
 
