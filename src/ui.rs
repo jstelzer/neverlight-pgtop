@@ -45,8 +45,21 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
     let area = centered_rect(40, 30, f.area());
     let queries = PredefinedQuery::all();
     use ratatui::text::Line;
-    let items: Vec<Line> = queries.iter().enumerate().map(|(i, q)| {
-        if i == app.query_modal_index {
+    let window_size = 10;
+    let total = queries.len();
+    let mut start = 0;
+    let mut end = total.min(window_size);
+    let sel = app.query_modal_index;
+    if sel >= window_size / 2 && total > window_size {
+        start = sel - window_size / 2;
+        end = (start + window_size).min(total);
+        if end - start < window_size {
+            start = end.saturating_sub(window_size);
+        }
+    }
+    let items: Vec<Line> = (start..end).map(|i| {
+        let q = &queries[i];
+        if i == sel {
             Line::from(vec![Span::styled(
                 format!("> {:?}", q),
                 Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD),
@@ -205,6 +218,245 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 .header(header)
                 .block(Block::default().title(Span::styled(
                     "Long Running Transactions",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::IdleInTransaction => {
+            let rows = app.dbclient.idle_in_transaction().unwrap_or_default();
+            let header = Row::new([
+                "datname", "pid", "usename", "application_name", "client_addr", "state", "xact_start", "query"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.datname.as_deref().unwrap_or_default()),
+                Cell::from(row.pid.to_string()),
+                Cell::from(row.usename.as_deref().unwrap_or_default()),
+                Cell::from(row.application_name.as_deref().unwrap_or_default()),
+                Cell::from(row.client_addr.as_deref().unwrap_or_default()),
+                Cell::from(row.state.as_deref().unwrap_or_default()),
+                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap_or_default()),
+                Cell::from(row.query.as_deref().unwrap_or_default()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 8];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Idle in Transaction",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::SlowQueries => {
+            let rows = app.dbclient.slow_queries().unwrap_or_default();
+            let header = Row::new([
+                "pid", "usename", "datname", "state", "query_start", "duration", "query"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.pid.to_string()),
+                Cell::from(row.usename.as_deref().unwrap_or_default()),
+                Cell::from(row.datname.as_deref().unwrap_or_default()),
+                Cell::from(row.state.as_deref().unwrap_or_default()),
+                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap_or_default()),
+                Cell::from(row.duration.as_deref().unwrap_or_default()),
+                Cell::from(row.query.as_deref().unwrap_or_default()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 7];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Slow Queries",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::HighIOTables => {
+            let rows = app.dbclient.high_io_tables().unwrap_or_default();
+            let header = Row::new([
+                "table", "seq_scan", "idx_scan", "n_tup_ins", "n_tup_upd", "n_tup_del"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.table.as_str()),
+                Cell::from(row.seq_scan.to_string()),
+                Cell::from(row.idx_scan.to_string()),
+                Cell::from(row.n_tup_ins.to_string()),
+                Cell::from(row.n_tup_upd.to_string()),
+                Cell::from(row.n_tup_del.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 6];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "High IO Tables",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::TempFileUsage => {
+            let rows = app.dbclient.temp_file_usage().unwrap_or_default();
+            let header = Row::new([
+                "datname", "pid", "usename", "query", "temp_files", "temp_bytes"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.datname.as_deref().unwrap_or_default()),
+                Cell::from(row.pid.to_string()),
+                Cell::from(row.usename.as_deref().unwrap_or_default()),
+                Cell::from(row.query.as_deref().unwrap_or_default()),
+                Cell::from(row.temp_files.to_string()),
+                Cell::from(row.temp_bytes.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 6];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Temp File Usage",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::AutovacuumStats => {
+            let rows = app.dbclient.autovacuum_stats().unwrap_or_default();
+            let header = Row::new([
+                "relname", "last_autovacuum", "last_autoanalyze", "n_live_tup", "n_dead_tup"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.relname.as_str()),
+                Cell::from(row.last_autovacuum.map(|dt| dt.to_string()).unwrap_or_default()),
+                Cell::from(row.last_autoanalyze.map(|dt| dt.to_string()).unwrap_or_default()),
+                Cell::from(row.n_live_tup.to_string()),
+                Cell::from(row.n_dead_tup.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 5];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Autovacuum Stats",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::ConfigCheck => {
+            let rows = app.dbclient.config_check().unwrap_or_default();
+            let header = Row::new(["name", "setting"].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.name.as_str()),
+                Cell::from(row.setting.as_str()),
+            ]));
+            let constraints = vec![Constraint::Length(32), Constraint::Length(32)];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Config Check (SHOW ALL)",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::BgWriterStats => {
+            let rows = app.dbclient.bg_writer_stats().unwrap_or_default();
+            let header = Row::new([
+                "checkpoints_timed", "checkpoints_req", "checkpoint_write_time", "checkpoint_sync_time", "buffers_checkpoint", "buffers_clean", "maxwritten_clean", "buffers_backend", "buffers_alloc"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.checkpoints_timed.to_string()),
+                Cell::from(row.checkpoints_req.to_string()),
+                Cell::from(row.checkpoint_write_time.to_string()),
+                Cell::from(row.checkpoint_sync_time.to_string()),
+                Cell::from(row.buffers_checkpoint.to_string()),
+                Cell::from(row.buffers_clean.to_string()),
+                Cell::from(row.maxwritten_clean.to_string()),
+                Cell::from(row.buffers_backend.to_string()),
+                Cell::from(row.buffers_alloc.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 9];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Background Writer Stats",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::CheckpointStats => {
+            let rows = app.dbclient.checkpoint_stats().unwrap_or_default();
+            let header = Row::new([
+                "checkpoints_timed", "checkpoints_req", "checkpoint_write_time", "checkpoint_sync_time", "buffers_checkpoint", "buffers_clean", "maxwritten_clean", "buffers_backend", "buffers_alloc"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.checkpoints_timed.to_string()),
+                Cell::from(row.checkpoints_req.to_string()),
+                Cell::from(row.checkpoint_write_time.to_string()),
+                Cell::from(row.checkpoint_sync_time.to_string()),
+                Cell::from(row.buffers_checkpoint.to_string()),
+                Cell::from(row.buffers_clean.to_string()),
+                Cell::from(row.maxwritten_clean.to_string()),
+                Cell::from(row.buffers_backend.to_string()),
+                Cell::from(row.buffers_alloc.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 9];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Checkpoint Stats",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::IndexBloat => {
+            let rows = app.dbclient.index_bloat().unwrap_or_default();
+            let header = Row::new([
+                "schema_name", "index_name", "index_size", "idx_scan", "idx_tup_read", "idx_tup_fetch"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.schema_name.as_str()),
+                Cell::from(row.index_name.as_str()),
+                Cell::from(row.index_size.as_str()),
+                Cell::from(row.idx_scan.to_string()),
+                Cell::from(row.idx_tup_read.to_string()),
+                Cell::from(row.idx_tup_fetch.to_string()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 6];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "Index Bloat",
+                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                )))
+                .column_spacing(2)
+                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            f.render_widget(table, area);
+        },
+        PredefinedQuery::ToastUsage => {
+            let rows = app.dbclient.toast_usage().unwrap_or_default();
+            let header = Row::new([
+                "table_name", "toast_table_oid", "toast_table_size"
+            ].iter().map(|&h| Cell::from(h)));
+            let data_rows = rows.iter().map(|row| Row::new(vec![
+                Cell::from(row.table_name.as_str()),
+                Cell::from(row.toast_table_oid.to_string()),
+                Cell::from(row.toast_table_size.as_str()),
+            ]));
+            let constraints = vec![Constraint::Length(16); 3];
+            let table = Table::new(data_rows, constraints)
+                .header(header)
+                .block(Block::default().title(Span::styled(
+                    "TOAST Usage",
                     Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
                 )))
                 .column_spacing(2)

@@ -57,12 +57,38 @@ pub enum PredefinedQuery {
     ActiveConnections,
     DatabaseSizes,
     LongRunningTransactions,
+    IdleInTransaction,
+    SlowQueries,
+    HighIOTables,
+    TempFileUsage,
+    AutovacuumStats,
+    ConfigCheck,
+    BgWriterStats,
+    CheckpointStats,
+    IndexBloat,
+    ToastUsage,
 }
 
 impl PredefinedQuery {
     pub fn all() -> &'static [PredefinedQuery] {
         use PredefinedQuery::*;
-        static ALL: [PredefinedQuery; 5] = [LockInfo, TableBloat, ActiveConnections, DatabaseSizes, LongRunningTransactions];
+        static ALL: [PredefinedQuery; 15] = [
+            LockInfo,
+            TableBloat,
+            ActiveConnections,
+            DatabaseSizes,
+            LongRunningTransactions,
+            IdleInTransaction,
+            SlowQueries,
+            HighIOTables,
+            TempFileUsage,
+            AutovacuumStats,
+            ConfigCheck,
+            BgWriterStats,
+            CheckpointStats,
+            IndexBloat,
+            ToastUsage,
+        ];
         &ALL
     }
 }
@@ -167,7 +193,7 @@ impl DbClient {
         use diesel::sql_query;
         let results = sql_query(queries::LOCK_INFO).load::<LockInfo>(&mut self.conn)?;
         Ok(results)
-    } 
+    }
 
     pub fn table_bloat(&mut self) -> Result<Vec<TableBloat>, Box<dyn Error>> {
         use diesel::sql_query;
@@ -186,5 +212,229 @@ impl DbClient {
         let results = sql_query(queries::DATABASE_SIZES).load::<DatabaseSize>(&mut self.conn)?;
         Ok(results)
     }
+
+    pub fn idle_in_transaction(&mut self) -> Result<Vec<IdleInTransaction>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::IDLE_IN_TRANSACTION).load::<IdleInTransaction>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn slow_queries(&mut self) -> Result<Vec<SlowQuery>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::SLOW_QUERIES).load::<SlowQuery>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn high_io_tables(&mut self) -> Result<Vec<HighIOTable>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::HIGH_IO_TABLES).load::<HighIOTable>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn temp_file_usage(&mut self) -> Result<Vec<TempFileUsage>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::TEMP_FILE_USAGE).load::<TempFileUsage>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn autovacuum_stats(&mut self) -> Result<Vec<AutovacuumStat>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::AUTOVACUUM_STATS).load::<AutovacuumStat>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn config_check(&mut self) -> Result<Vec<ConfigSetting>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::CONFIG_CHECK).load::<ConfigSetting>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn bg_writer_stats(&mut self) -> Result<Vec<BgWriterStat>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::BG_WRITER_STATS).load::<BgWriterStat>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn checkpoint_stats(&mut self) -> Result<Vec<CheckpointStat>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::CHECKPOINT_STATS).load::<CheckpointStat>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn index_bloat(&mut self) -> Result<Vec<IndexBloat>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::INDEX_BLOAT).load::<IndexBloat>(&mut self.conn)?;
+        Ok(results)
+    }
+
+    pub fn toast_usage(&mut self) -> Result<Vec<ToastUsage>, Box<dyn Error>> {
+        use diesel::sql_query;
+        let results = sql_query(queries::TOAST_USAGE).load::<ToastUsage>(&mut self.conn)?;
+        Ok(results)
+    }
+}
+
+// Result structs for new queries:
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct IdleInTransaction {
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub datname: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Integer)]
+    pub pid: i32,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub usename: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub application_name: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub client_addr: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub state: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub xact_start: Option<chrono::NaiveDateTime>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub query: Option<String>,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct SlowQuery {
+    #[diesel(sql_type = diesel::sql_types::Integer)]
+    pub pid: i32,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub usename: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub datname: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub state: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub query_start: Option<chrono::NaiveDateTime>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub duration: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub query: Option<String>,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct HighIOTable {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub table: String,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub seq_scan: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub idx_scan: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub n_tup_ins: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub n_tup_upd: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub n_tup_del: i64,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct TempFileUsage {
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub datname: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Integer)]
+    pub pid: i32,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub usename: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub query: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub temp_files: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub temp_bytes: i64,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct AutovacuumStat {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub relname: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub last_autovacuum: Option<chrono::NaiveDateTime>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub last_autoanalyze: Option<chrono::NaiveDateTime>,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub n_live_tup: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub n_dead_tup: i64,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct ConfigSetting {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub name: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub setting: String,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct BgWriterStat {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoints_timed: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoints_req: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoint_write_time: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoint_sync_time: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_checkpoint: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_clean: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub maxwritten_clean: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_backend: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_alloc: i64,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct CheckpointStat {
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoints_timed: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoints_req: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoint_write_time: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub checkpoint_sync_time: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_checkpoint: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_clean: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub maxwritten_clean: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_backend: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub buffers_alloc: i64,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct IndexBloat {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub schema_name: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub index_name: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub index_size: String,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub idx_scan: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub idx_tup_read: i64,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub idx_tup_fetch: i64,
+}
+
+#[derive(QueryableByName, Debug, Clone)]
+pub struct ToastUsage {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub table_name: String,
+    #[diesel(sql_type = diesel::sql_types::BigInt)]
+    pub toast_table_oid: i64,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub toast_table_size: String,
 }
 

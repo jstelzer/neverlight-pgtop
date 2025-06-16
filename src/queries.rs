@@ -100,3 +100,91 @@ pub const DATABASE_SIZES: &str = r#"
     FROM pg_database
     ORDER BY pg_database_size(datname) DESC
 "#;
+
+// Sessions idle in transaction (potentially holding locks)
+pub const IDLE_IN_TRANSACTION: &str = r#"
+    SELECT datname, pid, usename, application_name, client_addr::text, state, xact_start, query
+    FROM pg_stat_activity
+    WHERE state = 'idle in transaction'
+    ORDER BY xact_start DESC
+"#;
+
+// Slowest currently running queries (by time spent)
+pub const SLOW_QUERIES: &str = r#"
+    SELECT pid, usename, datname, state, query_start, now() - query_start AS duration, query
+    FROM pg_stat_activity
+    WHERE state = 'active'
+    ORDER BY duration DESC
+    LIMIT 10
+"#;
+
+// Tables with highest sequential scans (I/O heavy)
+pub const HIGH_IO_TABLES: &str = r#"
+    SELECT relname AS table, seq_scan, idx_scan, n_tup_ins, n_tup_upd, n_tup_del
+    FROM pg_stat_user_tables
+    ORDER BY seq_scan DESC
+    LIMIT 10
+"#;
+
+// Queries causing temp file usage
+pub const TEMP_FILE_USAGE: &str = r#"
+    SELECT datname, pid, usename, query, temp_files, temp_bytes
+    FROM pg_stat_activity
+    JOIN pg_stat_database ON pg_stat_activity.datid = pg_stat_database.datid
+    WHERE temp_files > 0 OR temp_bytes > 0
+    ORDER BY temp_bytes DESC
+    LIMIT 10
+"#;
+
+// Autovacuum stats
+pub const AUTOVACUUM_STATS: &str = r#"
+    SELECT relname, last_autovacuum, last_autoanalyze, n_live_tup, n_dead_tup
+    FROM pg_stat_user_tables
+    ORDER BY last_autovacuum DESC NULLS LAST
+    LIMIT 20
+"#;
+
+// Config check (SHOW ALL)
+pub const CONFIG_CHECK: &str = r#"SHOW ALL;"#;
+
+// Background writer stats
+pub const BG_WRITER_STATS: &str = r#"
+    SELECT * FROM pg_stat_bgwriter;
+"#;
+
+// Checkpoints, WAL stats
+pub const CHECKPOINT_STATS: &str = r#"
+    SELECT checkpoints_timed, checkpoints_req, checkpoint_write_time, checkpoint_sync_time, buffers_checkpoint, buffers_clean, maxwritten_clean, buffers_backend, buffers_alloc
+    FROM pg_stat_bgwriter;
+"#;
+
+// Index bloat (estimation)
+pub const INDEX_BLOAT: &str = r#"
+    SELECT
+        nspname AS schema_name,
+        relname AS index_name,
+        pg_size_pretty(pg_relation_size(i.indexrelid)) AS index_size,
+        idx_scan,
+        idx_tup_read,
+        idx_tup_fetch
+    FROM pg_stat_user_indexes ui
+    JOIN pg_index i ON ui.indexrelid = i.indexrelid
+    JOIN pg_class c ON c.oid = ui.indexrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    ORDER BY pg_relation_size(i.indexrelid) DESC
+    LIMIT 10;
+"#;
+
+// TOAST table usage (large objects, out-of-line storage)
+pub const TOAST_USAGE: &str = r#"
+    SELECT
+        c.relname AS table_name,
+        t.oid AS toast_table_oid,
+        pg_size_pretty(pg_total_relation_size(t.oid)) AS toast_table_size
+    FROM pg_class c
+    JOIN pg_class t ON c.reltoastrelid = t.oid
+    WHERE c.relkind = 'r'
+      AND c.reltoastrelid != 0
+    ORDER BY pg_total_relation_size(t.oid) DESC
+    LIMIT 10;
+"#;
