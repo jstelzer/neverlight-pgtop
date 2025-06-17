@@ -79,7 +79,7 @@ impl<'a> App<'a> {
         App {
             title,
             should_quit: false,
-            tabs: TabsState::new(vec!["Main"]),
+            tabs: TabsState::new(vec!["Main","Activity", "Stats", "Queries"]),
             progress: 0.0,
             dbclient,
             selected_query: PredefinedQuery::LockInfo,

@@ -1,10 +1,12 @@
 use diesel::prelude::*;
 use diesel::pg::PgConnection;
 use std::error::Error;
+use diesel::sql_query;
+
 
 use crate::remote::RemoteConfig;
 use crate::queries;
-
+use crate::pgutils::PredefinedQuery::*;
 pub struct DbClient {
     pub conn: PgConnection,
 }
@@ -43,7 +45,6 @@ pub struct LongRunningTransaction {
 
 impl DbClient {
     pub fn long_running_transactions(&mut self) -> Result<Vec<LongRunningTransaction>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::LONG_RUNNING_TRANSACTIONS).load::<LongRunningTransaction>(&mut self.conn)?;
         Ok(results)
     }
@@ -71,7 +72,6 @@ pub enum PredefinedQuery {
 
 impl PredefinedQuery {
     pub fn all() -> &'static [PredefinedQuery] {
-        use PredefinedQuery::*;
         static ALL: [PredefinedQuery; 15] = [
             LockInfo,
             TableBloat,
@@ -190,85 +190,71 @@ impl DatabaseSize {
 
 impl DbClient {
     pub fn lock_info(&mut self) -> Result<Vec<LockInfo>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::LOCK_INFO).load::<LockInfo>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn table_bloat(&mut self) -> Result<Vec<TableBloat>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::TABLE_BLOAT).load::<TableBloat>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn active_connections(&mut self) -> Result<Vec<ActiveConnection>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::ACTIVE_CONNECTIONS).load::<ActiveConnection>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn database_sizes(&mut self) -> Result<Vec<DatabaseSize>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::DATABASE_SIZES).load::<DatabaseSize>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn idle_in_transaction(&mut self) -> Result<Vec<IdleInTransaction>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::IDLE_IN_TRANSACTION).load::<IdleInTransaction>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn slow_queries(&mut self) -> Result<Vec<SlowQuery>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::SLOW_QUERIES).load::<SlowQuery>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn high_io_tables(&mut self) -> Result<Vec<HighIOTable>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::HIGH_IO_TABLES).load::<HighIOTable>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn temp_file_usage(&mut self) -> Result<Vec<TempFileUsage>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::TEMP_FILE_USAGE).load::<TempFileUsage>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn autovacuum_stats(&mut self) -> Result<Vec<AutovacuumStat>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::AUTOVACUUM_STATS).load::<AutovacuumStat>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn config_check(&mut self) -> Result<Vec<ConfigSetting>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::CONFIG_CHECK).load::<ConfigSetting>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn bg_writer_stats(&mut self) -> Result<Vec<BgWriterStat>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::BG_WRITER_STATS).load::<BgWriterStat>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn checkpoint_stats(&mut self) -> Result<Vec<CheckpointStat>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::CHECKPOINT_STATS).load::<CheckpointStat>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn index_bloat(&mut self) -> Result<Vec<IndexBloat>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::INDEX_BLOAT).load::<IndexBloat>(&mut self.conn)?;
         Ok(results)
     }
 
     pub fn toast_usage(&mut self) -> Result<Vec<ToastUsage>, Box<dyn Error>> {
-        use diesel::sql_query;
         let results = sql_query(queries::TOAST_USAGE).load::<ToastUsage>(&mut self.conn)?;
         Ok(results)
     }

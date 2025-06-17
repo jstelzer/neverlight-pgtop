@@ -157,7 +157,6 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
             RemoteAction::List { verbose } => {
-                use remote::list_remotes;
                 match list_remotes() {
                     Ok(remotes) => {
                         println!("Remotes:");

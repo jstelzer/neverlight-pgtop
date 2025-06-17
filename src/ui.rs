@@ -1,11 +1,13 @@
 use crate::app::App;
 use ratatui::{
-    layout::{Constraint, Layout, Rect},
+    layout::{Constraint, Layout, Rect, Alignment},
     style::{Color, Modifier, Style},
-    text::Span,
-    widgets::{Block, Borders, Tabs},
+    text::{Line, Span},
+    widgets::{Block, Borders, Tabs, Table, Row, Cell, Paragraph},
     Frame,
 };
+
+
 
 use crate::pgutils::PredefinedQuery;
 
@@ -36,15 +38,8 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
 }
 
 fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
-    use ratatui::{
-        layout::Alignment,
-        style::{Style, Modifier, Color},
-        widgets::{Block, Borders, Paragraph},
-        text::Span,
-    };
     let area = centered_rect(40, 30, f.area());
     let queries = PredefinedQuery::all();
-    use ratatui::text::Line;
     let window_size = 10;
     let total = queries.len();
     let mut start = 0;
@@ -101,9 +96,7 @@ fn draw_first_tab(f: &mut Frame<'_>, app: &mut App, area: Rect) {
 }
 
 fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
-    use ratatui::widgets::{Table, Row, Cell};
-    use ratatui::text::Span;
-
+    
     match app.selected_query {
         PredefinedQuery::LockInfo => {
             let rows = app.dbclient.lock_info().unwrap_or_default();
