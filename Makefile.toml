@@ -1,0 +1,8 @@
+[tasks.pre-build]
+script = ["clorinde schema"]
+
+[tasks.build]
+dependencies = ["pre-build"]
+command = "cargo"
+args = ["build"]
+
