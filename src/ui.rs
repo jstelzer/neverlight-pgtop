@@ -9,7 +9,7 @@ use ratatui::{
 
 
 
-use crate::pgutils::PredefinedQuery;
+use crate::app::PredefinedQuery;
 
 pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     let cells = Layout::default()
@@ -99,7 +99,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
     
     match app.selected_query {
         PredefinedQuery::LockInfo => {
-            let rows = app.dbclient.lock_info().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.lock_info())
+                .unwrap();
             let header = Row::new(crate::pgutils::LockInfo::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.pid.to_string()),
@@ -124,7 +126,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::TableBloat => {
-            let rows = app.dbclient.table_bloat().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.table_bloat())
+                .unwrap();
             let header = Row::new(crate::pgutils::TableBloat::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.current_database.as_str()),
@@ -148,23 +152,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::ActiveConnections => {
-            let rows = match app.dbclient.active_connections() {
-                Ok(rows) => rows,
-                Err(e) => {
-                    eprintln!("active_connections error: {e}");
-                    std::thread::sleep(std::time::Duration::from_secs(10));
-                    return;
-                }
-            };
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.active_connections())
+                .unwrap();
             let header = Row::new(crate::pgutils::ActiveConnection::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.client_addr.as_ref().map(|ip| ip.to_string()).unwrap_or_default()),
-                Cell::from(row.application_name.as_deref().unwrap_or_default()),
-                Cell::from(row.state.as_deref().unwrap_or_default()),
-                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
+                Cell::from(row.datname.as_deref().unwrap()),
+                Cell::from(row.usename.as_deref().unwrap()),
+                Cell::from(row.client_addr.as_ref().map(|ip| ip.to_string()).unwrap()),
+                Cell::from(row.application_name.as_deref().unwrap()),
+                Cell::from(row.state.as_deref().unwrap()),
+                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap()),
+                Cell::from(row.query.as_deref().unwrap()),
             ]));
             let constraints = vec![Constraint::Length(16); 7];
             let table = Table::new(data_rows, constraints)
@@ -178,7 +177,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::DatabaseSizes => {
-            let rows = app.dbclient.database_sizes().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.database_sizes())
+                .unwrap();
             let header = Row::new(crate::pgutils::DatabaseSize::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.datname.as_str()),
@@ -196,15 +197,17 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::LongRunningTransactions => {
-            let rows = app.dbclient.long_running_transactions().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.long_running_transactions())
+                .unwrap();
             let header = Row::new(crate::pgutils::LongRunningTransaction::HEADERS.iter().copied().map(Cell::from));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.datname.as_str()),
                 Cell::from(row.pid.to_string()),
                 Cell::from(row.usename.as_str()),
                 Cell::from(row.state.as_str()),
-                Cell::from(row.backend_xmin.map(|x| x.to_string()).unwrap_or_default()),
-                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap_or_default()),
+                Cell::from(row.backend_xmin.map(|x| x.to_string()).unwrap()),
+                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap()),
             ]));
             let constraints = vec![Constraint::Length(16); 6];
             let table = Table::new(data_rows, constraints)
@@ -218,19 +221,21 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::IdleInTransaction => {
-            let rows = app.dbclient.idle_in_transaction().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.idle_in_transaction())
+                .unwrap();
             let header = Row::new([
                 "datname", "pid", "usename", "application_name", "client_addr", "state", "xact_start", "query"
             ].iter().map(|&h| Cell::from(h)));
             let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
+                Cell::from(row.datname.as_deref().unwrap()),
                 Cell::from(row.pid.to_string()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.application_name.as_deref().unwrap_or_default()),
-                Cell::from(row.client_addr.as_deref().unwrap_or_default()),
-                Cell::from(row.state.as_deref().unwrap_or_default()),
-                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
+                Cell::from(row.usename.as_deref().unwrap()),
+                Cell::from(row.application_name.as_deref().unwrap()),
+                Cell::from(row.client_addr.as_deref().unwrap()),
+                Cell::from(row.state.as_deref().unwrap()),
+                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap()),
+                Cell::from(row.query.as_deref().unwrap()),
             ]));
             let constraints = vec![Constraint::Length(16); 8];
             let table = Table::new(data_rows, constraints)
@@ -244,18 +249,20 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::SlowQueries => {
-            let rows = app.dbclient.slow_queries().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.slow_queries())
+                .unwrap();
             let header = Row::new([
                 "pid", "usename", "datname", "state", "query_start", "duration", "query"
             ].iter().map(|&h| Cell::from(h)));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.pid.to_string()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
-                Cell::from(row.state.as_deref().unwrap_or_default()),
-                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.duration.as_deref().unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
+                Cell::from(row.usename.as_deref().unwrap()),
+                Cell::from(row.datname.as_deref().unwrap()),
+                Cell::from(row.state.as_deref().unwrap()),
+                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap()),
+                Cell::from(row.duration.as_deref().unwrap()),
+                Cell::from(row.query.as_deref().unwrap()),
             ]));
             let constraints = vec![Constraint::Length(16); 7];
             let table = Table::new(data_rows, constraints)
@@ -269,7 +276,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::HighIOTables => {
-            let rows = app.dbclient.high_io_tables().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.high_io_tables())
+                .unwrap();
             let header = Row::new([
                 "table", "seq_scan", "idx_scan", "n_tup_ins", "n_tup_upd", "n_tup_del"
             ].iter().map(|&h| Cell::from(h)));
@@ -293,15 +302,17 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::TempFileUsage => {
-            let rows = app.dbclient.temp_file_usage().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.temp_file_usage())
+                .unwrap();
             let header = Row::new([
                 "datname", "pid", "usename", "query", "temp_files", "temp_bytes"
             ].iter().map(|&h| Cell::from(h)));
             let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
+                Cell::from(row.datname.as_deref().unwrap()),
                 Cell::from(row.pid.to_string()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
+                Cell::from(row.usename.as_deref().unwrap()),
+                Cell::from(row.query.as_deref().unwrap()),
                 Cell::from(row.temp_files.to_string()),
                 Cell::from(row.temp_bytes.to_string()),
             ]));
@@ -317,14 +328,16 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::AutovacuumStats => {
-            let rows = app.dbclient.autovacuum_stats().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.autovacuum_stats())
+                .unwrap();
             let header = Row::new([
                 "relname", "last_autovacuum", "last_autoanalyze", "n_live_tup", "n_dead_tup"
             ].iter().map(|&h| Cell::from(h)));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.relname.as_str()),
-                Cell::from(row.last_autovacuum.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.last_autoanalyze.map(|dt| dt.to_string()).unwrap_or_default()),
+                Cell::from(row.last_autovacuum.map(|dt| dt.to_string()).unwrap()),
+                Cell::from(row.last_autoanalyze.map(|dt| dt.to_string()).unwrap()),
                 Cell::from(row.n_live_tup.to_string()),
                 Cell::from(row.n_dead_tup.to_string()),
             ]));
@@ -340,7 +353,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::ConfigCheck => {
-            let rows = app.dbclient.config_check().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.config_check())
+                .unwrap();
             let header = Row::new(["name", "setting"].iter().map(|&h| Cell::from(h)));
             let data_rows = rows.iter().map(|row| Row::new(vec![
                 Cell::from(row.name.as_str()),
@@ -358,7 +373,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::BgWriterStats => {
-            let rows = app.dbclient.bg_writer_stats().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.bg_writer_stats())
+                .unwrap();
             let header = Row::new([
                 "checkpoints_timed", "checkpoints_req", "checkpoint_write_time", "checkpoint_sync_time", "buffers_checkpoint", "buffers_clean", "maxwritten_clean", "buffers_backend", "buffers_alloc"
             ].iter().map(|&h| Cell::from(h)));
@@ -385,7 +402,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::CheckpointStats => {
-            let rows = app.dbclient.checkpoint_stats().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.checkpoint_stats())
+                .unwrap();
             let header = Row::new([
                 "checkpoints_timed", "checkpoints_req", "checkpoint_write_time", "checkpoint_sync_time", "buffers_checkpoint", "buffers_clean", "maxwritten_clean", "buffers_backend", "buffers_alloc"
             ].iter().map(|&h| Cell::from(h)));
@@ -412,7 +431,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::IndexBloat => {
-            let rows = app.dbclient.index_bloat().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.index_bloat())
+                .unwrap();
             let header = Row::new([
                 "schema_name", "index_name", "index_size", "idx_scan", "idx_tup_read", "idx_tup_fetch"
             ].iter().map(|&h| Cell::from(h)));
@@ -436,7 +457,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             f.render_widget(table, area);
         },
         PredefinedQuery::ToastUsage => {
-            let rows = app.dbclient.toast_usage().unwrap_or_default();
+            let rows = tokio::runtime::Handle::current()
+                .block_on(app.dbclient.toast_usage())
+                .unwrap();
             let header = Row::new([
                 "table_name", "toast_table_oid", "toast_table_size"
             ].iter().map(|&h| Cell::from(h)));
