@@ -1,7 +1,6 @@
 mod app;
 mod crossterm;
 mod pgutils;
-mod queries;
 mod remote;
 mod ui;
 use crate::remote::{add_remote, list_remotes, remove_remote, PasswordConfig, RemoteConfig};
@@ -87,7 +86,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                         return Ok(());
                     }
                 };
-                let dbclient = pgutils::DbClient::new(rcfg, &password);
+                let dbclient = match pgutils::DbClient::new(rcfg, &password) {
+                    Ok(client) => client,
+                    Err(e) => {
+                        eprintln!("Failed to create DbClient: {}", e);
+                        return Ok(());
+                    }
+                };
                 let tick_rate = std::time::Duration::from_millis(*tick_rate);
                 let mut app = app::App::new("pgtop", dbclient);
                 crossterm::run(&mut app, tick_rate)?;

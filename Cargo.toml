@@ -7,10 +7,39 @@ description = """
 A tui to monitor postgres
 """
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[workspace]
+members = [
+    ".",
+    "clorinde"
+]
 
 [dependencies]
-chrono = { version = "0.4", features = ["serde"] }
-diesel = { version = "2.0", features = ["postgres", "chrono"] }
+
+## Core dependencies
+# Postgres types
+postgres-types = { version = "0.2.9", features = ["derive"] }
+# Postgres interaction
+postgres-protocol = "0.6.8"
+
+## Types dependencies
+# TIME, DATE, TIMESTAMP or TIMESTAMPZ
+chrono = { version = "0.4.40", optional = true, features = [] }
+time = { version = "0.3.41", optional = true }
+
+# Postgres
+postgres = { version = "0.19.10", features = ["with-chrono-0_4", "with-time-0_3"] }
+
+## Async client dependencies
+# Postgres async client
+tokio-postgres = { version = "0.7.13", features = ["with-chrono-0_4", "with-time-0_3"] }
+# Async utils
+futures = "0.3.31"
+
+## Async features dependencies
+# Async connection pooling
+deadpool-postgres = { version = "0.14.1", optional = true }
+
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ratatui = "0.29.0"
 crossterm = "0.29"
 clap = { version = "4", features = ["derive"] }
@@ -20,3 +49,4 @@ serde_json = "1.0"
 dirs-next = "2.0"
 rpassword = "7.2.0"
 keyring = "2.0.5"
+clorinde = { path = "clorinde" }

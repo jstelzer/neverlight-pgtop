@@ -1,4 +1,46 @@
 use crate::pgutils::DbClient;
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum PredefinedQuery {
+    LockInfo,
+    TableBloat,
+    ActiveConnections,
+    DatabaseSizes,
+    LongRunningTransactions,
+    IdleInTransaction,
+    SlowQueries,
+    HighIOTables,
+    TempFileUsage,
+    AutovacuumStats,
+    ConfigCheck,
+    BgWriterStats,
+    CheckpointStats,
+    IndexBloat,
+    ToastUsage,
+}
+
+impl PredefinedQuery {
+    pub fn all() -> &'static [PredefinedQuery] {
+        &[
+            PredefinedQuery::LockInfo,
+            PredefinedQuery::TableBloat,
+            PredefinedQuery::ActiveConnections,
+            PredefinedQuery::DatabaseSizes,
+            PredefinedQuery::LongRunningTransactions,
+            PredefinedQuery::IdleInTransaction,
+            PredefinedQuery::SlowQueries,
+            PredefinedQuery::HighIOTables,
+            PredefinedQuery::TempFileUsage,
+            PredefinedQuery::AutovacuumStats,
+            PredefinedQuery::ConfigCheck,
+            PredefinedQuery::BgWriterStats,
+            PredefinedQuery::CheckpointStats,
+            PredefinedQuery::IndexBloat,
+            PredefinedQuery::ToastUsage,
+        ]
+    }
+}
+
 use rand::{
     Rng,
     rngs::ThreadRng,
@@ -55,8 +97,6 @@ impl<'a> TabsState<'a> {
         }
     }
 }
-#[allow(dead_code)]
-use crate::pgutils::PredefinedQuery;
 use crossterm::event::KeyCode;
 
 pub struct App<'a> {
@@ -66,9 +106,9 @@ pub struct App<'a> {
     pub progress: f64,
 
     pub dbclient: DbClient,
-    pub selected_query: PredefinedQuery,
     pub query_modal_open: bool,
     pub query_modal_index: usize,
+    pub selected_query: PredefinedQuery,
 }
 
 
@@ -82,9 +122,9 @@ impl<'a> App<'a> {
             tabs: TabsState::new(vec!["Main","Activity", "Stats", "Queries"]),
             progress: 0.0,
             dbclient,
-            selected_query: PredefinedQuery::LockInfo,
             query_modal_open: false,
             query_modal_index: 0,
+            selected_query: PredefinedQuery::all()[0],
         }
     }
 
@@ -98,16 +138,16 @@ impl<'a> App<'a> {
 
 
     pub fn on_key_code(&mut self, code: KeyCode) {
-        let queries = crate::pgutils::PredefinedQuery::all();
+        let queries = PredefinedQuery::all();
         if self.query_modal_open {
             match code {
                 KeyCode::Char('j') | KeyCode::Down => {
-                    self.query_modal_index = (self.query_modal_index + 1) % queries.len();
+                    if self.query_modal_index + 1 < queries.len() {
+                        self.query_modal_index += 1;
+                    }
                 }
                 KeyCode::Char('k') | KeyCode::Up => {
-                    if self.query_modal_index == 0 {
-                        self.query_modal_index = queries.len() - 1;
-                    } else {
+                    if self.query_modal_index > 0 {
                         self.query_modal_index -= 1;
                     }
                 }
