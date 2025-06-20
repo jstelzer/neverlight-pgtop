@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct TableBloat {
     pub current_database: String,
@@ -44,6 +45,45 @@ impl<'a> From<TableBloatBorrowed<'a>> for TableBloat {
             ibloat: ibloat.into(),
             wastedibytes,
         }
+    }
+}
+impl TableBloat {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "current_database",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "schemaname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "tablename",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "tbloat",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "wastedbytes",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "iname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "ibloat",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "wastedibytes",
+                data_type: "f64",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

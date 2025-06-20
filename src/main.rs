@@ -65,7 +65,8 @@ pub enum RemoteAction {
     },
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
         Commands::Monitor { remote, tick_rate } => {
@@ -95,6 +96,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                 };
                 let tick_rate = std::time::Duration::from_millis(*tick_rate);
                 let mut app = app::App::new("pgtop", dbclient);
+                // Fetch lock_info_rows for initial display
+                app.lock_info_rows = match app.dbclient.lock_info().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch lock info: {}", e);
+                        None
+                    }
+                };
                 crossterm::run(&mut app, tick_rate)?;
             } else {
                 eprintln!("Remote '{}' not found in config.", remote);

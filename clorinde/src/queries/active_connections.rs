@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActiveConnections {
     pub datname: String,
@@ -7,7 +8,7 @@ pub struct ActiveConnections {
     pub client_addr: std::net::IpAddr,
     pub application_name: String,
     pub state: String,
-    pub query_start: crate::types::time::TimestampTz,
+    pub query_start: chrono::DateTime<chrono::FixedOffset>,
     pub query: String,
 }
 pub struct ActiveConnectionsBorrowed<'a> {
@@ -16,7 +17,7 @@ pub struct ActiveConnectionsBorrowed<'a> {
     pub client_addr: std::net::IpAddr,
     pub application_name: &'a str,
     pub state: &'a str,
-    pub query_start: crate::types::time::TimestampTz,
+    pub query_start: chrono::DateTime<chrono::FixedOffset>,
     pub query: &'a str,
 }
 impl<'a> From<ActiveConnectionsBorrowed<'a>> for ActiveConnections {
@@ -40,6 +41,41 @@ impl<'a> From<ActiveConnectionsBorrowed<'a>> for ActiveConnections {
             query_start,
             query: query.into(),
         }
+    }
+}
+impl ActiveConnections {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "datname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "usename",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "client_addr",
+                data_type: "std::net::IpAddr",
+            },
+            FieldMeta {
+                name: "application_name",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "state",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "query_start",
+                data_type: "chrono::DateTime<chrono::FixedOffset>",
+            },
+            FieldMeta {
+                name: "query",
+                data_type: "String",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

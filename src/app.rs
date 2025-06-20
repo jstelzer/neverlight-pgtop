@@ -109,6 +109,7 @@ pub struct App<'a> {
     pub query_modal_open: bool,
     pub query_modal_index: usize,
     pub selected_query: PredefinedQuery,
+    pub lock_info_rows: Option<Vec<crate::pgutils::LockInfo>>,
 }
 
 
@@ -125,6 +126,7 @@ impl<'a> App<'a> {
             query_modal_open: false,
             query_modal_index: 0,
             selected_query: PredefinedQuery::all()[0],
+            lock_info_rows: None,
         }
     }
 

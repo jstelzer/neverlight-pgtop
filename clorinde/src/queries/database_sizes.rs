@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct DatabaseSizes {
     pub datname: String,
@@ -15,6 +16,21 @@ impl<'a> From<DatabaseSizesBorrowed<'a>> for DatabaseSizes {
             datname: datname.into(),
             size: size.into(),
         }
+    }
+}
+impl DatabaseSizes {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "datname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "size",
+                data_type: "String",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

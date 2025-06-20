@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct SlowQueries {
     pub pid: i32,
@@ -40,6 +41,41 @@ impl<'a> From<SlowQueriesBorrowed<'a>> for SlowQueries {
             duration: duration.into(),
             query: query.into(),
         }
+    }
+}
+impl SlowQueries {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "pid",
+                data_type: "i32",
+            },
+            FieldMeta {
+                name: "usename",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "datname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "state",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "query_start",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "duration",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "query",
+                data_type: "String",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

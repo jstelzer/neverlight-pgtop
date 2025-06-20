@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct HighIoTables {
     pub table: String,
@@ -36,6 +37,37 @@ impl<'a> From<HighIoTablesBorrowed<'a>> for HighIoTables {
             n_tup_upd,
             n_tup_del,
         }
+    }
+}
+impl HighIoTables {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "table",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "seq_scan",
+                data_type: "i64",
+            },
+            FieldMeta {
+                name: "idx_scan",
+                data_type: "i64",
+            },
+            FieldMeta {
+                name: "n_tup_ins",
+                data_type: "i64",
+            },
+            FieldMeta {
+                name: "n_tup_upd",
+                data_type: "i64",
+            },
+            FieldMeta {
+                name: "n_tup_del",
+                data_type: "i64",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

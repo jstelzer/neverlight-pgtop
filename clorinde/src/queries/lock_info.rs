@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct LockInfo {
     pub pid: i32,
@@ -40,6 +41,41 @@ impl<'a> From<LockInfoBorrowed<'a>> for LockInfo {
             locktype: locktype.into(),
             granted,
         }
+    }
+}
+impl LockInfo {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "pid",
+                data_type: "i32",
+            },
+            FieldMeta {
+                name: "age",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "usename",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "query",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "mode",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "locktype",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "granted",
+                data_type: "bool",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

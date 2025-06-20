@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct TempFileUsage {
     pub datname: String,
@@ -36,6 +37,37 @@ impl<'a> From<TempFileUsageBorrowed<'a>> for TempFileUsage {
             temp_files,
             temp_bytes,
         }
+    }
+}
+impl TempFileUsage {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "datname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "pid",
+                data_type: "i32",
+            },
+            FieldMeta {
+                name: "usename",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "query",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "temp_files",
+                data_type: "i64",
+            },
+            FieldMeta {
+                name: "temp_bytes",
+                data_type: "i64",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

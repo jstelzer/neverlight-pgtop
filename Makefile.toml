@@ -1,5 +1,5 @@
 [tasks.pre-build]
-script = ["clorinde schema"]
+script = [" ../clorinde/target/release/clorinde schema -q queries schema.sql"]
 
 [tasks.build]
 dependencies = ["pre-build"]

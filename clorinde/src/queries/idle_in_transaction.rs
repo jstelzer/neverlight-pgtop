@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct IdleInTransaction {
     pub datname: String,
@@ -44,6 +45,45 @@ impl<'a> From<IdleInTransactionBorrowed<'a>> for IdleInTransaction {
             xact_start: xact_start.into(),
             query: query.into(),
         }
+    }
+}
+impl IdleInTransaction {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "datname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "pid",
+                data_type: "i32",
+            },
+            FieldMeta {
+                name: "usename",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "application_name",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "client_addr",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "state",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "xact_start",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "query",
+                data_type: "String",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;

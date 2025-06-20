@@ -1,5 +1,6 @@
 // This file was generated with `clorinde`. Do not modify.
 
+use crate::types::FieldMeta;
 #[derive(Debug, Clone, PartialEq)]
 pub struct LongRunningTransactions {
     pub datname: String,
@@ -36,6 +37,37 @@ impl<'a> From<LongRunningTransactionsBorrowed<'a>> for LongRunningTransactions {
             backend_xmin: backend_xmin.into(),
             xact_start: xact_start.into(),
         }
+    }
+}
+impl LongRunningTransactions {
+    pub fn field_metadata() -> &'static [FieldMeta] {
+        static META: &[FieldMeta] = &[
+            FieldMeta {
+                name: "datname",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "pid",
+                data_type: "i32",
+            },
+            FieldMeta {
+                name: "usename",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "state",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "backend_xmin",
+                data_type: "String",
+            },
+            FieldMeta {
+                name: "xact_start",
+                data_type: "String",
+            },
+        ];
+        META
     }
 }
 use crate::client::async_::GenericClient;
