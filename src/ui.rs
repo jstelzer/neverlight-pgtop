@@ -99,16 +99,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
     
     match app.selected_query {
         PredefinedQuery::LockInfo => {
+            // TODO: These headers should come from the metadata in the query being executed.
+            // We can get at them via the  field_metadata on the query. It will return a list of 
+            // FieldMetadata objects, which have a name field. and a type field. For the headers, we only need the name.
+
             if let Some(rows) = &app.lock_info_rows {
-                let header = Row::new(vec![
-                    Cell::from("pid"),
-                    Cell::from("age"),
-                    Cell::from("usename"),
-                    Cell::from("query"),
-                    Cell::from("mode"),
-                    Cell::from("locktype"),
-                    Cell::from("granted"),
-                ]);
+                // Dynamically generate headers from field metadata
+                let header = Row::new(
+                    clorinde::queries::lock_info::LockInfo::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
                 let data_rows = rows.iter().map(|row| Row::new(vec![
                     Cell::from(row.pid.to_string()),
                     Cell::from(row.age.as_str()),
