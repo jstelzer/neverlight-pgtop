@@ -1,6 +1,5 @@
 /target
 .aider*
-.env
 .envrc
 postgres_data
 clorinde
