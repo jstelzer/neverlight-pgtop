@@ -481,6 +481,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "deadpool-postgres",
+ "fallible-iterator",
  "futures",
  "postgres",
  "postgres-protocol",
