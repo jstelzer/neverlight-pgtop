@@ -9,7 +9,7 @@ use ratatui::{
 
 
 
-use crate::pgutils::PredefinedQuery;
+use crate::app::PredefinedQuery;
 
 pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     let cells = Layout::default()
@@ -99,362 +99,333 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
     
     match app.selected_query {
         PredefinedQuery::LockInfo => {
-            let rows = app.dbclient.lock_info().unwrap_or_default();
-            let header = Row::new(crate::pgutils::LockInfo::HEADERS.iter().copied().map(Cell::from));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.pid.to_string()),
-                Cell::from(row.age.as_str()),
-                Cell::from(row.usename.as_str()),
-                Cell::from(row.query.as_str()),
-                Cell::from(row.mode.as_str()),
-                Cell::from(row.locktype.as_str()),
-                Cell::from(row.granted.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 7];
+            // TODO: These headers should come from the metadata in the query being executed.
+            // We can get at them via the  field_metadata on the query. It will return a list of 
+            // FieldMetadata objects, which have a name field. and a type field. For the headers, we only need the name.
 
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Postgres Locks",
-                    Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+            if let Some(rows) = &app.lock_info_rows {
+                // Dynamically generate headers from field metadata
+                let header = Row::new(
+                    clorinde::queries::lock_info::LockInfo::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.pid.to_string()),
+                    Cell::from(row.age.as_str()),
+                    Cell::from(row.usename.as_str()),
+                    Cell::from(row.query.as_str()),
+                    Cell::from(row.mode.as_str()),
+                    Cell::from(row.locktype.as_str()),
+                    Cell::from(row.granted.to_string()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 7];
 
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::TableBloat => {
-            let rows = app.dbclient.table_bloat().unwrap_or_default();
-            let header = Row::new(crate::pgutils::TableBloat::HEADERS.iter().copied().map(Cell::from));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.current_database.as_str()),
-                Cell::from(row.schemaname.as_str()),
-                Cell::from(row.tablename.as_str()),
-                Cell::from(row.tbloat.as_str()),
-                Cell::from(row.wastedbytes.as_str()),
-                Cell::from(row.iname.as_str()),
-                Cell::from(row.ibloat.as_str()),
-                Cell::from(row.wastedibytes.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 8];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Table Bloat",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::ActiveConnections => {
-            let rows = match app.dbclient.active_connections() {
-                Ok(rows) => rows,
-                Err(e) => {
-                    eprintln!("active_connections error: {e}");
-                    std::thread::sleep(std::time::Duration::from_secs(10));
-                    return;
-                }
-            };
-            let header = Row::new(crate::pgutils::ActiveConnection::HEADERS.iter().copied().map(Cell::from));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.client_addr.as_ref().map(|ip| ip.to_string()).unwrap_or_default()),
-                Cell::from(row.application_name.as_deref().unwrap_or_default()),
-                Cell::from(row.state.as_deref().unwrap_or_default()),
-                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 7];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Active Connections",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::DatabaseSizes => {
-            let rows = app.dbclient.database_sizes().unwrap_or_default();
-            let header = Row::new(crate::pgutils::DatabaseSize::HEADERS.iter().copied().map(Cell::from));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_str()),
-                Cell::from(row.size.as_str()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 2];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Database Sizes",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::LongRunningTransactions => {
-            let rows = app.dbclient.long_running_transactions().unwrap_or_default();
-            let header = Row::new(crate::pgutils::LongRunningTransaction::HEADERS.iter().copied().map(Cell::from));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_str()),
-                Cell::from(row.pid.to_string()),
-                Cell::from(row.usename.as_str()),
-                Cell::from(row.state.as_str()),
-                Cell::from(row.backend_xmin.map(|x| x.to_string()).unwrap_or_default()),
-                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap_or_default()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 6];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Long Running Transactions",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::IdleInTransaction => {
-            let rows = app.dbclient.idle_in_transaction().unwrap_or_default();
-            let header = Row::new([
-                "datname", "pid", "usename", "application_name", "client_addr", "state", "xact_start", "query"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
-                Cell::from(row.pid.to_string()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.application_name.as_deref().unwrap_or_default()),
-                Cell::from(row.client_addr.as_deref().unwrap_or_default()),
-                Cell::from(row.state.as_deref().unwrap_or_default()),
-                Cell::from(row.xact_start.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 8];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Idle in Transaction",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Postgres Locks",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading lock info...")
+                    .block(Block::default().borders(Borders::ALL).title("Postgres Locks"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
         },
         PredefinedQuery::SlowQueries => {
-            let rows = app.dbclient.slow_queries().unwrap_or_default();
-            let header = Row::new([
-                "pid", "usename", "datname", "state", "query_start", "duration", "query"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.pid.to_string()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
-                Cell::from(row.state.as_deref().unwrap_or_default()),
-                Cell::from(row.query_start.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.duration.as_deref().unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 7];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Slow Queries",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
+            if let Some(rows) = &app.slow_queries_rows {
+                let header = Row::new(
+                    clorinde::queries::slow_queries::SlowQueries::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.pid.to_string()),
+                    Cell::from(row.usename.as_str()),
+                    Cell::from(row.datname.as_str()),
+                    Cell::from(row.state.as_str()),
+                    Cell::from(row.query_start.as_str()),
+                    Cell::from(row.duration.as_str()),
+                    Cell::from(row.query.as_str()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 7];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Slow Queries",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading slow queries...")
+                    .block(Block::default().borders(Borders::ALL).title("Slow Queries"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        },
+        PredefinedQuery::DatabaseSizes => {
+            if let Some(rows) = &app.database_sizes_rows {
+                let header = Row::new(
+                    clorinde::queries::database_sizes::DatabaseSizes::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.datname.as_str()),
+                    Cell::from(row.size.as_str()),
+                ]));
+                let constraints = vec![Constraint::Length(20); 2];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Database Sizes",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading database sizes...")
+                    .block(Block::default().borders(Borders::ALL).title("Database Sizes"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        },
+        PredefinedQuery::ActiveConnections => {
+            if let Some(rows) = &app.active_connections_rows {
+                let header = Row::new(
+                    clorinde::queries::active_connections::ActiveConnections::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.datname.as_str()),
+                    Cell::from(row.usename.as_str()),
+                    Cell::from(row.client_addr.to_string()),
+                    Cell::from(row.application_name.as_str()),
+                    Cell::from(row.state.as_str()),
+                    Cell::from(row.query_start.to_string()),
+                    Cell::from(row.query.as_str()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 7];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Active Connections",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading active connections...")
+                    .block(Block::default().borders(Borders::ALL).title("Active Connections"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
         },
         PredefinedQuery::HighIOTables => {
-            let rows = app.dbclient.high_io_tables().unwrap_or_default();
-            let header = Row::new([
-                "table", "seq_scan", "idx_scan", "n_tup_ins", "n_tup_upd", "n_tup_del"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.table.as_str()),
-                Cell::from(row.seq_scan.to_string()),
-                Cell::from(row.idx_scan.to_string()),
-                Cell::from(row.n_tup_ins.to_string()),
-                Cell::from(row.n_tup_upd.to_string()),
-                Cell::from(row.n_tup_del.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 6];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "High IO Tables",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
+            if let Some(rows) = &app.high_io_tables_rows {
+                let header = Row::new(
+                    clorinde::queries::high_io_tables::HighIoTables::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.table.as_str()),
+                    Cell::from(row.seq_scan.to_string()),
+                    Cell::from(row.idx_scan.to_string()),
+                    Cell::from(row.n_tup_ins.to_string()),
+                    Cell::from(row.n_tup_upd.to_string()),
+                    Cell::from(row.n_tup_del.to_string()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 6];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "High IO Tables",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading high IO tables...")
+                    .block(Block::default().borders(Borders::ALL).title("High IO Tables"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        },
+        PredefinedQuery::IdleInTransaction => {
+            if let Some(rows) = &app.idle_in_transaction_rows {
+                let header = Row::new(
+                    clorinde::queries::idle_in_transaction::IdleInTransaction::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.datname.as_str()),
+                    Cell::from(row.pid.to_string()),
+                    Cell::from(row.usename.as_str()),
+                    Cell::from(row.application_name.as_str()),
+                    Cell::from(row.client_addr.as_str()),
+                    Cell::from(row.state.as_str()),
+                    Cell::from(row.xact_start.as_str()),
+                    Cell::from(row.query.as_str()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 8];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Idle in Transaction",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading idle in transaction...")
+                    .block(Block::default().borders(Borders::ALL).title("Idle in Transaction"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        },
+        PredefinedQuery::LongRunningTransactions => {
+            if let Some(rows) = &app.long_running_transactions_rows {
+                let header = Row::new(
+                    clorinde::queries::long_running_transactions::LongRunningTransactions::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.datname.as_str()),
+                    Cell::from(row.pid.to_string()),
+                    Cell::from(row.usename.as_str()),
+                    Cell::from(row.state.as_str()),
+                    Cell::from(row.backend_xmin.as_str()),
+                    Cell::from(row.xact_start.as_str()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 6];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Long Running Transactions",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading long running transactions...")
+                    .block(Block::default().borders(Borders::ALL).title("Long Running Transactions"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        },
+        PredefinedQuery::TableBloat => {
+            if let Some(rows) = &app.table_bloat_rows {
+                let header = Row::new(
+                    clorinde::queries::table_bloat::TableBloat::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.current_database.as_str()),
+                    Cell::from(row.schemaname.as_str()),
+                    Cell::from(row.tablename.as_str()),
+                    Cell::from(row.tbloat.as_str()),
+                    Cell::from(row.wastedbytes.as_str()),
+                    Cell::from(row.iname.as_str()),
+                    Cell::from(row.ibloat.as_str()),
+                    Cell::from(row.wastedibytes.to_string()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 8];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Table Bloat",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading table bloat...")
+                    .block(Block::default().borders(Borders::ALL).title("Table Bloat"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
         },
         PredefinedQuery::TempFileUsage => {
-            let rows = app.dbclient.temp_file_usage().unwrap_or_default();
-            let header = Row::new([
-                "datname", "pid", "usename", "query", "temp_files", "temp_bytes"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.datname.as_deref().unwrap_or_default()),
-                Cell::from(row.pid.to_string()),
-                Cell::from(row.usename.as_deref().unwrap_or_default()),
-                Cell::from(row.query.as_deref().unwrap_or_default()),
-                Cell::from(row.temp_files.to_string()),
-                Cell::from(row.temp_bytes.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 6];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Temp File Usage",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
+            if let Some(rows) = &app.temp_file_usage_rows {
+                let header = Row::new(
+                    clorinde::queries::temp_file_usage::TempFileUsage::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>()
+                );
+                let data_rows = rows.iter().map(|row| Row::new(vec![
+                    Cell::from(row.datname.as_str()),
+                    Cell::from(row.pid.to_string()),
+                    Cell::from(row.usename.as_str()),
+                    Cell::from(row.query.as_str()),
+                    Cell::from(row.temp_files.to_string()),
+                    Cell::from(row.temp_bytes.to_string()),
+                ]));
+                let constraints = vec![Constraint::Length(16); 6];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(Block::default().title(Span::styled(
+                        "Temp File Usage",
+                        Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD),
+                    )))
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading temp file usage...")
+                    .block(Block::default().borders(Borders::ALL).title("Temp File Usage"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
         },
-        PredefinedQuery::AutovacuumStats => {
-            let rows = app.dbclient.autovacuum_stats().unwrap_or_default();
-            let header = Row::new([
-                "relname", "last_autovacuum", "last_autoanalyze", "n_live_tup", "n_dead_tup"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.relname.as_str()),
-                Cell::from(row.last_autovacuum.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.last_autoanalyze.map(|dt| dt.to_string()).unwrap_or_default()),
-                Cell::from(row.n_live_tup.to_string()),
-                Cell::from(row.n_dead_tup.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 5];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Autovacuum Stats",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
+        _ => {
+            let para = Paragraph::new("Not implemented yet. Select another query (press Q).")
+                .block(Block::default().borders(Borders::ALL).title("Coming Soon"))
+                .alignment(Alignment::Left);
+            f.render_widget(para, area);
         },
-        PredefinedQuery::ConfigCheck => {
-            let rows = app.dbclient.config_check().unwrap_or_default();
-            let header = Row::new(["name", "setting"].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.name.as_str()),
-                Cell::from(row.setting.as_str()),
-            ]));
-            let constraints = vec![Constraint::Length(32), Constraint::Length(32)];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Config Check (SHOW ALL)",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::BgWriterStats => {
-            let rows = app.dbclient.bg_writer_stats().unwrap_or_default();
-            let header = Row::new([
-                "checkpoints_timed", "checkpoints_req", "checkpoint_write_time", "checkpoint_sync_time", "buffers_checkpoint", "buffers_clean", "maxwritten_clean", "buffers_backend", "buffers_alloc"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.checkpoints_timed.to_string()),
-                Cell::from(row.checkpoints_req.to_string()),
-                Cell::from(row.checkpoint_write_time.to_string()),
-                Cell::from(row.checkpoint_sync_time.to_string()),
-                Cell::from(row.buffers_checkpoint.to_string()),
-                Cell::from(row.buffers_clean.to_string()),
-                Cell::from(row.maxwritten_clean.to_string()),
-                Cell::from(row.buffers_backend.to_string()),
-                Cell::from(row.buffers_alloc.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 9];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Background Writer Stats",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::CheckpointStats => {
-            let rows = app.dbclient.checkpoint_stats().unwrap_or_default();
-            let header = Row::new([
-                "checkpoints_timed", "checkpoints_req", "checkpoint_write_time", "checkpoint_sync_time", "buffers_checkpoint", "buffers_clean", "maxwritten_clean", "buffers_backend", "buffers_alloc"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.checkpoints_timed.to_string()),
-                Cell::from(row.checkpoints_req.to_string()),
-                Cell::from(row.checkpoint_write_time.to_string()),
-                Cell::from(row.checkpoint_sync_time.to_string()),
-                Cell::from(row.buffers_checkpoint.to_string()),
-                Cell::from(row.buffers_clean.to_string()),
-                Cell::from(row.maxwritten_clean.to_string()),
-                Cell::from(row.buffers_backend.to_string()),
-                Cell::from(row.buffers_alloc.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 9];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Checkpoint Stats",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::IndexBloat => {
-            let rows = app.dbclient.index_bloat().unwrap_or_default();
-            let header = Row::new([
-                "schema_name", "index_name", "index_size", "idx_scan", "idx_tup_read", "idx_tup_fetch"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.schema_name.as_str()),
-                Cell::from(row.index_name.as_str()),
-                Cell::from(row.index_size.as_str()),
-                Cell::from(row.idx_scan.to_string()),
-                Cell::from(row.idx_tup_read.to_string()),
-                Cell::from(row.idx_tup_fetch.to_string()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 6];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "Index Bloat",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        },
-        PredefinedQuery::ToastUsage => {
-            let rows = app.dbclient.toast_usage().unwrap_or_default();
-            let header = Row::new([
-                "table_name", "toast_table_oid", "toast_table_size"
-            ].iter().map(|&h| Cell::from(h)));
-            let data_rows = rows.iter().map(|row| Row::new(vec![
-                Cell::from(row.table_name.as_str()),
-                Cell::from(row.toast_table_oid.to_string()),
-                Cell::from(row.toast_table_size.as_str()),
-            ]));
-            let constraints = vec![Constraint::Length(16); 3];
-            let table = Table::new(data_rows, constraints)
-                .header(header)
-                .block(Block::default().title(Span::styled(
-                    "TOAST Usage",
-                    Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
-                )))
-                .column_spacing(2)
-                .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            f.render_widget(table, area);
-        }
     }
 }

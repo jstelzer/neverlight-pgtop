@@ -1,0 +1,8 @@
+[tasks.pre-build]
+script = [" rm -rf clorinde  && ../clorinde/target/release/clorinde schema schema.sql"]
+
+[tasks.build]
+dependencies = ["pre-build"]
+command = "cargo"
+args = ["build"]
+

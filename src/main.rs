@@ -1,7 +1,6 @@
 mod app;
 mod crossterm;
 mod pgutils;
-mod queries;
 mod remote;
 mod ui;
 use crate::remote::{add_remote, list_remotes, remove_remote, PasswordConfig, RemoteConfig};
@@ -66,7 +65,8 @@ pub enum RemoteAction {
     },
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
         Commands::Monitor { remote, tick_rate } => {
@@ -87,9 +87,81 @@ fn main() -> Result<(), Box<dyn Error>> {
                         return Ok(());
                     }
                 };
-                let dbclient = pgutils::DbClient::new(rcfg, &password);
+                let dbclient = match pgutils::DbClient::new(rcfg, &password) {
+                    Ok(client) => client,
+                    Err(e) => {
+                        eprintln!("Failed to create DbClient: {}", e);
+                        return Ok(());
+                    }
+                };
                 let tick_rate = std::time::Duration::from_millis(*tick_rate);
                 let mut app = app::App::new("pgtop", dbclient);
+                // Fetch lock_info_rows for initial display
+                app.lock_info_rows = match app.dbclient.lock_info().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch lock info: {}", e);
+                        None
+                    }
+                };
+                // Prefetch slow_queries and database_sizes for basic displays
+                app.slow_queries_rows = match app.dbclient.slow_queries().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch slow queries: {}", e);
+                        None
+                    }
+                };
+                app.database_sizes_rows = match app.dbclient.database_sizes().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch database sizes: {}", e);
+                        None
+                    }
+                };
+                // Prefetch remaining supported queries
+                app.active_connections_rows = match app.dbclient.active_connections().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch active connections: {}", e);
+                        None
+                    }
+                };
+                app.high_io_tables_rows = match app.dbclient.high_io_tables().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch high IO tables: {}", e);
+                        None
+                    }
+                };
+                app.idle_in_transaction_rows = match app.dbclient.idle_in_transaction().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch idle in transaction: {}", e);
+                        None
+                    }
+                };
+                app.long_running_transactions_rows = match app.dbclient.long_running_transactions().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch long running transactions: {}", e);
+                        None
+                    }
+                };
+                app.table_bloat_rows = match app.dbclient.table_bloat().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch table bloat: {}", e);
+                        None
+                    }
+                };
+                app.temp_file_usage_rows = match app.dbclient.temp_file_usage().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch temp file usage: {}", e);
+                        None
+                    }
+                };
                 crossterm::run(&mut app, tick_rate)?;
             } else {
                 eprintln!("Remote '{}' not found in config.", remote);
