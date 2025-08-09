@@ -23,7 +23,7 @@ postgres-protocol = "0.6.8"
 
 ## Types dependencies
 # TIME, DATE, TIMESTAMP or TIMESTAMPZ
-chrono = { version = "0.4.40", optional = true, features = [] }
+chrono = { version = "0.4.41", optional = true, features = [] }
 time = { version = "0.3.41", optional = true }
 
 # Postgres
@@ -47,6 +47,6 @@ rand = "0.9"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 dirs-next = "2.0"
-rpassword = "7.2.0"
-keyring = "2.0.5"
+rpassword = "7.4.0"
+keyring = "2.3.3"
 clorinde = { path = "clorinde" }

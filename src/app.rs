@@ -47,6 +47,7 @@ use rand::{
 };
 use rand::distr::Uniform;
 #[derive(Clone)]
+#[allow(dead_code)]
 pub struct RandomSignal {
     distribution: Uniform<u64>,
     rng: ThreadRng,
@@ -60,6 +61,7 @@ impl Iterator for RandomSignal {
 }
 
 #[derive(Clone)]
+#[allow(dead_code)]
 pub struct SinSignal {
     x: f64,
     interval: f64,
@@ -110,6 +112,14 @@ pub struct App<'a> {
     pub query_modal_index: usize,
     pub selected_query: PredefinedQuery,
     pub lock_info_rows: Option<Vec<crate::pgutils::LockInfo>>,
+    pub slow_queries_rows: Option<Vec<crate::pgutils::SlowQueries>>,
+    pub database_sizes_rows: Option<Vec<crate::pgutils::DatabaseSizes>>,
+    pub active_connections_rows: Option<Vec<crate::pgutils::ActiveConnections>>,
+    pub high_io_tables_rows: Option<Vec<crate::pgutils::HighIoTables>>,
+    pub idle_in_transaction_rows: Option<Vec<crate::pgutils::IdleInTransaction>>,
+    pub long_running_transactions_rows: Option<Vec<crate::pgutils::LongRunningTransactions>>,
+    pub table_bloat_rows: Option<Vec<crate::pgutils::TableBloat>>,
+    pub temp_file_usage_rows: Option<Vec<crate::pgutils::TempFileUsage>>,
 }
 
 
@@ -127,6 +137,14 @@ impl<'a> App<'a> {
             query_modal_index: 0,
             selected_query: PredefinedQuery::all()[0],
             lock_info_rows: None,
+            slow_queries_rows: None,
+            database_sizes_rows: None,
+            active_connections_rows: None,
+            high_io_tables_rows: None,
+            idle_in_transaction_rows: None,
+            long_running_transactions_rows: None,
+            table_bloat_rows: None,
+            temp_file_usage_rows: None,
         }
     }
 
