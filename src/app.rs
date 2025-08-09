@@ -41,11 +41,8 @@ impl PredefinedQuery {
     }
 }
 
-use rand::{
-    Rng,
-    rngs::ThreadRng,
-};
 use rand::distr::Uniform;
+use rand::{rngs::ThreadRng, Rng};
 #[derive(Clone)]
 #[allow(dead_code)]
 pub struct RandomSignal {
@@ -122,15 +119,12 @@ pub struct App<'a> {
     pub temp_file_usage_rows: Option<Vec<crate::pgutils::TempFileUsage>>,
 }
 
-
 impl<'a> App<'a> {
-
-
     pub fn new(title: &'a str, dbclient: DbClient) -> App<'a> {
         App {
             title,
             should_quit: false,
-            tabs: TabsState::new(vec!["Main","Activity", "Stats", "Queries"]),
+            tabs: TabsState::new(vec!["Main", "Activity", "Stats", "Queries"]),
             progress: 0.0,
             dbclient,
             query_modal_open: false,
@@ -155,7 +149,6 @@ impl<'a> App<'a> {
     pub fn on_left(&mut self) {
         self.tabs.previous();
     }
-
 
     pub fn on_key_code(&mut self, code: KeyCode) {
         let queries = PredefinedQuery::all();
@@ -193,7 +186,6 @@ impl<'a> App<'a> {
             }
         }
     }
-
 
     pub fn on_tick(&mut self) {
         // Update progress

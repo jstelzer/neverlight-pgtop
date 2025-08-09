@@ -141,13 +141,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
                         None
                     }
                 };
-                app.long_running_transactions_rows = match app.dbclient.long_running_transactions().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch long running transactions: {}", e);
-                        None
-                    }
-                };
+                app.long_running_transactions_rows =
+                    match app.dbclient.long_running_transactions().await {
+                        Ok(rows) => Some(rows),
+                        Err(e) => {
+                            eprintln!("Failed to fetch long running transactions: {}", e);
+                            None
+                        }
+                    };
                 app.table_bloat_rows = match app.dbclient.table_bloat().await {
                     Ok(rows) => Some(rows),
                     Err(e) => {
@@ -228,21 +229,19 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     }
                 }
             }
-            RemoteAction::List { verbose } => {
-                match list_remotes() {
-                    Ok(remotes) => {
-                        println!("Remotes:");
-                        let mut show = false;
-                        if *verbose {
-                            show = true;
-                        }
-                        let _ = display_remotes(remotes, Some(show));
+            RemoteAction::List { verbose } => match list_remotes() {
+                Ok(remotes) => {
+                    println!("Remotes:");
+                    let mut show = false;
+                    if *verbose {
+                        show = true;
                     }
-                    Err(e) => {
-                        eprintln!("Failed to list remotes: {}", e);
-                    }
+                    let _ = display_remotes(remotes, Some(show));
                 }
-            }
+                Err(e) => {
+                    eprintln!("Failed to list remotes: {}", e);
+                }
+            },
             RemoteAction::Remove { name } => {
                 match remove_remote(name) {
                     Ok(()) => {

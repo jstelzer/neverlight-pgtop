@@ -1,11 +1,10 @@
+use dirs_next::config_dir;
+use keyring::Entry;
+use rpassword::read_password;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
-use dirs_next::config_dir;
-use keyring::Entry;
-use rpassword::read_password;
-
 
 const CONFIG_FILE: &str = "pgtop/config.json";
 
@@ -33,19 +32,21 @@ pub enum PasswordConfig {
         keyring_name: String,
     },
     #[serde(rename = "plaintext")]
-    Plaintext {
-        value: String,
-    },
+    Plaintext { value: String },
 }
 
 pub fn config_path() -> PathBuf {
-    config_dir().unwrap_or_else(|| PathBuf::from("/tmp")).join(CONFIG_FILE)
+    config_dir()
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .join(CONFIG_FILE)
 }
 
 pub fn load_config() -> io::Result<Config> {
     let path = config_path();
     if !path.exists() {
-        return Ok(Config { remotes: Vec::new() });
+        return Ok(Config {
+            remotes: Vec::new(),
+        });
     }
     let data = fs::read_to_string(path)?;
     let config = serde_json::from_str(&data)?;
@@ -76,7 +77,11 @@ pub fn remove_remote(name: &str) -> io::Result<()> {
     // Find the remote to remove (if any)
     if let Some(to_remove) = config.remotes.iter().find(|r| r.name == name) {
         // If the password backend is keyring, remove from keyring
-        if let PasswordConfig::Keyring { keyring_service, keyring_name } = &to_remove.password {
+        if let PasswordConfig::Keyring {
+            keyring_service,
+            keyring_name,
+        } = &to_remove.password
+        {
             let entry = Entry::new(keyring_service, keyring_name)
                 .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}")))?;
             let _ = entry.delete_password(); // Ignore error if not present
@@ -100,7 +105,10 @@ pub fn list_remotes() -> io::Result<Vec<RemoteConfig>> {
 pub fn get_or_prompt_password(rcfg: &RemoteConfig) -> io::Result<String> {
     match &rcfg.password {
         PasswordConfig::Plaintext { value } => Ok(value.clone()),
-        PasswordConfig::Keyring { keyring_service, keyring_name } => {
+        PasswordConfig::Keyring {
+            keyring_service,
+            keyring_name,
+        } => {
             let entry = Entry::new(keyring_service, keyring_name)
                 .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}")))?;
             match entry.get_password() {
@@ -108,10 +116,12 @@ pub fn get_or_prompt_password(rcfg: &RemoteConfig) -> io::Result<String> {
                 Err(_) => {
                     eprint!("Password for remote '{}': ", rcfg.name);
                     io::stdout().flush()?;
-                    let password = read_password()
-                        .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("prompt error: {e}")))?;
-                    entry.set_password(&password)
-                        .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring set error: {e}")))?;
+                    let password = read_password().map_err(|e| {
+                        io::Error::new(io::ErrorKind::Other, format!("prompt error: {e}"))
+                    })?;
+                    entry.set_password(&password).map_err(|e| {
+                        io::Error::new(io::ErrorKind::Other, format!("keyring set error: {e}"))
+                    })?;
                     Ok(password)
                 }
             }

@@ -4,14 +4,14 @@ use crossterm::{
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
+use ratatui::{
+    backend::{Backend, CrosstermBackend},
+    Terminal,
+};
 use std::{
     error::Error,
     io,
     time::{Duration, Instant},
-};
-use ratatui::{
-    backend::{Backend, CrosstermBackend},
-    Terminal,
 };
 
 pub fn run(app: &mut App, tick_rate: Duration) -> Result<(), Box<dyn Error>> {
