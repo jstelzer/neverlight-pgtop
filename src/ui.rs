@@ -115,7 +115,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             if let Some(rows) = &app.lock_info_rows {
                 // Dynamically generate headers from field metadata
                 let header = Row::new(
-                    clorinde::queries::lock_info::LockInfo::field_metadata()
+                    clorinde::queries::named_queries::LockInfo::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -161,7 +161,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::SlowQueries => {
             if let Some(rows) = &app.slow_queries_rows {
                 let header = Row::new(
-                    clorinde::queries::slow_queries::SlowQueries::field_metadata()
+                    clorinde::queries::named_queries::SlowQueries::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -203,7 +203,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::DatabaseSizes => {
             if let Some(rows) = &app.database_sizes_rows {
                 let header = Row::new(
-                    clorinde::queries::database_sizes::DatabaseSizes::field_metadata()
+                    clorinde::queries::named_queries::DatabaseSizes::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -211,7 +211,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 let data_rows = rows.iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
-                        Cell::from(row.size.as_str()),
+                        Cell::from(row.size_bytes.to_string()),
                     ])
                 });
                 let constraints = vec![Constraint::Length(20); 2];
@@ -244,7 +244,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::ActiveConnections => {
             if let Some(rows) = &app.active_connections_rows {
                 let header = Row::new(
-                    clorinde::queries::active_connections::ActiveConnections::field_metadata()
+                    clorinde::queries::named_queries::ActiveConnections::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -290,7 +290,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::HighIOTables => {
             if let Some(rows) = &app.high_io_tables_rows {
                 let header = Row::new(
-                    clorinde::queries::high_io_tables::HighIoTables::field_metadata()
+                    clorinde::queries::named_queries::HighIoTables::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -335,7 +335,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::IdleInTransaction => {
             if let Some(rows) = &app.idle_in_transaction_rows {
                 let header = Row::new(
-                    clorinde::queries::idle_in_transaction::IdleInTransaction::field_metadata()
+                    clorinde::queries::named_queries::IdleInTransaction::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -382,10 +382,10 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::LongRunningTransactions => {
             if let Some(rows) = &app.long_running_transactions_rows {
                 let header = Row::new(
-                    clorinde::queries::long_running_transactions::LongRunningTransactions::field_metadata()
+                    clorinde::queries::named_queries::LongRunningTransactions::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
-                        .collect::<Vec<_>>()
+                        .collect::<Vec<_>>(),
                 );
                 let data_rows = rows.iter().map(|row| {
                     Row::new(vec![
@@ -427,24 +427,21 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::TableBloat => {
             if let Some(rows) = &app.table_bloat_rows {
                 let header = Row::new(
-                    clorinde::queries::table_bloat::TableBloat::field_metadata()
+                    clorinde::queries::named_queries::TableBloat::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
                 let data_rows = rows.iter().map(|row| {
                     Row::new(vec![
-                        Cell::from(row.current_database.as_str()),
-                        Cell::from(row.schemaname.as_str()),
-                        Cell::from(row.tablename.as_str()),
-                        Cell::from(row.tbloat.as_str()),
-                        Cell::from(row.wastedbytes.as_str()),
-                        Cell::from(row.iname.as_str()),
-                        Cell::from(row.ibloat.as_str()),
-                        Cell::from(row.wastedibytes.to_string()),
+                        Cell::from(row.schema.as_str()),
+                        Cell::from(row.table.as_str()),
+                        Cell::from(row.live_bytes.to_string()),
+                        Cell::from(row.dead_bytes.to_string()),
+                        Cell::from(row.bloat_ratio.to_string()),
                     ])
                 });
-                let constraints = vec![Constraint::Length(16); 8];
+                let constraints = vec![Constraint::Length(16); 5];
 
                 let table = Table::new(data_rows, constraints)
                     .header(header)
@@ -470,7 +467,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::TempFileUsage => {
             if let Some(rows) = &app.temp_file_usage_rows {
                 let header = Row::new(
-                    clorinde::queries::temp_file_usage::TempFileUsage::field_metadata()
+                    clorinde::queries::named_queries::TempFileUsage::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -507,6 +504,57 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         Block::default()
                             .borders(Borders::ALL)
                             .title("Temp File Usage"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        }
+        PredefinedQuery::AutovacuumStats => {
+            if let Some(rows) = &app.auto_vacuum_stats_rows {
+                let header = Row::new(
+                    clorinde::queries::named_queries::AutoVacuumStats::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>(),
+                );
+                let data_rows = rows.iter().map(|row| {
+                    Row::new(vec![
+                        Cell::from(row.database_name.as_str()),
+                        Cell::from(row.schema_name.as_str()),
+                        Cell::from(row.table_name.as_str()),
+                        Cell::from(row.pid.to_string()),
+                        Cell::from(row.phase.as_str()),
+                        Cell::from(row.heap_blks_total.to_string()),
+                        Cell::from(row.heap_blks_scanned.to_string()),
+                        Cell::from(row.heap_blks_vacuumed.to_string()),
+                        Cell::from(row.index_vacuum_count.to_string()),
+                        Cell::from(row.dead_item_ids.to_string()),
+                        Cell::from(row.backend_start.to_string()),
+                        Cell::from(row.backend_age.to_string()),
+                    ])
+                });
+                let constraints = vec![Constraint::Length(16); 12];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(
+                        Block::default().title(Span::styled(
+                            "Autovacuum Stats",
+                            Style::default()
+                                .fg(Color::Magenta)
+                                .add_modifier(Modifier::BOLD),
+                        )),
+                    )
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading autovacuum stats...")
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("Autovacuum Stats"),
                     )
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);

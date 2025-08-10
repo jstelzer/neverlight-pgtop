@@ -163,6 +163,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
                         None
                     }
                 };
+                app.auto_vacuum_stats_rows = match app.dbclient.auto_vacuum_stats().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch autovacuum stats: {}", e);
+                        None
+                    }
+                };
                 crossterm::run(&mut app, tick_rate)?;
             } else {
                 eprintln!("Remote '{}' not found in config.", remote);

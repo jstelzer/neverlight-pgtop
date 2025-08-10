@@ -117,6 +117,7 @@ pub struct App<'a> {
     pub long_running_transactions_rows: Option<Vec<crate::pgutils::LongRunningTransactions>>,
     pub table_bloat_rows: Option<Vec<crate::pgutils::TableBloat>>,
     pub temp_file_usage_rows: Option<Vec<crate::pgutils::TempFileUsage>>,
+    pub auto_vacuum_stats_rows: Option<Vec<crate::pgutils::AutoVacuumStats>>,
 }
 
 impl<'a> App<'a> {
@@ -139,6 +140,7 @@ impl<'a> App<'a> {
             long_running_transactions_rows: None,
             table_bloat_rows: None,
             temp_file_usage_rows: None,
+            auto_vacuum_stats_rows: None,
         }
     }
 

@@ -1,5 +1,11 @@
 [tasks.pre-build]
-script = [" rm -rf clorinde  && ../clorinde/target/release/clorinde schema schema.sql"]
+script = [
+    # Ensure any leftover container from previous runs doesn't block regeneration
+    "docker compose down",
+    " docker rm -f clorinde_postgres || true",
+    " rm -rf clorinde",
+    " ../clorinde/target/release/clorinde schema schema.sql",
+]
 
 [tasks.build]
 dependencies = ["pre-build"]
