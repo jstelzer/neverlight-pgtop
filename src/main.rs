@@ -23,7 +23,7 @@ pub enum Commands {
         /// Name of the remote to use
         remote: String,
         /// time in ms between two ticks. Used when running the main UI.
-        #[clap(long, default_value_t = 250)]
+        #[clap(long, default_value_t = 1000)]
         tick_rate: u64,
     },
     /// Manage remotes (database connection profiles)
@@ -319,7 +319,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                             None
                         }
                     };
-                crossterm::run(&mut app, tick_rate)?;
+                crossterm::run(&mut app, tick_rate).await?;
             } else {
                 eprintln!("Remote '{}' not found in config.", remote);
                 return Ok(());

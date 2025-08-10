@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn run(app: &mut App, tick_rate: Duration) -> Result<(), Box<dyn Error>> {
+pub async fn run<'a>(app: &mut App<'a>, tick_rate: Duration) -> Result<(), Box<dyn Error>> {
     // setup terminal
     enable_raw_mode()?;
     let mut stdout = io::stdout();
@@ -23,7 +23,7 @@ pub fn run(app: &mut App, tick_rate: Duration) -> Result<(), Box<dyn Error>> {
     let mut terminal = Terminal::new(backend)?;
 
     // run app
-    let res = run_app(&mut terminal, app, tick_rate);
+    let res = run_app(&mut terminal, app, tick_rate).await;
 
     // restore terminal
     disable_raw_mode()?;
@@ -41,13 +41,17 @@ pub fn run(app: &mut App, tick_rate: Duration) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn run_app<B: Backend>(
+async fn run_app<'a, B: Backend>(
     terminal: &mut Terminal<B>,
-    app: &mut App,
+    app: &mut App<'a>,
     tick_rate: Duration,
 ) -> io::Result<()> {
     let mut last_tick = Instant::now();
+    // Trigger an initial background fetch immediately
+    app.maybe_start_fetch();
     loop {
+        // Apply any completed background updates before drawing
+        app.poll_updates();
         terminal.draw(|f| ui::draw(f, app))?;
 
         let timeout = tick_rate
@@ -64,6 +68,7 @@ fn run_app<B: Backend>(
         }
         if last_tick.elapsed() >= tick_rate {
             app.on_tick();
+            // Non-blocking: on_tick may schedule a fetch, but we don't await it here
             last_tick = Instant::now();
         }
         if app.should_quit {

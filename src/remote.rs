@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use std::path::PathBuf;
 
 const CONFIG_FILE: &str = "pgtop/config.json";
+const KEYRING_PREFIX: &str = "pgtop:";
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Config {
@@ -82,9 +83,15 @@ pub fn remove_remote(name: &str) -> io::Result<()> {
             keyring_name,
         } = &to_remove.password
         {
-            let entry = Entry::new(keyring_service, keyring_name)
-                .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}")))?;
-            let _ = entry.delete_password(); // Ignore error if not present
+            // Delete namespaced entry first
+            let ns_name = format!("{}{}", KEYRING_PREFIX, keyring_name);
+            if let Ok(entry) = Entry::new(keyring_service, &ns_name) {
+                let _ = entry.delete_password();
+            }
+            // Then legacy entry for backward compatibility
+            if let Ok(entry) = Entry::new(keyring_service, keyring_name) {
+                let _ = entry.delete_password();
+            }
         }
     }
     let before = config.remotes.len();
@@ -109,20 +116,42 @@ pub fn get_or_prompt_password(rcfg: &RemoteConfig) -> io::Result<String> {
             keyring_service,
             keyring_name,
         } => {
-            let entry = Entry::new(keyring_service, keyring_name)
+            // Prefer namespaced entry, fallback to legacy, then prompt and store namespaced.
+            let ns_name = format!("{}{}", KEYRING_PREFIX, keyring_name);
+            let ns_entry = Entry::new(keyring_service, &ns_name)
                 .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}")))?;
-            match entry.get_password() {
+
+            match ns_entry.get_password() {
                 Ok(password) => Ok(password),
                 Err(_) => {
-                    eprint!("Password for remote '{}': ", rcfg.name);
-                    io::stdout().flush()?;
-                    let password = read_password().map_err(|e| {
-                        io::Error::new(io::ErrorKind::Other, format!("prompt error: {e}"))
-                    })?;
-                    entry.set_password(&password).map_err(|e| {
-                        io::Error::new(io::ErrorKind::Other, format!("keyring set error: {e}"))
-                    })?;
-                    Ok(password)
+                    // Legacy lookup
+                    match Entry::new(keyring_service, keyring_name)
+                        .map_err(|e| {
+                            io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}"))
+                        })?
+                        .get_password()
+                    {
+                        Ok(password) => {
+                            // Migrate to namespaced entry
+                            let _ = ns_entry.set_password(&password);
+                            Ok(password)
+                        }
+                        Err(_) => {
+                            // Prompt and store in namespaced entry
+                            eprint!("Password for remote '{}': ", rcfg.name);
+                            io::stdout().flush()?;
+                            let password = read_password().map_err(|e| {
+                                io::Error::new(io::ErrorKind::Other, format!("prompt error: {e}"))
+                            })?;
+                            ns_entry.set_password(&password).map_err(|e| {
+                                io::Error::new(
+                                    io::ErrorKind::Other,
+                                    format!("keyring set error: {e}"),
+                                )
+                            })?;
+                            Ok(password)
+                        }
+                    }
                 }
             }
         }

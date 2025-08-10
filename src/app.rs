@@ -1,4 +1,6 @@
 use crate::pgutils::DbClient;
+use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::task;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum PredefinedQuery {
@@ -38,6 +40,163 @@ impl PredefinedQuery {
             PredefinedQuery::IndexBloat,
             PredefinedQuery::ToastUsage,
         ]
+    }
+}
+
+// ---- Non-blocking fetch state & updates
+
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+enum FetchState {
+    Idle,
+    Fetching,
+}
+
+#[derive(Debug)]
+enum UiUpdate {
+    LockInfo(Vec<crate::pgutils::LockInfo>),
+    ActiveConnections(Result<Vec<crate::pgutils::ActiveConnections>, String>),
+    DatabaseSizes(Vec<crate::pgutils::DatabaseSizes>),
+    LongRunningTransactions(Vec<crate::pgutils::LongRunningTransactions>),
+    IdleInTransaction(Vec<crate::pgutils::IdleInTransaction>),
+    SlowQueries(Vec<crate::pgutils::SlowQueries>),
+    HighIOTables(Vec<crate::pgutils::HighIoTables>),
+    TempFileUsage(Vec<crate::pgutils::TempFileUsage>),
+    TableBloat(Vec<crate::pgutils::TableBloat>),
+    AutoVacuumStats(Vec<crate::pgutils::AutoVacuumStats>),
+    CheckpointStats(Vec<crate::pgutils::CheckpointStatsPg17>),
+    IndexBloat(Vec<crate::pgutils::IndexBloat>),
+    ToastStats(Vec<crate::pgutils::ToastStats>),
+    ConfigCheck(Result<Vec<crate::pgutils::ConfigCheck>, String>),
+}
+
+impl<'a> App<'a> {
+    pub fn poll_updates(&mut self) {
+        use UiUpdate::*;
+        while let Ok(update) = self.update_rx.try_recv() {
+            match update {
+                LockInfo(rows) => self.lock_info_rows = Some(rows),
+                ActiveConnections(res) => match res {
+                    Ok(rows) => {
+                        self.active_connections_error = None;
+                        self.active_connections_rows = Some(rows)
+                    }
+                    Err(e) => {
+                        self.active_connections_error = Some(e);
+                        self.active_connections_rows = None;
+                    }
+                },
+                DatabaseSizes(rows) => self.database_sizes_rows = Some(rows),
+                LongRunningTransactions(rows) => self.long_running_transactions_rows = Some(rows),
+                IdleInTransaction(rows) => self.idle_in_transaction_rows = Some(rows),
+                SlowQueries(rows) => self.slow_queries_rows = Some(rows),
+                HighIOTables(rows) => self.high_io_tables_rows = Some(rows),
+                TempFileUsage(rows) => self.temp_file_usage_rows = Some(rows),
+                TableBloat(rows) => self.table_bloat_rows = Some(rows),
+                AutoVacuumStats(rows) => self.auto_vacuum_stats_rows = Some(rows),
+                CheckpointStats(rows) => self.checkpoint_stats_rows = Some(rows),
+                IndexBloat(rows) => self.index_bloat_rows = Some(rows),
+                ToastStats(rows) => self.toast_stats_rows = Some(rows),
+                ConfigCheck(res) => match res {
+                    Ok(rows) => {
+                        self.config_check_error = None;
+                        self.config_check_rows = Some(rows)
+                    }
+                    Err(e) => {
+                        self.config_check_error = Some(e);
+                        self.config_check_rows = None;
+                    }
+                },
+            }
+            // After applying one update, allow next fetch
+            self.fetch_state = FetchState::Idle;
+        }
+    }
+
+    pub fn maybe_start_fetch(&mut self) {
+        if self.fetch_state != FetchState::Idle {
+            return;
+        }
+        let tx = self.update_tx.clone();
+        let client = self.dbclient.clone();
+        let which = self.selected_query;
+        self.fetch_state = FetchState::Fetching;
+        task::spawn(async move {
+            use crate::app::PredefinedQuery as Q;
+            use UiUpdate as U;
+            let send = |u: U| {
+                let _ = tx.send(u);
+            };
+            match which {
+                Q::LockInfo => match client.lock_info().await {
+                    Ok(rows) => send(U::LockInfo(rows)),
+                    Err(e) => {
+                        eprintln!("Failed to fetch lock info: {}", e);
+                    }
+                },
+                Q::ActiveConnections => match client.active_connections().await {
+                    Ok(rows) => send(U::ActiveConnections(Ok(rows))),
+                    Err(e) => send(U::ActiveConnections(Err(format!(
+                        "Failed to fetch active connections: {}",
+                        e
+                    )))),
+                },
+                Q::DatabaseSizes => match client.database_sizes().await {
+                    Ok(rows) => send(U::DatabaseSizes(rows)),
+                    Err(e) => eprintln!("Failed to fetch database sizes: {}", e),
+                },
+                Q::LongRunningTransactions => match client.long_running_transactions().await {
+                    Ok(rows) => send(U::LongRunningTransactions(rows)),
+                    Err(e) => eprintln!("Failed to fetch long running transactions: {}", e),
+                },
+                Q::IdleInTransaction => match client.idle_in_transaction().await {
+                    Ok(rows) => send(U::IdleInTransaction(rows)),
+                    Err(e) => eprintln!("Failed to fetch idle in transaction: {}", e),
+                },
+                Q::SlowQueries => match client.slow_queries().await {
+                    Ok(rows) => send(U::SlowQueries(rows)),
+                    Err(e) => eprintln!("Failed to fetch slow queries: {}", e),
+                },
+                Q::HighIOTables => match client.high_io_tables().await {
+                    Ok(rows) => send(U::HighIOTables(rows)),
+                    Err(e) => eprintln!("Failed to fetch high IO tables: {}", e),
+                },
+                Q::TempFileUsage => match client.temp_file_usage().await {
+                    Ok(rows) => send(U::TempFileUsage(rows)),
+                    Err(e) => eprintln!("Failed to fetch temp file usage: {}", e),
+                },
+                Q::TableBloat => match client.table_bloat().await {
+                    Ok(rows) => send(U::TableBloat(rows)),
+                    Err(e) => eprintln!("Failed to fetch table bloat: {}", e),
+                },
+                Q::AutovacuumStats => match client.auto_vacuum_stats().await {
+                    Ok(rows) => send(U::AutoVacuumStats(rows)),
+                    Err(e) => eprintln!("Failed to fetch autovacuum stats: {}", e),
+                },
+                Q::BgWriterStats => match client.checkpoint_stats_pg17().await {
+                    Ok(rows) => send(U::CheckpointStats(rows)),
+                    Err(e) => eprintln!("Failed to fetch checkpoint stats: {}", e),
+                },
+                Q::CheckpointStats => match client.checkpoint_stats_pg17().await {
+                    Ok(rows) => send(U::CheckpointStats(rows)),
+                    Err(e) => eprintln!("Failed to fetch checkpoint stats: {}", e),
+                },
+                Q::IndexBloat => match client.index_bloat().await {
+                    Ok(rows) => send(U::IndexBloat(rows)),
+                    Err(e) => eprintln!("Failed to fetch index bloat: {}", e),
+                },
+                Q::ToastUsage => match client.toast_stats().await {
+                    Ok(rows) => send(U::ToastStats(rows)),
+                    Err(e) => eprintln!("Failed to fetch toast stats: {}", e),
+                },
+                Q::ConfigCheck => match client.config_check().await {
+                    Ok(rows) => send(U::ConfigCheck(Ok(rows))),
+                    Err(e) => send(U::ConfigCheck(Err(format!(
+                        "Failed to fetch config check: {}",
+                        e
+                    )))),
+                },
+            }
+        });
     }
 }
 
@@ -272,6 +431,10 @@ pub struct App<'a> {
     pub toast_stats_rows: Option<Vec<crate::pgutils::ToastStats>>,
     pub config_check_rows: Option<Vec<crate::pgutils::ConfigCheck>>,
     pub config_check_error: Option<String>,
+    // Non-blocking fetch state machine
+    fetch_state: FetchState,
+    update_tx: UnboundedSender<UiUpdate>,
+    update_rx: UnboundedReceiver<UiUpdate>,
 }
 
 impl<'a> App<'a> {
@@ -283,6 +446,7 @@ impl<'a> App<'a> {
             Self::default_query_for_tab(2),
             Self::default_query_for_tab(3),
         ];
+        let (tx, rx) = unbounded_channel();
         App {
             title,
             should_quit: false,
@@ -310,6 +474,9 @@ impl<'a> App<'a> {
             toast_stats_rows: None,
             config_check_rows: None,
             config_check_error: None,
+            fetch_state: FetchState::Idle,
+            update_tx: tx,
+            update_rx: rx,
         }
     }
 
@@ -411,6 +578,8 @@ impl<'a> App<'a> {
         if self.progress > 1.0 {
             self.progress = 0.0;
         }
+        // Kick off a background fetch if idle
+        self.maybe_start_fetch();
     }
 }
 

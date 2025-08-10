@@ -20,6 +20,7 @@ pub use clorinde::queries::stats::IndexBloat;
 pub use clorinde::queries::stats::TableBloat;
 pub use clorinde::queries::stats::ToastStats;
 
+#[derive(Clone)]
 pub struct DbClient {
     pub pool: Pool,
 }
