@@ -41,6 +41,150 @@ impl PredefinedQuery {
     }
 }
 
+impl<'a> App<'a> {
+    #[allow(dead_code)]
+    pub async fn fetch_selected(&mut self) {
+        match self.selected_query {
+            PredefinedQuery::LockInfo => {
+                self.lock_info_rows = match self.dbclient.lock_info().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch lock info: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::ActiveConnections => match self.dbclient.active_connections().await {
+                Ok(rows) => {
+                    self.active_connections_error = None;
+                    self.active_connections_rows = Some(rows);
+                }
+                Err(e) => {
+                    let msg = format!("Failed to fetch active connections: {}", e);
+                    eprintln!("{}", msg);
+                    self.active_connections_error = Some(msg);
+                    self.active_connections_rows = None;
+                }
+            },
+            PredefinedQuery::DatabaseSizes => {
+                self.database_sizes_rows = match self.dbclient.database_sizes().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch database sizes: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::LongRunningTransactions => {
+                self.long_running_transactions_rows =
+                    match self.dbclient.long_running_transactions().await {
+                        Ok(rows) => Some(rows),
+                        Err(e) => {
+                            eprintln!("Failed to fetch long running transactions: {}", e);
+                            None
+                        }
+                    };
+            }
+            PredefinedQuery::IdleInTransaction => {
+                self.idle_in_transaction_rows = match self.dbclient.idle_in_transaction().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch idle in transaction: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::SlowQueries => {
+                self.slow_queries_rows = match self.dbclient.slow_queries().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch slow queries: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::HighIOTables => {
+                self.high_io_tables_rows = match self.dbclient.high_io_tables().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch high IO tables: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::TempFileUsage => {
+                self.temp_file_usage_rows = match self.dbclient.temp_file_usage().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch temp file usage: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::AutovacuumStats => {
+                self.auto_vacuum_stats_rows = match self.dbclient.auto_vacuum_stats().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch autovacuum stats: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::ConfigCheck => match self.dbclient.config_check().await {
+                Ok(rows) => {
+                    self.config_check_error = None;
+                    self.config_check_rows = Some(rows);
+                }
+                Err(e) => {
+                    let msg = format!("Failed to fetch config check: {}", e);
+                    eprintln!("{}", msg);
+                    self.config_check_error = Some(msg);
+                    self.config_check_rows = None;
+                }
+            },
+            PredefinedQuery::BgWriterStats => {
+                // Not implemented yet
+            }
+            PredefinedQuery::CheckpointStats => {
+                self.checkpoint_stats_rows = match self.dbclient.checkpoint_stats_pg17().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch checkpoint stats: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::IndexBloat => {
+                self.index_bloat_rows = match self.dbclient.index_bloat().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch index bloat: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::ToastUsage => {
+                self.toast_stats_rows = match self.dbclient.toast_stats().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch toast stats: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::TableBloat => {
+                self.table_bloat_rows = match self.dbclient.table_bloat().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch table bloat: {}", e);
+                        None
+                    }
+                };
+            }
+        }
+    }
+}
+
 use rand::distr::Uniform;
 use rand::{rngs::ThreadRng, Rng};
 #[derive(Clone)]
@@ -108,6 +252,10 @@ pub struct App<'a> {
     pub query_modal_open: bool,
     pub query_modal_index: usize,
     pub selected_query: PredefinedQuery,
+    // Remember last selected query per tab index (0: Main, 1: Activity, 2: Stats, 3: Queries)
+    pub selected_query_per_tab: [PredefinedQuery; 4],
+    // Scroll offset for table views
+    pub table_scroll: usize,
     pub lock_info_rows: Option<Vec<crate::pgutils::LockInfo>>,
     pub slow_queries_rows: Option<Vec<crate::pgutils::SlowQueries>>,
     pub database_sizes_rows: Option<Vec<crate::pgutils::DatabaseSizes>>,
@@ -122,10 +270,19 @@ pub struct App<'a> {
     pub checkpoint_stats_rows: Option<Vec<crate::pgutils::CheckpointStatsPg17>>,
     pub index_bloat_rows: Option<Vec<crate::pgutils::IndexBloat>>,
     pub toast_stats_rows: Option<Vec<crate::pgutils::ToastStats>>,
+    pub config_check_rows: Option<Vec<crate::pgutils::ConfigCheck>>,
+    pub config_check_error: Option<String>,
 }
 
 impl<'a> App<'a> {
     pub fn new(title: &'a str, dbclient: DbClient) -> App<'a> {
+        // Initialize per-tab defaults
+        let per_tab_defaults = [
+            Self::default_query_for_tab(0),
+            Self::default_query_for_tab(1),
+            Self::default_query_for_tab(2),
+            Self::default_query_for_tab(3),
+        ];
         App {
             title,
             should_quit: false,
@@ -134,7 +291,9 @@ impl<'a> App<'a> {
             dbclient,
             query_modal_open: false,
             query_modal_index: 0,
-            selected_query: PredefinedQuery::all()[0],
+            selected_query: per_tab_defaults[0],
+            selected_query_per_tab: per_tab_defaults,
+            table_scroll: 0,
             lock_info_rows: None,
             slow_queries_rows: None,
             database_sizes_rows: None,
@@ -149,15 +308,33 @@ impl<'a> App<'a> {
             checkpoint_stats_rows: None,
             index_bloat_rows: None,
             toast_stats_rows: None,
+            config_check_rows: None,
+            config_check_error: None,
         }
     }
 
     pub fn on_right(&mut self) {
+        // Remember current tab's selection
+        let old_index = self.tabs.index;
+        self.selected_query_per_tab[old_index] = self.selected_query;
+        // Navigate
         self.tabs.next();
+        // Restore selection for new tab
+        self.selected_query = self.selected_query_per_tab[self.tabs.index];
+        // Reset scroll when changing tabs
+        self.table_scroll = 0;
     }
 
     pub fn on_left(&mut self) {
+        // Remember current tab's selection
+        let old_index = self.tabs.index;
+        self.selected_query_per_tab[old_index] = self.selected_query;
+        // Navigate
         self.tabs.previous();
+        // Restore selection for new tab
+        self.selected_query = self.selected_query_per_tab[self.tabs.index];
+        // Reset scroll when changing tabs
+        self.table_scroll = 0;
     }
 
     pub fn on_key_code(&mut self, code: KeyCode) {
@@ -177,6 +354,12 @@ impl<'a> App<'a> {
                 KeyCode::Enter => {
                     self.selected_query = queries[self.query_modal_index];
                     self.query_modal_open = false;
+                    // Jump to the Queries tab to show results of the selected query
+                    self.tabs.index = 3;
+                    // Remember selection for the Queries tab
+                    self.selected_query_per_tab[3] = self.selected_query;
+                    // Reset scroll on new selection
+                    self.table_scroll = 0;
                 }
                 KeyCode::Esc => {
                     self.query_modal_open = false;
@@ -191,6 +374,31 @@ impl<'a> App<'a> {
                 KeyCode::Char('Q') => {
                     self.query_modal_open = true;
                     self.query_modal_index = 0;
+                    // Reset scroll in modal context
+                    self.table_scroll = 0;
+                }
+                KeyCode::Down => {
+                    // Increment scroll; clamped during render
+                    self.table_scroll = self.table_scroll.saturating_add(1);
+                }
+                KeyCode::Up => {
+                    if self.table_scroll > 0 {
+                        self.table_scroll -= 1;
+                    }
+                }
+                KeyCode::PageDown => {
+                    // Jump down by a larger step; clamped during render
+                    self.table_scroll = self.table_scroll.saturating_add(10);
+                }
+                KeyCode::PageUp => {
+                    self.table_scroll = self.table_scroll.saturating_sub(10);
+                }
+                KeyCode::Home => {
+                    self.table_scroll = 0;
+                }
+                KeyCode::End => {
+                    // Set to a large value; render clamps to max
+                    self.table_scroll = usize::MAX / 2;
                 }
                 _ => {}
             }
@@ -202,6 +410,21 @@ impl<'a> App<'a> {
         self.progress += 0.001;
         if self.progress > 1.0 {
             self.progress = 0.0;
+        }
+    }
+}
+
+impl<'a> App<'a> {
+    fn default_query_for_tab(tab_index: usize) -> PredefinedQuery {
+        match tab_index {
+            // Main tab
+            0 => PredefinedQuery::LockInfo,
+            // Activity tab
+            1 => PredefinedQuery::ActiveConnections,
+            // Stats tab
+            2 => PredefinedQuery::DatabaseSizes,
+            // Queries tab (keep last selection; use a reasonable default)
+            _ => PredefinedQuery::LockInfo,
         }
     }
 }

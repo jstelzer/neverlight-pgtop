@@ -32,7 +32,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .select(app.tabs.index);
     f.render_widget(tabs, cells[0]);
     match app.tabs.index {
-        0 => draw_first_tab(f, app, cells[1]),
+        0 | 1 | 2 | 3 => draw_first_tab(f, app, cells[1]),
         _ => {}
     };
     if app.query_modal_open {
@@ -115,12 +115,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             if let Some(rows) = &app.lock_info_rows {
                 // Dynamically generate headers from field metadata
                 let header = Row::new(
-                    clorinde::queries::named_queries::LockInfo::field_metadata()
+                    clorinde::queries::main::LockInfo::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.pid.to_string()),
                         Cell::from(row.age.as_str()),
@@ -158,15 +164,79 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 f.render_widget(para, area);
             }
         }
-        PredefinedQuery::ToastUsage => {
-            if let Some(rows) = &app.toast_stats_rows {
+        PredefinedQuery::ConfigCheck => {
+            if let Some(rows) = &app.config_check_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::ToastStats::field_metadata()
+                    clorinde::queries::stats::ConfigCheck::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
+                    Row::new(vec![
+                        Cell::from(row.name.as_str()),
+                        Cell::from(row.current_value.as_str()),
+                        Cell::from(row.unit.as_str()),
+                        Cell::from(row.source.as_str()),
+                        Cell::from(row.pending_restart.to_string()),
+                        Cell::from(row.section.as_str()),
+                        Cell::from(row.note.as_str()),
+                        Cell::from(row.severity.as_str()),
+                    ])
+                });
+                let constraints = vec![Constraint::Length(18); 8];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(
+                        Block::default().title(Span::styled(
+                            "Config Check",
+                            Style::default()
+                                .fg(Color::Magenta)
+                                .add_modifier(Modifier::BOLD),
+                        )),
+                    )
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else if let Some(err) = &app.config_check_error {
+                let para = Paragraph::new(err.as_str())
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("Config Check (error)"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            } else {
+                let para = Paragraph::new("Loading config check...")
+                    .block(Block::default().borders(Borders::ALL).title("Config Check"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        }
+        PredefinedQuery::ToastUsage => {
+            if let Some(rows) = &app.toast_stats_rows {
+                let header = Row::new(
+                    clorinde::queries::stats::ToastStats::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>(),
+                );
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.schema_name.as_str()),
                         Cell::from(row.table_name.as_str()),
@@ -209,12 +279,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::IndexBloat => {
             if let Some(rows) = &app.index_bloat_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::IndexBloat::field_metadata()
+                    clorinde::queries::stats::IndexBloat::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.index_name.as_str()),
                         Cell::from(row.index_size_bytes.to_string()),
@@ -246,12 +322,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::SlowQueries => {
             if let Some(rows) = &app.slow_queries_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::SlowQueries::field_metadata()
+                    clorinde::queries::activity::SlowQueries::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.pid.to_string()),
                         Cell::from(row.usename.as_str()),
@@ -288,12 +370,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::DatabaseSizes => {
             if let Some(rows) = &app.database_sizes_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::DatabaseSizes::field_metadata()
+                    clorinde::queries::stats::DatabaseSizes::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.size_bytes.to_string()),
@@ -338,12 +426,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 f.render_widget(para, area);
             } else if let Some(rows) = &app.active_connections_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::ActiveConnections::field_metadata()
+                    clorinde::queries::activity::ActiveConnections::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.usename.as_str()),
@@ -384,12 +478,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::HighIOTables => {
             if let Some(rows) = &app.high_io_tables_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::HighIoTables::field_metadata()
+                    clorinde::queries::activity::HighIoTables::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.table.as_str()),
                         Cell::from(row.seq_scan.to_string()),
@@ -429,12 +529,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::IdleInTransaction => {
             if let Some(rows) = &app.idle_in_transaction_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::IdleInTransaction::field_metadata()
+                    clorinde::queries::activity::IdleInTransaction::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.pid.to_string()),
@@ -476,12 +582,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::LongRunningTransactions => {
             if let Some(rows) = &app.long_running_transactions_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::LongRunningTransactions::field_metadata()
+                    clorinde::queries::activity::LongRunningTransactions::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.pid.to_string()),
@@ -521,12 +633,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::TableBloat => {
             if let Some(rows) = &app.table_bloat_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::TableBloat::field_metadata()
+                    clorinde::queries::stats::TableBloat::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.schema.as_str()),
                         Cell::from(row.table.as_str()),
@@ -561,12 +679,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::TempFileUsage => {
             if let Some(rows) = &app.temp_file_usage_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::TempFileUsage::field_metadata()
+                    clorinde::queries::activity::TempFileUsage::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.pid.to_string()),
@@ -606,12 +730,18 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::AutovacuumStats => {
             if let Some(rows) = &app.auto_vacuum_stats_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::AutoVacuumStats::field_metadata()
+                    clorinde::queries::stats::AutoVacuumStats::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.database_name.as_str()),
                         Cell::from(row.schema_name.as_str()),
@@ -657,7 +787,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::CheckpointStats => {
             if let Some(rows) = &app.checkpoint_stats_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::CheckpointStatsPg17::field_metadata()
+                    clorinde::queries::stats::CheckpointStatsPg17::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),

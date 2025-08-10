@@ -299,6 +299,26 @@ async fn main() -> Result<(), Box<dyn Error>> {
                             None
                         }
                     };
+                // Prefetch config check so Queries tab can display results or errors
+                app.config_check_rows =
+                    match tokio::time::timeout(fetch_timeout, app.dbclient.config_check()).await {
+                        Ok(Ok(rows)) => {
+                            app.config_check_error = None;
+                            Some(rows)
+                        }
+                        Ok(Err(e)) => {
+                            let msg = format!("Failed to fetch config check: {}", e);
+                            eprintln!("{}", msg);
+                            app.config_check_error = Some(msg);
+                            None
+                        }
+                        Err(_) => {
+                            let msg = "Timeout fetching config check".to_string();
+                            eprintln!("{}", msg);
+                            app.config_check_error = Some(msg);
+                            None
+                        }
+                    };
                 crossterm::run(&mut app, tick_rate)?;
             } else {
                 eprintln!("Remote '{}' not found in config.", remote);

@@ -5,10 +5,14 @@ script = [
     " docker rm -f clorinde_postgres || true",
     " rm -rf clorinde",
     " ../clorinde/target/release/clorinde schema schema.sql",
+    "docker compose up -d ",
 ]
 
 [tasks.build]
+clear = true
 dependencies = ["pre-build"]
-command = "cargo"
-args = ["build"]
+script = [
+    "cargo build",
+    "cargo build --release",
+]
 

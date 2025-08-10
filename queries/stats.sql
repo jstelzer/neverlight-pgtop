@@ -1,79 +1,7 @@
---! high_io_tables
-SELECT relname::text AS table, seq_scan, idx_scan, n_tup_ins, n_tup_upd, n_tup_del
-FROM pg_stat_user_tables
-ORDER BY seq_scan DESC
-LIMIT 10;
-
---! idle_in_transaction
-SELECT datname::text, pid, usename::text, application_name::text, client_addr::text, state::text, xact_start::text, query::text
-FROM pg_stat_activity
-WHERE state = 'idle in transaction'
-ORDER BY xact_start DESC;
-
---! lock_info
-SELECT
-    S.pid,
-    age(clock_timestamp(), query_start)::text AS age,
-    usename::text,
-    query::text,
-    L.mode,
-    L.locktype,
-    L.granted
-FROM pg_stat_activity S
-INNER JOIN pg_locks L ON S.pid = L.pid
-ORDER BY L.granted, L.pid DESC;
-
---! long_running_transactions
-SELECT datname::text, pid, usename::text, state::text, backend_xmin::text, xact_start::text
-FROM pg_stat_activity
-WHERE backend_xmin IS NOT NULL
-ORDER BY age(backend_xmin) DESC;
-
---! slow_queries
-SELECT pid, usename::text, datname::text, state::text, query_start::text, (now() - query_start)::text AS duration, query::text
-FROM pg_stat_activity
-WHERE state = 'active'
-ORDER BY duration DESC
-LIMIT 10;
-
---! temp_file_usage
-SELECT pg_stat_database.datname::text, pid, usename::text, query::text, temp_files, temp_bytes
-FROM pg_stat_activity
-JOIN pg_stat_database ON pg_stat_activity.datid = pg_stat_database.datid
-WHERE temp_files > 0 OR temp_bytes > 0
-ORDER BY temp_bytes DESC
-LIMIT 10;
-
---! active_connections
-SELECT
-  COALESCE(datname::text, '') AS datname,
-  COALESCE(usename::text, '') AS usename,
-  COALESCE(client_addr::text, '') AS client_addr,
-  COALESCE(application_name::text, '') AS application_name,
-  COALESCE(state::text, '')           AS state,
-  COALESCE(query_start::text, '')     AS query_start,
-  COALESCE(query::text, '')           AS query
-FROM pg_stat_activity
-ORDER BY query_start DESC NULLS LAST;
-
 --! database_sizes
 SELECT datname::text, pg_database_size(datname) AS size_bytes
 FROM pg_database
 ORDER BY size_bytes DESC;
-
---! table_bloat
--- Approximation placeholder: shows user tables with zeroed bloat metrics.
--- Replace with a more accurate query if pgstattuple is available.
-SELECT
-    nsp.nspname::text AS schema,
-    c.relname::text   AS table,
-    0::bigint         AS live_bytes,
-    0::bigint         AS dead_bytes,
-    0::double precision AS bloat_ratio
-FROM pg_class c
-JOIN pg_namespace nsp ON nsp.oid = c.relnamespace
-WHERE c.relkind = 'r'
-ORDER BY nsp.nspname, c.relname;
 
 --! auto_vacuum_stats
 SELECT
@@ -106,8 +34,6 @@ SELECT
   EXTRACT(EPOCH FROM stats_reset)::bigint AS stats_reset_epoch
 FROM pg_stat_checkpointer;
 
-
---  CREATE EXTENSION pgstattuple
 --! index_bloat
 SELECT
     relname::text AS index_name,
@@ -115,7 +41,7 @@ SELECT
 FROM
     pg_class
 WHERE
-    relkind = 'i' -- 'i' for index
+    relkind = 'i'
 ORDER BY
     index_size_bytes DESC;
 
@@ -174,3 +100,58 @@ SELECT
 FROM toast t
 LEFT JOIN tstats s USING (toast_oid)
 ORDER BY toast_total_bytes DESC NULLS LAST, t.schema_name, t.table_name;
+
+--! table_bloat
+-- Approximation placeholder: shows user tables with zeroed bloat metrics.
+-- Replace with a more accurate query if pgstattuple is available.
+SELECT
+    nsp.nspname::text AS schema,
+    c.relname::text   AS table,
+    0::bigint         AS live_bytes,
+    0::bigint         AS dead_bytes,
+    0::double precision AS bloat_ratio
+FROM pg_class c
+JOIN pg_namespace nsp ON nsp.oid = c.relnamespace
+WHERE c.relkind = 'r'
+ORDER BY nsp.nspname, c.relname;
+
+--! config_check
+SELECT
+  name::text AS name,
+  COALESCE(setting, '') AS current_value,
+  COALESCE(unit, '') AS unit,
+  COALESCE(source, '') AS source,
+  pending_restart,
+  COALESCE(
+  CASE
+    WHEN name IN ('shared_buffers','work_mem','maintenance_work_mem','effective_cache_size') THEN 'Memory'
+    WHEN name IN ('wal_level','archive_mode','archive_command') THEN 'WAL'
+    WHEN name IN ('checkpoint_timeout','checkpoint_completion_target') THEN 'Checkpoint'
+    WHEN name IN ('autovacuum','autovacuum_vacuum_cost_delay','autovacuum_vacuum_scale_factor','autovacuum_analyze_scale_factor','autovacuum_naptime') THEN 'Autovacuum'
+    WHEN name IN ('max_connections','superuser_reserved_connections','max_worker_processes','max_parallel_workers','max_parallel_workers_per_gather') THEN 'Connections'
+    WHEN name IN ('shared_preload_libraries','track_io_timing','pg_stat_statements.track') THEN 'Extensions/Stats'
+    WHEN name IN ('random_page_cost','seq_page_cost','effective_cache_size') THEN 'Planner'
+    WHEN name IN ('log_min_duration_statement','log_checkpoints','log_autovacuum_min_duration') THEN 'Logging'
+    ELSE 'Other'
+  END::text, '') AS section,
+  COALESCE(
+  CASE
+    WHEN name = 'autovacuum' AND setting = 'off' THEN 'Autovacuum disabled'
+    WHEN name = 'statement_timeout' AND setting = '0' THEN 'No statement timeout'
+    WHEN name = 'idle_in_transaction_session_timeout' AND setting = '0' THEN 'No idle-in-tx timeout'
+    WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'Low checkpoint completion target'
+    WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'Sync commit off (risk of data loss)'
+    WHEN name = 'track_io_timing' AND setting = 'off' THEN 'track_io_timing off (reduced observability)'
+    ELSE NULL
+  END::text, '') AS note,
+  COALESCE(
+  CASE
+    WHEN name = 'autovacuum' AND setting = 'off' THEN 'error'
+    WHEN name IN ('statement_timeout','idle_in_transaction_session_timeout') AND setting = '0' THEN 'warn'
+    WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'warn'
+    WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'info'
+    WHEN pending_restart THEN 'info'
+    ELSE NULL
+  END::text, '') AS severity
+FROM pg_settings
+ORDER BY section, name;
