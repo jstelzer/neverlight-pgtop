@@ -32,7 +32,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .select(app.tabs.index);
     f.render_widget(tabs, cells[0]);
     match app.tabs.index {
-        0 => draw_first_tab(f, app, cells[1]),
+        0 | 1 | 2 | 3 => draw_first_tab(f, app, cells[1]),
         _ => {}
     };
     if app.query_modal_open {
@@ -115,7 +115,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             if let Some(rows) = &app.lock_info_rows {
                 // Dynamically generate headers from field metadata
                 let header = Row::new(
-                    clorinde::queries::named_queries::LockInfo::field_metadata()
+                    clorinde::queries::main::LockInfo::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -161,7 +161,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::ToastUsage => {
             if let Some(rows) = &app.toast_stats_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::ToastStats::field_metadata()
+                    clorinde::queries::stats::ToastStats::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -209,7 +209,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::IndexBloat => {
             if let Some(rows) = &app.index_bloat_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::IndexBloat::field_metadata()
+                    clorinde::queries::stats::IndexBloat::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -246,7 +246,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::SlowQueries => {
             if let Some(rows) = &app.slow_queries_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::SlowQueries::field_metadata()
+                    clorinde::queries::activity::SlowQueries::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -288,7 +288,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::DatabaseSizes => {
             if let Some(rows) = &app.database_sizes_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::DatabaseSizes::field_metadata()
+                    clorinde::queries::stats::DatabaseSizes::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -338,7 +338,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 f.render_widget(para, area);
             } else if let Some(rows) = &app.active_connections_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::ActiveConnections::field_metadata()
+                    clorinde::queries::activity::ActiveConnections::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -384,7 +384,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::HighIOTables => {
             if let Some(rows) = &app.high_io_tables_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::HighIoTables::field_metadata()
+                    clorinde::queries::activity::HighIoTables::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -429,7 +429,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::IdleInTransaction => {
             if let Some(rows) = &app.idle_in_transaction_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::IdleInTransaction::field_metadata()
+                    clorinde::queries::activity::IdleInTransaction::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -476,7 +476,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::LongRunningTransactions => {
             if let Some(rows) = &app.long_running_transactions_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::LongRunningTransactions::field_metadata()
+                    clorinde::queries::activity::LongRunningTransactions::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -521,7 +521,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::TableBloat => {
             if let Some(rows) = &app.table_bloat_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::TableBloat::field_metadata()
+                    clorinde::queries::stats::TableBloat::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -561,7 +561,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::TempFileUsage => {
             if let Some(rows) = &app.temp_file_usage_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::TempFileUsage::field_metadata()
+                    clorinde::queries::activity::TempFileUsage::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -606,7 +606,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::AutovacuumStats => {
             if let Some(rows) = &app.auto_vacuum_stats_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::AutoVacuumStats::field_metadata()
+                    clorinde::queries::stats::AutoVacuumStats::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
@@ -657,7 +657,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
         PredefinedQuery::CheckpointStats => {
             if let Some(rows) = &app.checkpoint_stats_rows {
                 let header = Row::new(
-                    clorinde::queries::named_queries::CheckpointStatsPg17::field_metadata()
+                    clorinde::queries::stats::CheckpointStatsPg17::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),

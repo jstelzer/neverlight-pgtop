@@ -41,6 +41,140 @@ impl PredefinedQuery {
     }
 }
 
+impl<'a> App<'a> {
+    pub async fn fetch_selected(&mut self) {
+        match self.selected_query {
+            PredefinedQuery::LockInfo => {
+                self.lock_info_rows = match self.dbclient.lock_info().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch lock info: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::ActiveConnections => match self.dbclient.active_connections().await {
+                Ok(rows) => {
+                    self.active_connections_error = None;
+                    self.active_connections_rows = Some(rows);
+                }
+                Err(e) => {
+                    let msg = format!("Failed to fetch active connections: {}", e);
+                    eprintln!("{}", msg);
+                    self.active_connections_error = Some(msg);
+                    self.active_connections_rows = None;
+                }
+            },
+            PredefinedQuery::DatabaseSizes => {
+                self.database_sizes_rows = match self.dbclient.database_sizes().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch database sizes: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::LongRunningTransactions => {
+                self.long_running_transactions_rows =
+                    match self.dbclient.long_running_transactions().await {
+                        Ok(rows) => Some(rows),
+                        Err(e) => {
+                            eprintln!("Failed to fetch long running transactions: {}", e);
+                            None
+                        }
+                    };
+            }
+            PredefinedQuery::IdleInTransaction => {
+                self.idle_in_transaction_rows = match self.dbclient.idle_in_transaction().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch idle in transaction: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::SlowQueries => {
+                self.slow_queries_rows = match self.dbclient.slow_queries().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch slow queries: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::HighIOTables => {
+                self.high_io_tables_rows = match self.dbclient.high_io_tables().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch high IO tables: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::TempFileUsage => {
+                self.temp_file_usage_rows = match self.dbclient.temp_file_usage().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch temp file usage: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::AutovacuumStats => {
+                self.auto_vacuum_stats_rows = match self.dbclient.auto_vacuum_stats().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch autovacuum stats: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::ConfigCheck => {
+                // Not implemented yet
+            }
+            PredefinedQuery::BgWriterStats => {
+                // Not implemented yet
+            }
+            PredefinedQuery::CheckpointStats => {
+                self.checkpoint_stats_rows = match self.dbclient.checkpoint_stats_pg17().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch checkpoint stats: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::IndexBloat => {
+                self.index_bloat_rows = match self.dbclient.index_bloat().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch index bloat: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::ToastUsage => {
+                self.toast_stats_rows = match self.dbclient.toast_stats().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch toast stats: {}", e);
+                        None
+                    }
+                };
+            }
+            PredefinedQuery::TableBloat => {
+                self.table_bloat_rows = match self.dbclient.table_bloat().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch table bloat: {}", e);
+                        None
+                    }
+                };
+            }
+        }
+    }
+}
+
 use rand::distr::Uniform;
 use rand::{rngs::ThreadRng, Rng};
 #[derive(Clone)]
@@ -154,10 +288,14 @@ impl<'a> App<'a> {
 
     pub fn on_right(&mut self) {
         self.tabs.next();
+        // Set a sensible default per tab
+        self.selected_query = Self::default_query_for_tab(self.tabs.index);
     }
 
     pub fn on_left(&mut self) {
         self.tabs.previous();
+        // Set a sensible default per tab
+        self.selected_query = Self::default_query_for_tab(self.tabs.index);
     }
 
     pub fn on_key_code(&mut self, code: KeyCode) {
@@ -177,6 +315,8 @@ impl<'a> App<'a> {
                 KeyCode::Enter => {
                     self.selected_query = queries[self.query_modal_index];
                     self.query_modal_open = false;
+                    // Jump to the Queries tab to show results of the selected query
+                    self.tabs.index = 3;
                 }
                 KeyCode::Esc => {
                     self.query_modal_open = false;
@@ -202,6 +342,21 @@ impl<'a> App<'a> {
         self.progress += 0.001;
         if self.progress > 1.0 {
             self.progress = 0.0;
+        }
+    }
+}
+
+impl<'a> App<'a> {
+    fn default_query_for_tab(tab_index: usize) -> PredefinedQuery {
+        match tab_index {
+            // Main tab
+            0 => PredefinedQuery::LockInfo,
+            // Activity tab
+            1 => PredefinedQuery::ActiveConnections,
+            // Stats tab
+            2 => PredefinedQuery::DatabaseSizes,
+            // Queries tab (keep last selection; use a reasonable default)
+            _ => PredefinedQuery::LockInfo,
         }
     }
 }
