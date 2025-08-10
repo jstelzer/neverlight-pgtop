@@ -201,11 +201,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 f.render_widget(table, area);
             } else {
                 let para = Paragraph::new("Loading TOAST stats...")
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title("TOAST Stats"),
-                    )
+                    .block(Block::default().borders(Borders::ALL).title("TOAST Stats"))
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);
             }
@@ -242,11 +238,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 f.render_widget(table, area);
             } else {
                 let para = Paragraph::new("Loading index bloat...")
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title("Index Bloat"),
-                    )
+                    .block(Block::default().borders(Borders::ALL).title("Index Bloat"))
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);
             }
@@ -335,7 +327,16 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             }
         }
         PredefinedQuery::ActiveConnections => {
-            if let Some(rows) = &app.active_connections_rows {
+            if let Some(err) = &app.active_connections_error {
+                let para = Paragraph::new(format!("Error: {}", err))
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("Active Connections (error)"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            } else if let Some(rows) = &app.active_connections_rows {
                 let header = Row::new(
                     clorinde::queries::named_queries::ActiveConnections::field_metadata()
                         .iter()

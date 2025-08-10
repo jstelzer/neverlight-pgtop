@@ -45,9 +45,16 @@ ORDER BY temp_bytes DESC
 LIMIT 10;
 
 --! active_connections
-SELECT datname::text, usename::text, client_addr, application_name, state, query_start, query
+SELECT
+  COALESCE(datname::text, '') AS datname,
+  COALESCE(usename::text, '') AS usename,
+  COALESCE(client_addr::text, '') AS client_addr,
+  COALESCE(application_name::text, '') AS application_name,
+  COALESCE(state::text, '')           AS state,
+  COALESCE(query_start::text, '')     AS query_start,
+  COALESCE(query::text, '')           AS query
 FROM pg_stat_activity
-ORDER BY query_start DESC;
+ORDER BY query_start DESC NULLS LAST;
 
 --! database_sizes
 SELECT datname::text, pg_database_size(datname) AS size_bytes
