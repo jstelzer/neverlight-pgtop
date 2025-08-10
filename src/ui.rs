@@ -158,6 +158,99 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 f.render_widget(para, area);
             }
         }
+        PredefinedQuery::ToastUsage => {
+            if let Some(rows) = &app.toast_stats_rows {
+                let header = Row::new(
+                    clorinde::queries::named_queries::ToastStats::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>(),
+                );
+                let data_rows = rows.iter().map(|row| {
+                    Row::new(vec![
+                        Cell::from(row.schema_name.as_str()),
+                        Cell::from(row.table_name.as_str()),
+                        Cell::from(row.toast_schema.as_str()),
+                        Cell::from(row.toast_table_name.as_str()),
+                        Cell::from(row.toast_total_bytes.to_string()),
+                        Cell::from(row.toast_table_bytes.to_string()),
+                        Cell::from(row.toast_index_bytes.to_string()),
+                        Cell::from(row.toast_live_tuples.to_string()),
+                        Cell::from(row.toast_dead_tuples.to_string()),
+                        Cell::from(row.last_autovacuum.to_string()),
+                        Cell::from(row.last_vacuum.to_string()),
+                        Cell::from(row.last_analyze.to_string()),
+                        Cell::from(row.last_autoanalyze.to_string()),
+                    ])
+                });
+                let constraints = vec![Constraint::Length(18); 13];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(
+                        Block::default().title(Span::styled(
+                            "TOAST Stats",
+                            Style::default()
+                                .fg(Color::Magenta)
+                                .add_modifier(Modifier::BOLD),
+                        )),
+                    )
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading TOAST stats...")
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("TOAST Stats"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        }
+        PredefinedQuery::IndexBloat => {
+            if let Some(rows) = &app.index_bloat_rows {
+                let header = Row::new(
+                    clorinde::queries::named_queries::IndexBloat::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>(),
+                );
+                let data_rows = rows.iter().map(|row| {
+                    Row::new(vec![
+                        Cell::from(row.index_name.as_str()),
+                        Cell::from(row.index_size_bytes.to_string()),
+                    ])
+                });
+                let constraints = vec![Constraint::Length(24); 2];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(
+                        Block::default().title(Span::styled(
+                            "Index Bloat",
+                            Style::default()
+                                .fg(Color::Magenta)
+                                .add_modifier(Modifier::BOLD),
+                        )),
+                    )
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading index bloat...")
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("Index Bloat"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        }
         PredefinedQuery::SlowQueries => {
             if let Some(rows) = &app.slow_queries_rows {
                 let header = Row::new(
@@ -555,6 +648,51 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         Block::default()
                             .borders(Borders::ALL)
                             .title("Autovacuum Stats"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        }
+        PredefinedQuery::CheckpointStats => {
+            if let Some(rows) = &app.checkpoint_stats_rows {
+                let header = Row::new(
+                    clorinde::queries::named_queries::CheckpointStatsPg17::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>(),
+                );
+                let data_rows = rows.iter().map(|row| {
+                    Row::new(vec![
+                        Cell::from(row.checkpoints_timed.to_string()),
+                        Cell::from(row.checkpoints_requested.to_string()),
+                        Cell::from(row.checkpoint_write_time_ms.to_string()),
+                        Cell::from(row.checkpoint_sync_time_ms.to_string()),
+                        Cell::from(row.buffers_checkpoint.to_string()),
+                        Cell::from(row.stats_reset_epoch.to_string()),
+                    ])
+                });
+                let constraints = vec![Constraint::Length(18); 6];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(
+                        Block::default().title(Span::styled(
+                            "Checkpoint Stats (pg17+)",
+                            Style::default()
+                                .fg(Color::Magenta)
+                                .add_modifier(Modifier::BOLD),
+                        )),
+                    )
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else {
+                let para = Paragraph::new("Loading checkpoint stats...")
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("Checkpoint Stats (pg17+)"),
                     )
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);

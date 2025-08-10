@@ -6,14 +6,17 @@ use crate::remote::RemoteConfig;
 
 pub use clorinde::queries::named_queries::ActiveConnections;
 pub use clorinde::queries::named_queries::AutoVacuumStats;
+pub use clorinde::queries::named_queries::CheckpointStatsPg17;
 pub use clorinde::queries::named_queries::DatabaseSizes;
 pub use clorinde::queries::named_queries::HighIoTables;
 pub use clorinde::queries::named_queries::IdleInTransaction;
+pub use clorinde::queries::named_queries::IndexBloat;
 pub use clorinde::queries::named_queries::LockInfo;
 pub use clorinde::queries::named_queries::LongRunningTransactions;
 pub use clorinde::queries::named_queries::SlowQueries;
 pub use clorinde::queries::named_queries::TableBloat;
 pub use clorinde::queries::named_queries::TempFileUsage;
+pub use clorinde::queries::named_queries::ToastStats;
 
 pub struct DbClient {
     pub pool: Pool,
@@ -41,8 +44,7 @@ impl DbClient {
         let rows = clorinde::queries::named_queries::long_running_transactions()
             .bind(&client)
             .all()
-            .await
-            .unwrap();
+            .await?;
         Ok(rows)
     }
 
@@ -121,6 +123,33 @@ impl DbClient {
     pub async fn auto_vacuum_stats(&self) -> Result<Vec<AutoVacuumStats>, Box<dyn Error>> {
         let client = self.pool.get().await?;
         let rows = clorinde::queries::named_queries::auto_vacuum_stats()
+            .bind(&client)
+            .all()
+            .await?;
+        Ok(rows)
+    }
+
+    pub async fn checkpoint_stats_pg17(&self) -> Result<Vec<CheckpointStatsPg17>, Box<dyn Error>> {
+        let client = self.pool.get().await?;
+        let rows = clorinde::queries::named_queries::checkpoint_stats_pg17()
+            .bind(&client)
+            .all()
+            .await?;
+        Ok(rows)
+    }
+
+    pub async fn index_bloat(&self) -> Result<Vec<IndexBloat>, Box<dyn Error>> {
+        let client = self.pool.get().await?;
+        let rows = clorinde::queries::named_queries::index_bloat()
+            .bind(&client)
+            .all()
+            .await?;
+        Ok(rows)
+    }
+
+    pub async fn toast_stats(&self) -> Result<Vec<ToastStats>, Box<dyn Error>> {
+        let client = self.pool.get().await?;
+        let rows = clorinde::queries::named_queries::toast_stats()
             .bind(&client)
             .all()
             .await?;

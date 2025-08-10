@@ -118,6 +118,9 @@ pub struct App<'a> {
     pub table_bloat_rows: Option<Vec<crate::pgutils::TableBloat>>,
     pub temp_file_usage_rows: Option<Vec<crate::pgutils::TempFileUsage>>,
     pub auto_vacuum_stats_rows: Option<Vec<crate::pgutils::AutoVacuumStats>>,
+    pub checkpoint_stats_rows: Option<Vec<crate::pgutils::CheckpointStatsPg17>>,
+    pub index_bloat_rows: Option<Vec<crate::pgutils::IndexBloat>>,
+    pub toast_stats_rows: Option<Vec<crate::pgutils::ToastStats>>,
 }
 
 impl<'a> App<'a> {
@@ -141,6 +144,9 @@ impl<'a> App<'a> {
             table_bloat_rows: None,
             temp_file_usage_rows: None,
             auto_vacuum_stats_rows: None,
+            checkpoint_stats_rows: None,
+            index_bloat_rows: None,
+            toast_stats_rows: None,
         }
     }
 

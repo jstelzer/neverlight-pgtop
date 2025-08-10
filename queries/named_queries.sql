@@ -88,3 +88,82 @@ JOIN pg_class               AS c ON c.oid = p.relid
 JOIN pg_namespace           AS n ON n.oid = c.relnamespace
 WHERE a.backend_type LIKE 'autovacuum%'
 ORDER BY a.datname::text, n.nspname::text, c.relname::text;
+
+--! checkpoint_stats_pg17
+SELECT
+  num_timed                       AS checkpoints_timed,
+  num_requested                   AS checkpoints_requested,
+  write_time                      AS checkpoint_write_time_ms,
+  sync_time                       AS checkpoint_sync_time_ms,
+  buffers_written                 AS buffers_checkpoint,
+  EXTRACT(EPOCH FROM stats_reset)::bigint AS stats_reset_epoch
+FROM pg_stat_checkpointer;
+
+
+--  CREATE EXTENSION pgstattuple
+--! index_bloat
+SELECT
+    relname::text AS index_name,
+    pg_relation_size(oid) AS index_size_bytes
+FROM
+    pg_class
+WHERE
+    relkind = 'i' -- 'i' for index
+ORDER BY
+    index_size_bytes DESC;
+
+--! toast_stats
+WITH base AS (
+  SELECT
+    n.nspname::text AS schema_name,
+    c.relname::text AS table_name,
+    c.oid           AS table_oid,
+    c.reltoastrelid AS toast_oid
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind = 'r'
+    AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')
+    AND c.reltoastrelid <> 0
+),
+toast AS (
+  SELECT
+    b.schema_name,
+    b.table_name,
+    b.table_oid,
+    b.toast_oid,
+    tn.nspname::text  AS toast_schema,
+    tc.relname::text  AS toast_table_name,
+    pg_relation_size(b.toast_oid) AS toast_table_bytes,
+    pg_indexes_size(b.toast_oid)  AS toast_index_bytes
+  FROM base b
+  JOIN pg_class tc      ON tc.oid = b.toast_oid
+  JOIN pg_namespace tn  ON tn.oid = tc.relnamespace
+),
+tstats AS (
+  SELECT
+    relid            AS toast_oid,
+    n_live_tup,
+    n_dead_tup,
+    last_autovacuum,
+    last_vacuum,
+    last_analyze,
+    last_autoanalyze
+  FROM pg_stat_all_tables
+)
+SELECT
+  t.schema_name,
+  t.table_name,
+  t.toast_schema,
+  t.toast_table_name,
+  (t.toast_table_bytes + t.toast_index_bytes)::bigint AS toast_total_bytes,
+  t.toast_table_bytes::bigint                         AS toast_table_bytes,
+  t.toast_index_bytes::bigint                         AS toast_index_bytes,
+  s.n_live_tup::bigint                                AS toast_live_tuples,
+  s.n_dead_tup::bigint                                AS toast_dead_tuples,
+  s.last_autovacuum,
+  s.last_vacuum,
+  s.last_analyze,
+  s.last_autoanalyze
+FROM toast t
+LEFT JOIN tstats s USING (toast_oid)
+ORDER BY toast_total_bytes DESC NULLS LAST, t.schema_name, t.table_name;
