@@ -23,15 +23,19 @@ jobs:
           - name: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
             kind: linux-gnu
-            targets: x86_64-unknown-linux-gnu
+            targets: |
+              x86_64-unknown-linux-gnu
           - name: x86_64-unknown-linux-musl
             runner: ubuntu-latest
             kind: linux-musl
-            targets: x86_64-unknown-linux-musl
+            targets: |
+              x86_64-unknown-linux-musl
           - name: universal-apple-darwin
             runner: macos-14
             kind: mac-universal
-            targets: x86_64-apple-darwin,aarch64-apple-darwin
+            targets: |
+              x86_64-apple-darwin
+              aarch64-apple-darwin
 
     steps:
       - name: Checkout
@@ -128,8 +132,8 @@ jobs:
             (cd "$OUT_DIR" && shasum -a 256 "${ARCHIVE_NAME}" | awk '{print $1 "  " $2}' > "${ARCHIVE_NAME}.sha256")
           fi
 
-          echo "archive=${OUT_DIR}/${ARCHIVE_NAME}" >> "$GITHUB_OUTPUT"
-          echo "checksum=${OUT_DIR}/${ARCHIVE_NAME}.sha256" >> "$GITHUB_OUTPUT"
+          echo "archive=${OUT_DIR}/${ARCHIVE_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "checksum=${OUT_DIR}/${ARCHIVE_NAME}.sha256" >> "${GITHUB_OUTPUT}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
