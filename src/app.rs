@@ -42,6 +42,7 @@ impl PredefinedQuery {
 }
 
 impl<'a> App<'a> {
+    #[allow(dead_code)]
     pub async fn fetch_selected(&mut self) {
         match self.selected_query {
             PredefinedQuery::LockInfo => {
@@ -129,9 +130,18 @@ impl<'a> App<'a> {
                     }
                 };
             }
-            PredefinedQuery::ConfigCheck => {
-                // Not implemented yet
-            }
+            PredefinedQuery::ConfigCheck => match self.dbclient.config_check().await {
+                Ok(rows) => {
+                    self.config_check_error = None;
+                    self.config_check_rows = Some(rows);
+                }
+                Err(e) => {
+                    let msg = format!("Failed to fetch config check: {}", e);
+                    eprintln!("{}", msg);
+                    self.config_check_error = Some(msg);
+                    self.config_check_rows = None;
+                }
+            },
             PredefinedQuery::BgWriterStats => {
                 // Not implemented yet
             }
@@ -242,6 +252,10 @@ pub struct App<'a> {
     pub query_modal_open: bool,
     pub query_modal_index: usize,
     pub selected_query: PredefinedQuery,
+    // Remember last selected query per tab index (0: Main, 1: Activity, 2: Stats, 3: Queries)
+    pub selected_query_per_tab: [PredefinedQuery; 4],
+    // Scroll offset for table views
+    pub table_scroll: usize,
     pub lock_info_rows: Option<Vec<crate::pgutils::LockInfo>>,
     pub slow_queries_rows: Option<Vec<crate::pgutils::SlowQueries>>,
     pub database_sizes_rows: Option<Vec<crate::pgutils::DatabaseSizes>>,
@@ -256,10 +270,19 @@ pub struct App<'a> {
     pub checkpoint_stats_rows: Option<Vec<crate::pgutils::CheckpointStatsPg17>>,
     pub index_bloat_rows: Option<Vec<crate::pgutils::IndexBloat>>,
     pub toast_stats_rows: Option<Vec<crate::pgutils::ToastStats>>,
+    pub config_check_rows: Option<Vec<crate::pgutils::ConfigCheck>>,
+    pub config_check_error: Option<String>,
 }
 
 impl<'a> App<'a> {
     pub fn new(title: &'a str, dbclient: DbClient) -> App<'a> {
+        // Initialize per-tab defaults
+        let per_tab_defaults = [
+            Self::default_query_for_tab(0),
+            Self::default_query_for_tab(1),
+            Self::default_query_for_tab(2),
+            Self::default_query_for_tab(3),
+        ];
         App {
             title,
             should_quit: false,
@@ -268,7 +291,9 @@ impl<'a> App<'a> {
             dbclient,
             query_modal_open: false,
             query_modal_index: 0,
-            selected_query: PredefinedQuery::all()[0],
+            selected_query: per_tab_defaults[0],
+            selected_query_per_tab: per_tab_defaults,
+            table_scroll: 0,
             lock_info_rows: None,
             slow_queries_rows: None,
             database_sizes_rows: None,
@@ -283,19 +308,33 @@ impl<'a> App<'a> {
             checkpoint_stats_rows: None,
             index_bloat_rows: None,
             toast_stats_rows: None,
+            config_check_rows: None,
+            config_check_error: None,
         }
     }
 
     pub fn on_right(&mut self) {
+        // Remember current tab's selection
+        let old_index = self.tabs.index;
+        self.selected_query_per_tab[old_index] = self.selected_query;
+        // Navigate
         self.tabs.next();
-        // Set a sensible default per tab
-        self.selected_query = Self::default_query_for_tab(self.tabs.index);
+        // Restore selection for new tab
+        self.selected_query = self.selected_query_per_tab[self.tabs.index];
+        // Reset scroll when changing tabs
+        self.table_scroll = 0;
     }
 
     pub fn on_left(&mut self) {
+        // Remember current tab's selection
+        let old_index = self.tabs.index;
+        self.selected_query_per_tab[old_index] = self.selected_query;
+        // Navigate
         self.tabs.previous();
-        // Set a sensible default per tab
-        self.selected_query = Self::default_query_for_tab(self.tabs.index);
+        // Restore selection for new tab
+        self.selected_query = self.selected_query_per_tab[self.tabs.index];
+        // Reset scroll when changing tabs
+        self.table_scroll = 0;
     }
 
     pub fn on_key_code(&mut self, code: KeyCode) {
@@ -317,6 +356,10 @@ impl<'a> App<'a> {
                     self.query_modal_open = false;
                     // Jump to the Queries tab to show results of the selected query
                     self.tabs.index = 3;
+                    // Remember selection for the Queries tab
+                    self.selected_query_per_tab[3] = self.selected_query;
+                    // Reset scroll on new selection
+                    self.table_scroll = 0;
                 }
                 KeyCode::Esc => {
                     self.query_modal_open = false;
@@ -331,6 +374,31 @@ impl<'a> App<'a> {
                 KeyCode::Char('Q') => {
                     self.query_modal_open = true;
                     self.query_modal_index = 0;
+                    // Reset scroll in modal context
+                    self.table_scroll = 0;
+                }
+                KeyCode::Down => {
+                    // Increment scroll; clamped during render
+                    self.table_scroll = self.table_scroll.saturating_add(1);
+                }
+                KeyCode::Up => {
+                    if self.table_scroll > 0 {
+                        self.table_scroll -= 1;
+                    }
+                }
+                KeyCode::PageDown => {
+                    // Jump down by a larger step; clamped during render
+                    self.table_scroll = self.table_scroll.saturating_add(10);
+                }
+                KeyCode::PageUp => {
+                    self.table_scroll = self.table_scroll.saturating_sub(10);
+                }
+                KeyCode::Home => {
+                    self.table_scroll = 0;
+                }
+                KeyCode::End => {
+                    // Set to a large value; render clamps to max
+                    self.table_scroll = usize::MAX / 2;
                 }
                 _ => {}
             }

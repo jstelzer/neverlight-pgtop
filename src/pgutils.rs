@@ -14,6 +14,7 @@ pub use clorinde::queries::activity::TempFileUsage;
 pub use clorinde::queries::main::LockInfo;
 pub use clorinde::queries::stats::AutoVacuumStats;
 pub use clorinde::queries::stats::CheckpointStatsPg17;
+pub use clorinde::queries::stats::ConfigCheck;
 pub use clorinde::queries::stats::DatabaseSizes;
 pub use clorinde::queries::stats::IndexBloat;
 pub use clorinde::queries::stats::TableBloat;
@@ -151,6 +152,15 @@ impl DbClient {
     pub async fn toast_stats(&self) -> Result<Vec<ToastStats>, Box<dyn Error>> {
         let client = self.pool.get().await?;
         let rows = clorinde::queries::stats::toast_stats()
+            .bind(&client)
+            .all()
+            .await?;
+        Ok(rows)
+    }
+
+    pub async fn config_check(&self) -> Result<Vec<ConfigCheck>, Box<dyn Error>> {
+        let client = self.pool.get().await?;
+        let rows = clorinde::queries::stats::config_check()
             .bind(&client)
             .all()
             .await?;

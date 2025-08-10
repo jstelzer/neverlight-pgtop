@@ -114,3 +114,44 @@ FROM pg_class c
 JOIN pg_namespace nsp ON nsp.oid = c.relnamespace
 WHERE c.relkind = 'r'
 ORDER BY nsp.nspname, c.relname;
+
+--! config_check
+SELECT
+  name::text AS name,
+  COALESCE(setting, '') AS current_value,
+  COALESCE(unit, '') AS unit,
+  COALESCE(source, '') AS source,
+  pending_restart,
+  COALESCE(
+  CASE
+    WHEN name IN ('shared_buffers','work_mem','maintenance_work_mem','effective_cache_size') THEN 'Memory'
+    WHEN name IN ('wal_level','archive_mode','archive_command') THEN 'WAL'
+    WHEN name IN ('checkpoint_timeout','checkpoint_completion_target') THEN 'Checkpoint'
+    WHEN name IN ('autovacuum','autovacuum_vacuum_cost_delay','autovacuum_vacuum_scale_factor','autovacuum_analyze_scale_factor','autovacuum_naptime') THEN 'Autovacuum'
+    WHEN name IN ('max_connections','superuser_reserved_connections','max_worker_processes','max_parallel_workers','max_parallel_workers_per_gather') THEN 'Connections'
+    WHEN name IN ('shared_preload_libraries','track_io_timing','pg_stat_statements.track') THEN 'Extensions/Stats'
+    WHEN name IN ('random_page_cost','seq_page_cost','effective_cache_size') THEN 'Planner'
+    WHEN name IN ('log_min_duration_statement','log_checkpoints','log_autovacuum_min_duration') THEN 'Logging'
+    ELSE 'Other'
+  END::text, '') AS section,
+  COALESCE(
+  CASE
+    WHEN name = 'autovacuum' AND setting = 'off' THEN 'Autovacuum disabled'
+    WHEN name = 'statement_timeout' AND setting = '0' THEN 'No statement timeout'
+    WHEN name = 'idle_in_transaction_session_timeout' AND setting = '0' THEN 'No idle-in-tx timeout'
+    WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'Low checkpoint completion target'
+    WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'Sync commit off (risk of data loss)'
+    WHEN name = 'track_io_timing' AND setting = 'off' THEN 'track_io_timing off (reduced observability)'
+    ELSE NULL
+  END::text, '') AS note,
+  COALESCE(
+  CASE
+    WHEN name = 'autovacuum' AND setting = 'off' THEN 'error'
+    WHEN name IN ('statement_timeout','idle_in_transaction_session_timeout') AND setting = '0' THEN 'warn'
+    WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'warn'
+    WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'info'
+    WHEN pending_restart THEN 'info'
+    ELSE NULL
+  END::text, '') AS severity
+FROM pg_settings
+ORDER BY section, name;

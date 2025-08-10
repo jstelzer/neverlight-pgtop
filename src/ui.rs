@@ -120,7 +120,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.pid.to_string()),
                         Cell::from(row.age.as_str()),
@@ -158,6 +164,64 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 f.render_widget(para, area);
             }
         }
+        PredefinedQuery::ConfigCheck => {
+            if let Some(rows) = &app.config_check_rows {
+                let header = Row::new(
+                    clorinde::queries::stats::ConfigCheck::field_metadata()
+                        .iter()
+                        .map(|meta| Cell::from(meta.name))
+                        .collect::<Vec<_>>(),
+                );
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
+                    Row::new(vec![
+                        Cell::from(row.name.as_str()),
+                        Cell::from(row.current_value.as_str()),
+                        Cell::from(row.unit.as_str()),
+                        Cell::from(row.source.as_str()),
+                        Cell::from(row.pending_restart.to_string()),
+                        Cell::from(row.section.as_str()),
+                        Cell::from(row.note.as_str()),
+                        Cell::from(row.severity.as_str()),
+                    ])
+                });
+                let constraints = vec![Constraint::Length(18); 8];
+
+                let table = Table::new(data_rows, constraints)
+                    .header(header)
+                    .block(
+                        Block::default().title(Span::styled(
+                            "Config Check",
+                            Style::default()
+                                .fg(Color::Magenta)
+                                .add_modifier(Modifier::BOLD),
+                        )),
+                    )
+                    .column_spacing(2)
+                    .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
+
+                f.render_widget(table, area);
+            } else if let Some(err) = &app.config_check_error {
+                let para = Paragraph::new(err.as_str())
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("Config Check (error)"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            } else {
+                let para = Paragraph::new("Loading config check...")
+                    .block(Block::default().borders(Borders::ALL).title("Config Check"))
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            }
+        }
         PredefinedQuery::ToastUsage => {
             if let Some(rows) = &app.toast_stats_rows {
                 let header = Row::new(
@@ -166,7 +230,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.schema_name.as_str()),
                         Cell::from(row.table_name.as_str()),
@@ -214,7 +284,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.index_name.as_str()),
                         Cell::from(row.index_size_bytes.to_string()),
@@ -251,7 +327,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.pid.to_string()),
                         Cell::from(row.usename.as_str()),
@@ -293,7 +375,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.size_bytes.to_string()),
@@ -343,7 +431,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.usename.as_str()),
@@ -389,7 +483,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.table.as_str()),
                         Cell::from(row.seq_scan.to_string()),
@@ -434,7 +534,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.pid.to_string()),
@@ -481,7 +587,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.pid.to_string()),
@@ -526,7 +638,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.schema.as_str()),
                         Cell::from(row.table.as_str()),
@@ -566,7 +684,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.pid.to_string()),
@@ -611,7 +735,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
+                // Determine visible window and clamp scroll
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let end = (start + visible_rows).min(rows.len());
+                let data_rows = rows[start..end].iter().map(|row| {
                     Row::new(vec![
                         Cell::from(row.database_name.as_str()),
                         Cell::from(row.schema_name.as_str()),
