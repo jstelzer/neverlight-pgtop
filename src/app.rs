@@ -576,6 +576,8 @@ pub struct App<'a> {
     pub selected_query_per_tab: [PredefinedQuery; 4],
     // Scroll offset for table views
     pub table_scroll: usize,
+    // Selected row (absolute index within the current dataset)
+    pub selected_row: usize,
     pub lock_info_rows: Option<Vec<crate::pgutils::LockInfo>>,
     pub slow_queries_rows: Option<Vec<crate::pgutils::SlowQueries>>,
     pub database_sizes_rows: Option<Vec<crate::pgutils::DatabaseSizes>>,
@@ -624,6 +626,7 @@ impl<'a> App<'a> {
             selected_query: per_tab_defaults[0],
             selected_query_per_tab: per_tab_defaults,
             table_scroll: 0,
+            selected_row: 0,
             lock_info_rows: None,
             slow_queries_rows: None,
             database_sizes_rows: None,
@@ -658,8 +661,9 @@ impl<'a> App<'a> {
         self.tabs.next();
         // Restore selection for new tab
         self.selected_query = self.selected_query_per_tab[self.tabs.index];
-        // Reset scroll when changing tabs
+        // Reset scroll/selection when changing tabs
         self.table_scroll = 0;
+        self.selected_row = 0;
         // Reset search on tab change
         self.clear_search();
     }
@@ -672,8 +676,11 @@ impl<'a> App<'a> {
         self.tabs.previous();
         // Restore selection for new tab
         self.selected_query = self.selected_query_per_tab[self.tabs.index];
-        // Reset scroll when changing tabs
+        // Reset scroll/selection when changing tabs
         self.table_scroll = 0;
+        self.selected_row = 0;
+        // Reset search on tab change
+        self.clear_search();
     }
 
     pub fn on_key_code(&mut self, code: KeyCode) {
@@ -699,6 +706,7 @@ impl<'a> App<'a> {
                     self.selected_query_per_tab[3] = self.selected_query;
                     // Reset scroll on new selection
                     self.table_scroll = 0;
+                    self.selected_row = 0;
                     // Reset search on new selection
                     self.clear_search();
                     // Trigger immediate fetch
@@ -752,27 +760,38 @@ impl<'a> App<'a> {
                     self.search_prev();
                 }
                 KeyCode::Down => {
-                    // Increment scroll; clamped during render
-                    self.table_scroll = self.table_scroll.saturating_add(1);
+                    // Move selection down one row
+                    let len = self.current_rows_len();
+                    if self.selected_row + 1 < len {
+                        self.selected_row += 1;
+                    }
+                    // Keep selected row at top of view for simplicity
+                    self.table_scroll = self.selected_row;
                 }
                 KeyCode::Up => {
-                    if self.table_scroll > 0 {
-                        self.table_scroll -= 1;
+                    if self.selected_row > 0 {
+                        self.selected_row -= 1;
                     }
+                    self.table_scroll = self.selected_row;
                 }
                 KeyCode::PageDown => {
-                    // Jump down by a larger step; clamped during render
-                    self.table_scroll = self.table_scroll.saturating_add(10);
+                    // Move selection down by a larger step
+                    let len = self.current_rows_len();
+                    self.selected_row = (self.selected_row.saturating_add(10)).min(len.saturating_sub(1));
+                    self.table_scroll = self.selected_row;
                 }
                 KeyCode::PageUp => {
-                    self.table_scroll = self.table_scroll.saturating_sub(10);
+                    self.selected_row = self.selected_row.saturating_sub(10);
+                    self.table_scroll = self.selected_row;
                 }
                 KeyCode::Home => {
+                    self.selected_row = 0;
                     self.table_scroll = 0;
                 }
                 KeyCode::End => {
-                    // Set to a large value; render clamps to max
-                    self.table_scroll = usize::MAX / 2;
+                    let len = self.current_rows_len();
+                    if len > 0 { self.selected_row = len - 1; }
+                    self.table_scroll = self.selected_row;
                 }
                 _ => {}
             }
@@ -801,6 +820,82 @@ impl<'a> App<'a> {
             2 => PredefinedQuery::DatabaseSizes,
             // Queries tab (keep last selection; use a reasonable default)
             _ => PredefinedQuery::LockInfo,
+        }
+    }
+
+    // Return number of rows for the currently selected dataset.
+    fn current_rows_len(&self) -> usize {
+        match self.selected_query {
+            PredefinedQuery::LockInfo => self
+                .lock_info_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::ActiveConnections => self
+                .active_connections_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::DatabaseSizes => self
+                .database_sizes_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::LongRunningTransactions => self
+                .long_running_transactions_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::IdleInTransaction => self
+                .idle_in_transaction_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::SlowQueries => self
+                .slow_queries_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::HighIOTables => self
+                .high_io_tables_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::TempFileUsage => self
+                .temp_file_usage_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::AutovacuumStats => self
+                .auto_vacuum_stats_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::ConfigCheck => self
+                .config_check_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::BgWriterStats | PredefinedQuery::CheckpointStats => self
+                .checkpoint_stats_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::TableBloat => self
+                .table_bloat_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::IndexBloat => self
+                .index_bloat_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::ToastUsage => self
+                .toast_stats_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
         }
     }
 }

@@ -137,6 +137,8 @@ fn draw_first_tab(f: &mut Frame<'_>, app: &mut App, area: Rect) {
 fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
     // Determine current matched row index (absolute within dataset), if any
     let current_match = app.search_results.get(app.search_cursor).copied();
+    // Currently selected row (absolute index within dataset)
+    let selected_abs = Some(app.selected_row);
     match app.selected_query {
         PredefinedQuery::LockInfo => {
             // TODO: These headers should come from the metadata in the query being executed.
@@ -156,18 +158,29 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
                 let max_start = rows.len().saturating_sub(visible_rows);
                 let start = app.table_scroll.min(max_start);
-                let end = (start + visible_rows).min(rows.len());
-                let data_rows = rows[start..end].iter().map(|row| {
-                    Row::new(vec![
-                        Cell::from(row.pid.to_string()),
-                        Cell::from(row.age.as_str()),
-                        Cell::from(row.usename.as_str()),
-                        Cell::from(row.query.as_str()),
-                        Cell::from(row.mode.as_str()),
-                        Cell::from(row.locktype.as_str()),
-                        Cell::from(row.granted.to_string()),
-                    ])
-                });
+                let _end = (start + visible_rows).min(rows.len());
+                let data_rows = rows
+                    .iter()
+                    .enumerate()
+                    .skip(start)
+                    .take(visible_rows)
+                    .map(|(i, row)| {
+                        let mut r = Row::new(vec![
+                            Cell::from(row.pid.to_string()),
+                            Cell::from(row.age.as_str()),
+                            Cell::from(row.usename.as_str()),
+                            Cell::from(row.query.as_str()),
+                            Cell::from(row.mode.as_str()),
+                            Cell::from(row.locktype.as_str()),
+                            Cell::from(row.granted.to_string()),
+                        ]);
+                        if selected_abs == Some(i) {
+                            r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+                        } else if current_match == Some(i) {
+                            r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
+                        }
+                        r
+                    });
                 let constraints = vec![Constraint::Length(16); 7];
 
                 let table = Table::new(data_rows, constraints)
@@ -228,7 +241,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         Cell::from(row.note.as_str()),
                         Cell::from(row.severity.as_str()),
                     ]);
-                    if current_match == Some(i) {
+                    if selected_abs == Some(i) {
+                        r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+                    } else if current_match == Some(i) {
                         r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
                     }
                     r
@@ -489,7 +504,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         Cell::from(row.query_start.to_string()),
                         Cell::from(row.query.as_str()),
                     ]);
-                    if current_match == Some(i) {
+                    if selected_abs == Some(i) {
+                        r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+                    } else if current_match == Some(i) {
                         r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
                     }
                     r
@@ -816,7 +833,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                                 Cell::from(row.backend_start.to_string()),
                                 Cell::from(row.backend_age.to_string()),
                             ]);
-                            if current_match == Some(i) {
+                            if selected_abs == Some(i) {
+                                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+                            } else if current_match == Some(i) {
                                 r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
                             }
                             r
@@ -874,7 +893,9 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                                 Cell::from(row.buffers_checkpoint.to_string()),
                                 Cell::from(row.stats_reset_epoch.to_string()),
                             ]);
-                            if current_match == Some(i) {
+                            if selected_abs == Some(i) {
+                                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+                            } else if current_match == Some(i) {
                                 r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
                             }
                             r
