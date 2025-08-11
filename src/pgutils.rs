@@ -20,6 +20,17 @@ pub use clorinde::queries::stats::IndexBloat;
 pub use clorinde::queries::stats::TableBloat;
 pub use clorinde::queries::stats::ToastStats;
 
+// Macro to generate repetitive query methods
+macro_rules! define_query_method {
+    ($method_name:ident, $return_type:ty, $query_path:path) => {
+        pub async fn $method_name(&self) -> Result<Vec<$return_type>, Box<dyn Error>> {
+            let client = self.pool.get().await?;
+            let rows = $query_path().bind(&client).all().await?;
+            Ok(rows)
+        }
+    };
+}
+
 #[derive(Clone)]
 pub struct DbClient {
     pub pool: Pool,
@@ -39,132 +50,20 @@ impl DbClient {
         let pool = cfg.create_pool(None, NoTls)?;
         Ok(DbClient { pool })
     }
-    // async query methods go here
-    pub async fn long_running_transactions(
-        &self,
-    ) -> Result<Vec<LongRunningTransactions>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::activity::long_running_transactions()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
 
-    pub async fn active_connections(&self) -> Result<Vec<ActiveConnections>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::activity::active_connections()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn database_sizes(&self) -> Result<Vec<DatabaseSizes>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::stats::database_sizes()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn high_io_tables(&self) -> Result<Vec<HighIoTables>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::activity::high_io_tables()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn idle_in_transaction(&self) -> Result<Vec<IdleInTransaction>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::activity::idle_in_transaction()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn lock_info(&self) -> Result<Vec<LockInfo>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::main::lock_info()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn slow_queries(&self) -> Result<Vec<SlowQueries>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::activity::slow_queries()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn table_bloat(&self) -> Result<Vec<TableBloat>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::stats::table_bloat()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn temp_file_usage(&self) -> Result<Vec<TempFileUsage>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::activity::temp_file_usage()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn auto_vacuum_stats(&self) -> Result<Vec<AutoVacuumStats>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::stats::auto_vacuum_stats()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn checkpoint_stats_pg17(&self) -> Result<Vec<CheckpointStatsPg17>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::stats::checkpoint_stats_pg17()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn index_bloat(&self) -> Result<Vec<IndexBloat>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::stats::index_bloat()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn toast_stats(&self) -> Result<Vec<ToastStats>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::stats::toast_stats()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
-
-    pub async fn config_check(&self) -> Result<Vec<ConfigCheck>, Box<dyn Error>> {
-        let client = self.pool.get().await?;
-        let rows = clorinde::queries::stats::config_check()
-            .bind(&client)
-            .all()
-            .await?;
-        Ok(rows)
-    }
+    // Generate all query methods using the macro
+    define_query_method!(long_running_transactions, LongRunningTransactions, clorinde::queries::activity::long_running_transactions);
+    define_query_method!(active_connections, ActiveConnections, clorinde::queries::activity::active_connections);
+    define_query_method!(database_sizes, DatabaseSizes, clorinde::queries::stats::database_sizes);
+    define_query_method!(high_io_tables, HighIoTables, clorinde::queries::activity::high_io_tables);
+    define_query_method!(idle_in_transaction, IdleInTransaction, clorinde::queries::activity::idle_in_transaction);
+    define_query_method!(lock_info, LockInfo, clorinde::queries::main::lock_info);
+    define_query_method!(slow_queries, SlowQueries, clorinde::queries::activity::slow_queries);
+    define_query_method!(table_bloat, TableBloat, clorinde::queries::stats::table_bloat);
+    define_query_method!(temp_file_usage, TempFileUsage, clorinde::queries::activity::temp_file_usage);
+    define_query_method!(auto_vacuum_stats, AutoVacuumStats, clorinde::queries::stats::auto_vacuum_stats);
+    define_query_method!(checkpoint_stats_pg17, CheckpointStatsPg17, clorinde::queries::stats::checkpoint_stats_pg17);
+    define_query_method!(index_bloat, IndexBloat, clorinde::queries::stats::index_bloat);
+    define_query_method!(toast_stats, ToastStats, clorinde::queries::stats::toast_stats);
+    define_query_method!(config_check, ConfigCheck, clorinde::queries::stats::config_check);
 }

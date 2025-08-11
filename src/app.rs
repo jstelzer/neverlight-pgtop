@@ -2,6 +2,381 @@ use crate::pgutils::DbClient;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 use tokio::task;
 
+// Macro to eliminate repetitive match statements across query types
+macro_rules! query_dispatch {
+    // For getting formatted strings from current query data
+    ($self:expr, get_strings) => {
+        match $self.selected_query {
+            PredefinedQuery::LockInfo => $self.lock_info_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::ActiveConnections => $self.active_connections_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::DatabaseSizes => $self.database_sizes_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::LongRunningTransactions => $self.long_running_transactions_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::IdleInTransaction => $self.idle_in_transaction_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::SlowQueries => $self.slow_queries_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::HighIOTables => $self.high_io_tables_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::TempFileUsage => $self.temp_file_usage_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::AutovacuumStats => $self.auto_vacuum_stats_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::ConfigCheck => $self.config_check_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::BgWriterStats | PredefinedQuery::CheckpointStats => $self.checkpoint_stats_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::IndexBloat => $self.index_bloat_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::ToastUsage => $self.toast_stats_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::TableBloat => $self.table_bloat_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+        }
+    };
+    // For getting row count from current query data
+    ($self:expr, get_len) => {
+        match $self.selected_query {
+            PredefinedQuery::LockInfo => $self.lock_info_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::ActiveConnections => $self.active_connections_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::DatabaseSizes => $self.database_sizes_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::LongRunningTransactions => $self.long_running_transactions_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::IdleInTransaction => $self.idle_in_transaction_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::SlowQueries => $self.slow_queries_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::HighIOTables => $self.high_io_tables_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::TempFileUsage => $self.temp_file_usage_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::AutovacuumStats => $self.auto_vacuum_stats_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::ConfigCheck => $self.config_check_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::BgWriterStats | PredefinedQuery::CheckpointStats => $self.checkpoint_stats_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::TableBloat => $self.table_bloat_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::IndexBloat => $self.index_bloat_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+            PredefinedQuery::ToastUsage => $self.toast_stats_rows.as_ref().map(|v| v.len()).unwrap_or(0),
+        }
+    };
+    // For async fetch operations with background spawning
+    ($self:expr, spawn_fetch, $client:expr, $tx:expr, $query:expr) => {
+        match $query {
+            PredefinedQuery::LockInfo => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.lock_info().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::LockInfo(rows)); }
+                        Err(e) => eprintln!("Failed to fetch lock info: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::ActiveConnections => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.active_connections().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::ActiveConnections(Ok(rows))); }
+                        Err(e) => { let _ = tx.send(UiUpdate::ActiveConnections(Err(format!("Failed to fetch active connections: {}", e)))); }
+                    }
+                });
+            }
+            PredefinedQuery::DatabaseSizes => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.database_sizes().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::DatabaseSizes(rows)); }
+                        Err(e) => eprintln!("Failed to fetch database sizes: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::LongRunningTransactions => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.long_running_transactions().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::LongRunningTransactions(rows)); }
+                        Err(e) => eprintln!("Failed to fetch long running transactions: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::IdleInTransaction => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.idle_in_transaction().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::IdleInTransaction(rows)); }
+                        Err(e) => eprintln!("Failed to fetch idle in transaction: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::SlowQueries => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.slow_queries().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::SlowQueries(rows)); }
+                        Err(e) => eprintln!("Failed to fetch slow queries: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::HighIOTables => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.high_io_tables().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::HighIOTables(rows)); }
+                        Err(e) => eprintln!("Failed to fetch high IO tables: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::TempFileUsage => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.temp_file_usage().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::TempFileUsage(rows)); }
+                        Err(e) => eprintln!("Failed to fetch temp file usage: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::TableBloat => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.table_bloat().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::TableBloat(rows)); }
+                        Err(e) => eprintln!("Failed to fetch table bloat: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::AutovacuumStats => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.auto_vacuum_stats().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::AutoVacuumStats(rows)); }
+                        Err(e) => eprintln!("Failed to fetch autovacuum stats: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::BgWriterStats | PredefinedQuery::CheckpointStats => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.checkpoint_stats_pg17().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::CheckpointStats(rows)); }
+                        Err(e) => eprintln!("Failed to fetch checkpoint stats: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::IndexBloat => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.index_bloat().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::IndexBloat(rows)); }
+                        Err(e) => eprintln!("Failed to fetch index bloat: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::ToastUsage => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.toast_stats().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::ToastStats(rows)); }
+                        Err(e) => eprintln!("Failed to fetch toast stats: {}", e),
+                    }
+                });
+            }
+            PredefinedQuery::ConfigCheck => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.config_check().await {
+                        Ok(rows) => { let _ = tx.send(UiUpdate::ConfigCheck(Ok(rows))); }
+                        Err(e) => { let _ = tx.send(UiUpdate::ConfigCheck(Err(format!("Failed to fetch config check: {}", e)))); }
+                    }
+                });
+            }
+        }
+    };
+    // For direct async fetch operations (used in fetch_selected)
+    ($self:expr, direct_fetch) => {
+        match $self.selected_query {
+            PredefinedQuery::LockInfo => {
+                $self.lock_info_rows = match $self.dbclient.lock_info().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch lock info: {}", e); None }
+                };
+            }
+            PredefinedQuery::ActiveConnections => {
+                match $self.dbclient.active_connections().await {
+                    Ok(rows) => {
+                        $self.active_connections_error = None;
+                        $self.active_connections_rows = Some(rows);
+                    }
+                    Err(e) => {
+                        let msg = format!("Failed to fetch active connections: {}", e);
+                        eprintln!("{}", msg);
+                        $self.active_connections_error = Some(msg);
+                        $self.active_connections_rows = None;
+                    }
+                }
+            }
+            PredefinedQuery::DatabaseSizes => {
+                $self.database_sizes_rows = match $self.dbclient.database_sizes().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch database sizes: {}", e); None }
+                };
+            }
+            PredefinedQuery::LongRunningTransactions => {
+                $self.long_running_transactions_rows = match $self.dbclient.long_running_transactions().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch long running transactions: {}", e); None }
+                };
+            }
+            PredefinedQuery::IdleInTransaction => {
+                $self.idle_in_transaction_rows = match $self.dbclient.idle_in_transaction().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch idle in transaction: {}", e); None }
+                };
+            }
+            PredefinedQuery::SlowQueries => {
+                $self.slow_queries_rows = match $self.dbclient.slow_queries().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch slow queries: {}", e); None }
+                };
+            }
+            PredefinedQuery::HighIOTables => {
+                $self.high_io_tables_rows = match $self.dbclient.high_io_tables().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch high IO tables: {}", e); None }
+                };
+            }
+            PredefinedQuery::TempFileUsage => {
+                $self.temp_file_usage_rows = match $self.dbclient.temp_file_usage().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch temp file usage: {}", e); None }
+                };
+            }
+            PredefinedQuery::AutovacuumStats => {
+                $self.auto_vacuum_stats_rows = match $self.dbclient.auto_vacuum_stats().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch autovacuum stats: {}", e); None }
+                };
+            }
+            PredefinedQuery::ConfigCheck => {
+                match $self.dbclient.config_check().await {
+                    Ok(rows) => {
+                        $self.config_check_error = None;
+                        $self.config_check_rows = Some(rows);
+                    }
+                    Err(e) => {
+                        let msg = format!("Failed to fetch config check: {}", e);
+                        eprintln!("{}", msg);
+                        $self.config_check_error = Some(msg);
+                        $self.config_check_rows = None;
+                    }
+                }
+            }
+            PredefinedQuery::BgWriterStats => {
+                // Not implemented yet
+            }
+            PredefinedQuery::CheckpointStats => {
+                $self.checkpoint_stats_rows = match $self.dbclient.checkpoint_stats_pg17().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch checkpoint stats: {}", e); None }
+                };
+            }
+            PredefinedQuery::IndexBloat => {
+                $self.index_bloat_rows = match $self.dbclient.index_bloat().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch index bloat: {}", e); None }
+                };
+            }
+            PredefinedQuery::ToastUsage => {
+                $self.toast_stats_rows = match $self.dbclient.toast_stats().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch toast stats: {}", e); None }
+                };
+            }
+            PredefinedQuery::TableBloat => {
+                $self.table_bloat_rows = match $self.dbclient.table_bloat().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => { eprintln!("Failed to fetch table bloat: {}", e); None }
+                };
+            }
+        }
+    };
+    // Helper for poll_updates to assign data from UiUpdate messages
+    ($self:expr, assign_update, $update:expr) => {
+        use UiUpdate::*;
+        match $update {
+            LockInfo(rows) => $self.lock_info_rows = Some(rows),
+            ActiveConnections(res) => match res {
+                Ok(rows) => {
+                    $self.active_connections_error = None;
+                    $self.active_connections_rows = Some(rows)
+                }
+                Err(e) => {
+                    $self.active_connections_error = Some(e);
+                    $self.active_connections_rows = None;
+                }
+            },
+            DatabaseSizes(rows) => $self.database_sizes_rows = Some(rows),
+            LongRunningTransactions(rows) => $self.long_running_transactions_rows = Some(rows),
+            IdleInTransaction(rows) => $self.idle_in_transaction_rows = Some(rows),
+            SlowQueries(rows) => $self.slow_queries_rows = Some(rows),
+            HighIOTables(rows) => $self.high_io_tables_rows = Some(rows),
+            TempFileUsage(rows) => $self.temp_file_usage_rows = Some(rows),
+            TableBloat(rows) => $self.table_bloat_rows = Some(rows),
+            AutoVacuumStats(rows) => $self.auto_vacuum_stats_rows = Some(rows),
+            CheckpointStats(rows) => $self.checkpoint_stats_rows = Some(rows),
+            IndexBloat(rows) => $self.index_bloat_rows = Some(rows),
+            ToastStats(rows) => $self.toast_stats_rows = Some(rows),
+            ConfigCheck(res) => match res {
+                Ok(rows) => {
+                    $self.config_check_error = None;
+                    $self.config_check_rows = Some(rows)
+                }
+                Err(e) => {
+                    $self.config_check_error = Some(e);
+                    $self.config_check_rows = None;
+                }
+            },
+        }
+    };
+}
+
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum PredefinedQuery {
     LockInfo,
@@ -53,78 +428,7 @@ impl<'a> App<'a> {
     }
 
     fn collect_current_rows_as_strings(&self) -> Vec<String> {
-        match self.selected_query {
-            PredefinedQuery::LockInfo => self
-                .lock_info_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::ActiveConnections => self
-                .active_connections_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::DatabaseSizes => self
-                .database_sizes_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::LongRunningTransactions => self
-                .long_running_transactions_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::IdleInTransaction => self
-                .idle_in_transaction_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::SlowQueries => self
-                .slow_queries_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::HighIOTables => self
-                .high_io_tables_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::TempFileUsage => self
-                .temp_file_usage_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::AutovacuumStats => self
-                .auto_vacuum_stats_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::ConfigCheck => self
-                .config_check_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::BgWriterStats | PredefinedQuery::CheckpointStats => self
-                .checkpoint_stats_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::IndexBloat => self
-                .index_bloat_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::ToastUsage => self
-                .toast_stats_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-            PredefinedQuery::TableBloat => self
-                .table_bloat_rows
-                .as_ref()
-                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
-                .unwrap_or_default(),
-        }
+        query_dispatch!(self, get_strings)
     }
 
     fn recompute_search_results(&mut self) {
@@ -228,42 +532,8 @@ enum UiUpdate {
 
 impl<'a> App<'a> {
     pub fn poll_updates(&mut self) {
-        use UiUpdate::*;
         while let Ok(update) = self.update_rx.try_recv() {
-            match update {
-                LockInfo(rows) => self.lock_info_rows = Some(rows),
-                ActiveConnections(res) => match res {
-                    Ok(rows) => {
-                        self.active_connections_error = None;
-                        self.active_connections_rows = Some(rows)
-                    }
-                    Err(e) => {
-                        self.active_connections_error = Some(e);
-                        self.active_connections_rows = None;
-                    }
-                },
-                DatabaseSizes(rows) => self.database_sizes_rows = Some(rows),
-                LongRunningTransactions(rows) => self.long_running_transactions_rows = Some(rows),
-                IdleInTransaction(rows) => self.idle_in_transaction_rows = Some(rows),
-                SlowQueries(rows) => self.slow_queries_rows = Some(rows),
-                HighIOTables(rows) => self.high_io_tables_rows = Some(rows),
-                TempFileUsage(rows) => self.temp_file_usage_rows = Some(rows),
-                TableBloat(rows) => self.table_bloat_rows = Some(rows),
-                AutoVacuumStats(rows) => self.auto_vacuum_stats_rows = Some(rows),
-                CheckpointStats(rows) => self.checkpoint_stats_rows = Some(rows),
-                IndexBloat(rows) => self.index_bloat_rows = Some(rows),
-                ToastStats(rows) => self.toast_stats_rows = Some(rows),
-                ConfigCheck(res) => match res {
-                    Ok(rows) => {
-                        self.config_check_error = None;
-                        self.config_check_rows = Some(rows)
-                    }
-                    Err(e) => {
-                        self.config_check_error = Some(e);
-                        self.config_check_rows = None;
-                    }
-                },
-            }
+            query_dispatch!(self, assign_update, update);
             // After applying one update, allow next fetch
             self.fetch_state = FetchState::Idle;
             // If a search is active, recompute matches for new data
@@ -277,231 +547,15 @@ impl<'a> App<'a> {
         if self.fetch_state != FetchState::Idle {
             return;
         }
-        let tx = self.update_tx.clone();
-        let client = self.dbclient.clone();
-        let which = self.selected_query;
         self.fetch_state = FetchState::Fetching;
-        task::spawn(async move {
-            use crate::app::PredefinedQuery as Q;
-            use UiUpdate as U;
-            let send = |u: U| {
-                let _ = tx.send(u);
-            };
-            match which {
-                Q::LockInfo => match client.lock_info().await {
-                    Ok(rows) => send(U::LockInfo(rows)),
-                    Err(e) => {
-                        eprintln!("Failed to fetch lock info: {}", e);
-                    }
-                },
-                Q::ActiveConnections => match client.active_connections().await {
-                    Ok(rows) => send(U::ActiveConnections(Ok(rows))),
-                    Err(e) => send(U::ActiveConnections(Err(format!(
-                        "Failed to fetch active connections: {}",
-                        e
-                    )))),
-                },
-                Q::DatabaseSizes => match client.database_sizes().await {
-                    Ok(rows) => send(U::DatabaseSizes(rows)),
-                    Err(e) => eprintln!("Failed to fetch database sizes: {}", e),
-                },
-                Q::LongRunningTransactions => match client.long_running_transactions().await {
-                    Ok(rows) => send(U::LongRunningTransactions(rows)),
-                    Err(e) => eprintln!("Failed to fetch long running transactions: {}", e),
-                },
-                Q::IdleInTransaction => match client.idle_in_transaction().await {
-                    Ok(rows) => send(U::IdleInTransaction(rows)),
-                    Err(e) => eprintln!("Failed to fetch idle in transaction: {}", e),
-                },
-                Q::SlowQueries => match client.slow_queries().await {
-                    Ok(rows) => send(U::SlowQueries(rows)),
-                    Err(e) => eprintln!("Failed to fetch slow queries: {}", e),
-                },
-                Q::HighIOTables => match client.high_io_tables().await {
-                    Ok(rows) => send(U::HighIOTables(rows)),
-                    Err(e) => eprintln!("Failed to fetch high IO tables: {}", e),
-                },
-                Q::TempFileUsage => match client.temp_file_usage().await {
-                    Ok(rows) => send(U::TempFileUsage(rows)),
-                    Err(e) => eprintln!("Failed to fetch temp file usage: {}", e),
-                },
-                Q::TableBloat => match client.table_bloat().await {
-                    Ok(rows) => send(U::TableBloat(rows)),
-                    Err(e) => eprintln!("Failed to fetch table bloat: {}", e),
-                },
-                Q::AutovacuumStats => match client.auto_vacuum_stats().await {
-                    Ok(rows) => send(U::AutoVacuumStats(rows)),
-                    Err(e) => eprintln!("Failed to fetch autovacuum stats: {}", e),
-                },
-                Q::BgWriterStats => match client.checkpoint_stats_pg17().await {
-                    Ok(rows) => send(U::CheckpointStats(rows)),
-                    Err(e) => eprintln!("Failed to fetch checkpoint stats: {}", e),
-                },
-                Q::CheckpointStats => match client.checkpoint_stats_pg17().await {
-                    Ok(rows) => send(U::CheckpointStats(rows)),
-                    Err(e) => eprintln!("Failed to fetch checkpoint stats: {}", e),
-                },
-                Q::IndexBloat => match client.index_bloat().await {
-                    Ok(rows) => send(U::IndexBloat(rows)),
-                    Err(e) => eprintln!("Failed to fetch index bloat: {}", e),
-                },
-                Q::ToastUsage => match client.toast_stats().await {
-                    Ok(rows) => send(U::ToastStats(rows)),
-                    Err(e) => eprintln!("Failed to fetch toast stats: {}", e),
-                },
-                Q::ConfigCheck => match client.config_check().await {
-                    Ok(rows) => send(U::ConfigCheck(Ok(rows))),
-                    Err(e) => send(U::ConfigCheck(Err(format!(
-                        "Failed to fetch config check: {}",
-                        e
-                    )))),
-                },
-            }
-        });
+        query_dispatch!(self, spawn_fetch, self.dbclient, self.update_tx, self.selected_query);
     }
 }
 
 impl<'a> App<'a> {
     #[allow(dead_code)]
     pub async fn fetch_selected(&mut self) {
-        match self.selected_query {
-            PredefinedQuery::LockInfo => {
-                self.lock_info_rows = match self.dbclient.lock_info().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch lock info: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::ActiveConnections => match self.dbclient.active_connections().await {
-                Ok(rows) => {
-                    self.active_connections_error = None;
-                    self.active_connections_rows = Some(rows);
-                }
-                Err(e) => {
-                    let msg = format!("Failed to fetch active connections: {}", e);
-                    eprintln!("{}", msg);
-                    self.active_connections_error = Some(msg);
-                    self.active_connections_rows = None;
-                }
-            },
-            PredefinedQuery::DatabaseSizes => {
-                self.database_sizes_rows = match self.dbclient.database_sizes().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch database sizes: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::LongRunningTransactions => {
-                self.long_running_transactions_rows =
-                    match self.dbclient.long_running_transactions().await {
-                        Ok(rows) => Some(rows),
-                        Err(e) => {
-                            eprintln!("Failed to fetch long running transactions: {}", e);
-                            None
-                        }
-                    };
-            }
-            PredefinedQuery::IdleInTransaction => {
-                self.idle_in_transaction_rows = match self.dbclient.idle_in_transaction().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch idle in transaction: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::SlowQueries => {
-                self.slow_queries_rows = match self.dbclient.slow_queries().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch slow queries: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::HighIOTables => {
-                self.high_io_tables_rows = match self.dbclient.high_io_tables().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch high IO tables: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::TempFileUsage => {
-                self.temp_file_usage_rows = match self.dbclient.temp_file_usage().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch temp file usage: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::AutovacuumStats => {
-                self.auto_vacuum_stats_rows = match self.dbclient.auto_vacuum_stats().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch autovacuum stats: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::ConfigCheck => match self.dbclient.config_check().await {
-                Ok(rows) => {
-                    self.config_check_error = None;
-                    self.config_check_rows = Some(rows);
-                }
-                Err(e) => {
-                    let msg = format!("Failed to fetch config check: {}", e);
-                    eprintln!("{}", msg);
-                    self.config_check_error = Some(msg);
-                    self.config_check_rows = None;
-                }
-            },
-            PredefinedQuery::BgWriterStats => {
-                // Not implemented yet
-            }
-            PredefinedQuery::CheckpointStats => {
-                self.checkpoint_stats_rows = match self.dbclient.checkpoint_stats_pg17().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch checkpoint stats: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::IndexBloat => {
-                self.index_bloat_rows = match self.dbclient.index_bloat().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch index bloat: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::ToastUsage => {
-                self.toast_stats_rows = match self.dbclient.toast_stats().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch toast stats: {}", e);
-                        None
-                    }
-                };
-            }
-            PredefinedQuery::TableBloat => {
-                self.table_bloat_rows = match self.dbclient.table_bloat().await {
-                    Ok(rows) => Some(rows),
-                    Err(e) => {
-                        eprintln!("Failed to fetch table bloat: {}", e);
-                        None
-                    }
-                };
-            }
-        }
+        query_dispatch!(self, direct_fetch);
     }
 }
 
@@ -828,67 +882,6 @@ impl<'a> App<'a> {
 
     // Return number of rows for the currently selected dataset.
     fn current_rows_len(&self) -> usize {
-        match self.selected_query {
-            PredefinedQuery::LockInfo => self.lock_info_rows.as_ref().map(|v| v.len()).unwrap_or(0),
-            PredefinedQuery::ActiveConnections => self
-                .active_connections_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::DatabaseSizes => self
-                .database_sizes_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::LongRunningTransactions => self
-                .long_running_transactions_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::IdleInTransaction => self
-                .idle_in_transaction_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::SlowQueries => self
-                .slow_queries_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::HighIOTables => self
-                .high_io_tables_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::TempFileUsage => self
-                .temp_file_usage_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::AutovacuumStats => self
-                .auto_vacuum_stats_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::ConfigCheck => self
-                .config_check_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::BgWriterStats | PredefinedQuery::CheckpointStats => self
-                .checkpoint_stats_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::TableBloat => {
-                self.table_bloat_rows.as_ref().map(|v| v.len()).unwrap_or(0)
-            }
-            PredefinedQuery::IndexBloat => {
-                self.index_bloat_rows.as_ref().map(|v| v.len()).unwrap_or(0)
-            }
-            PredefinedQuery::ToastUsage => {
-                self.toast_stats_rows.as_ref().map(|v| v.len()).unwrap_or(0)
-            }
-        }
+        query_dispatch!(self, get_len)
     }
 }
