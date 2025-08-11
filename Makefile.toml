@@ -4,7 +4,7 @@ script = [
     "docker compose down",
     " docker rm -f clorinde_postgres || true",
     " rm -rf clorinde",
-    " ../clorinde/target/release/clorinde schema schema.sql",
+    " clorinde schema schema.sql",
     "docker compose up -d ",
 ]
 

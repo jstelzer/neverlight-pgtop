@@ -159,28 +159,28 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 let max_start = rows.len().saturating_sub(visible_rows);
                 let start = app.table_scroll.min(max_start);
                 let _end = (start + visible_rows).min(rows.len());
-                let data_rows = rows
-                    .iter()
-                    .enumerate()
-                    .skip(start)
-                    .take(visible_rows)
-                    .map(|(i, row)| {
-                        let mut r = Row::new(vec![
-                            Cell::from(row.pid.to_string()),
-                            Cell::from(row.age.as_str()),
-                            Cell::from(row.usename.as_str()),
-                            Cell::from(row.query.as_str()),
-                            Cell::from(row.mode.as_str()),
-                            Cell::from(row.locktype.as_str()),
-                            Cell::from(row.granted.to_string()),
-                        ]);
-                        if selected_abs == Some(i) {
-                            r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-                        } else if current_match == Some(i) {
-                            r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
-                        }
-                        r
-                    });
+                let data_rows =
+                    rows.iter()
+                        .enumerate()
+                        .skip(start)
+                        .take(visible_rows)
+                        .map(|(i, row)| {
+                            let mut r = Row::new(vec![
+                                Cell::from(row.pid.to_string()),
+                                Cell::from(row.age.as_str()),
+                                Cell::from(row.usename.as_str()),
+                                Cell::from(row.query.as_str()),
+                                Cell::from(row.mode.as_str()),
+                                Cell::from(row.locktype.as_str()),
+                                Cell::from(row.granted.to_string()),
+                            ]);
+                            if selected_abs == Some(i) {
+                                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+                            } else if current_match == Some(i) {
+                                r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
+                            }
+                            r
+                        });
                 let constraints = vec![Constraint::Length(16); 7];
 
                 let table = Table::new(data_rows, constraints)

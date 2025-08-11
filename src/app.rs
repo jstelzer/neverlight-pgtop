@@ -777,7 +777,8 @@ impl<'a> App<'a> {
                 KeyCode::PageDown => {
                     // Move selection down by a larger step
                     let len = self.current_rows_len();
-                    self.selected_row = (self.selected_row.saturating_add(10)).min(len.saturating_sub(1));
+                    self.selected_row =
+                        (self.selected_row.saturating_add(10)).min(len.saturating_sub(1));
                     self.table_scroll = self.selected_row;
                 }
                 KeyCode::PageUp => {
@@ -790,7 +791,9 @@ impl<'a> App<'a> {
                 }
                 KeyCode::End => {
                     let len = self.current_rows_len();
-                    if len > 0 { self.selected_row = len - 1; }
+                    if len > 0 {
+                        self.selected_row = len - 1;
+                    }
                     self.table_scroll = self.selected_row;
                 }
                 _ => {}
@@ -826,11 +829,7 @@ impl<'a> App<'a> {
     // Return number of rows for the currently selected dataset.
     fn current_rows_len(&self) -> usize {
         match self.selected_query {
-            PredefinedQuery::LockInfo => self
-                .lock_info_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
+            PredefinedQuery::LockInfo => self.lock_info_rows.as_ref().map(|v| v.len()).unwrap_or(0),
             PredefinedQuery::ActiveConnections => self
                 .active_connections_rows
                 .as_ref()
@@ -881,21 +880,15 @@ impl<'a> App<'a> {
                 .as_ref()
                 .map(|v| v.len())
                 .unwrap_or(0),
-            PredefinedQuery::TableBloat => self
-                .table_bloat_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::IndexBloat => self
-                .index_bloat_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
-            PredefinedQuery::ToastUsage => self
-                .toast_stats_rows
-                .as_ref()
-                .map(|v| v.len())
-                .unwrap_or(0),
+            PredefinedQuery::TableBloat => {
+                self.table_bloat_rows.as_ref().map(|v| v.len()).unwrap_or(0)
+            }
+            PredefinedQuery::IndexBloat => {
+                self.index_bloat_rows.as_ref().map(|v| v.len()).unwrap_or(0)
+            }
+            PredefinedQuery::ToastUsage => {
+                self.toast_stats_rows.as_ref().map(|v| v.len()).unwrap_or(0)
+            }
         }
     }
 }
