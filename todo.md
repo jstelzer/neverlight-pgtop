@@ -1,7 +1,7 @@
 ## Next steps
 
-- [] Analyze how clorinde handles queries bundled in the same file.
-- [] Figure out what has to happen for the ui to work.
+- [x] Analyze how clorinde handles queries bundled in the same file.
+- [x] Figure out what has to happen for the ui to work.
 - [] Now that we exposed field metadata in queries, shoud we expose query metadata via clorinde as well?
 
 
