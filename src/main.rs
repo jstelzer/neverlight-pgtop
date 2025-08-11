@@ -8,6 +8,203 @@ use clap::Parser;
 use std::error::Error;
 use std::io;
 
+async fn fetch_query_with_timeout<T, F, Fut>(
+    query_fn: F,
+    timeout: std::time::Duration,
+    query_name: &str,
+) -> Option<T>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<T, Box<dyn Error>>>,
+{
+    match tokio::time::timeout(timeout, query_fn()).await {
+        Ok(Ok(rows)) => Some(rows),
+        Ok(Err(e)) => {
+            eprintln!("Failed to fetch {}: {}", query_name, e);
+            None
+        }
+        Err(_) => {
+            eprintln!("Timeout fetching {}", query_name);
+            None
+        }
+    }
+}
+
+async fn fetch_query_with_error_tracking<T, F, Fut>(
+    query_fn: F,
+    timeout: std::time::Duration,
+    query_name: &str,
+) -> (Option<T>, Option<String>)
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<T, Box<dyn Error>>>,
+{
+    match tokio::time::timeout(timeout, query_fn()).await {
+        Ok(Ok(rows)) => (Some(rows), None),
+        Ok(Err(e)) => {
+            let msg = format!("Failed to fetch {}: {}", query_name, e);
+            eprintln!("{}", msg);
+            (None, Some(msg))
+        }
+        Err(_) => {
+            let msg = format!("Timeout fetching {}", query_name);
+            eprintln!("{}", msg);
+            (None, Some(msg))
+        }
+    }
+}
+
+async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn Error>> {
+    let config = match remote::load_config() {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            eprintln!("Failed to load config: {}", e);
+            return Ok(());
+        }
+    };
+
+    let remote_cfg = config.remotes.iter().find(|r| &r.name == remote);
+    let rcfg = match remote_cfg {
+        Some(cfg) => cfg,
+        None => {
+            eprintln!("Remote '{}' not found in config.", remote);
+            return Ok(());
+        }
+    };
+
+    let password = match remote::get_or_prompt_password(rcfg) {
+        Ok(pw) => pw,
+        Err(e) => {
+            eprintln!("Failed to get password: {}", e);
+            return Ok(());
+        }
+    };
+
+    let dbclient = match pgutils::DbClient::new(rcfg, &password) {
+        Ok(client) => client,
+        Err(e) => {
+            eprintln!("Failed to create DbClient: {}", e);
+            return Ok(());
+        }
+    };
+
+    let tick_rate = std::time::Duration::from_millis(tick_rate);
+    let fetch_timeout = std::time::Duration::from_secs(5);
+    let mut app = app::App::new("pgtop", dbclient);
+
+    // Wait for initial database connectivity
+    let startup_deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        app.lock_info_rows =
+            fetch_query_with_timeout(|| app.dbclient.lock_info(), fetch_timeout, "lock info").await;
+
+        if app.lock_info_rows.is_some() {
+            break;
+        }
+
+        if std::time::Instant::now() >= startup_deadline {
+            eprintln!("Database appears unreachable after startup grace period. Exiting.");
+            return Ok(());
+        }
+
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+
+    // Prefetch all queries in parallel for better performance
+    let (
+        slow_queries,
+        database_sizes,
+        high_io_tables,
+        idle_in_transaction,
+        long_running_transactions,
+        table_bloat,
+        temp_file_usage,
+        auto_vacuum_stats,
+        checkpoint_stats,
+        index_bloat,
+        toast_stats,
+    ) = tokio::join!(
+        fetch_query_with_timeout(
+            || app.dbclient.slow_queries(),
+            fetch_timeout,
+            "slow queries"
+        ),
+        fetch_query_with_timeout(
+            || app.dbclient.database_sizes(),
+            fetch_timeout,
+            "database sizes"
+        ),
+        fetch_query_with_timeout(
+            || app.dbclient.high_io_tables(),
+            fetch_timeout,
+            "high IO tables"
+        ),
+        fetch_query_with_timeout(
+            || app.dbclient.idle_in_transaction(),
+            fetch_timeout,
+            "idle in transaction"
+        ),
+        fetch_query_with_timeout(
+            || app.dbclient.long_running_transactions(),
+            fetch_timeout,
+            "long running transactions"
+        ),
+        fetch_query_with_timeout(|| app.dbclient.table_bloat(), fetch_timeout, "table bloat"),
+        fetch_query_with_timeout(
+            || app.dbclient.temp_file_usage(),
+            fetch_timeout,
+            "temp file usage"
+        ),
+        fetch_query_with_timeout(
+            || app.dbclient.auto_vacuum_stats(),
+            fetch_timeout,
+            "autovacuum stats"
+        ),
+        fetch_query_with_timeout(
+            || app.dbclient.checkpoint_stats_pg17(),
+            fetch_timeout,
+            "checkpoint stats (pg17+)"
+        ),
+        fetch_query_with_timeout(|| app.dbclient.index_bloat(), fetch_timeout, "index bloat"),
+        fetch_query_with_timeout(|| app.dbclient.toast_stats(), fetch_timeout, "toast stats")
+    );
+
+    // Fetch queries that need error tracking
+    let (active_connections, active_connections_error) = fetch_query_with_error_tracking(
+        || app.dbclient.active_connections(),
+        fetch_timeout,
+        "active connections",
+    )
+    .await;
+
+    let (config_check, config_check_error) = fetch_query_with_error_tracking(
+        || app.dbclient.config_check(),
+        fetch_timeout,
+        "config check",
+    )
+    .await;
+
+    // Assign all results to app
+    app.slow_queries_rows = slow_queries;
+    app.database_sizes_rows = database_sizes;
+    app.active_connections_rows = active_connections;
+    app.active_connections_error = active_connections_error;
+    app.high_io_tables_rows = high_io_tables;
+    app.idle_in_transaction_rows = idle_in_transaction;
+    app.long_running_transactions_rows = long_running_transactions;
+    app.table_bloat_rows = table_bloat;
+    app.temp_file_usage_rows = temp_file_usage;
+    app.auto_vacuum_stats_rows = auto_vacuum_stats;
+    app.checkpoint_stats_rows = checkpoint_stats;
+    app.index_bloat_rows = index_bloat;
+    app.toast_stats_rows = toast_stats;
+    app.config_check_rows = config_check;
+    app.config_check_error = config_check_error;
+
+    crossterm::run(&mut app, tick_rate).await?;
+    Ok(())
+}
+
 /// Pgtop commandline args
 #[derive(Parser, Debug)]
 #[clap(author, version, about, long_about = None)]
@@ -69,262 +266,7 @@ pub enum RemoteAction {
 async fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
-        Commands::Monitor { remote, tick_rate } => {
-            let config = match remote::load_config() {
-                Ok(cfg) => cfg,
-                Err(e) => {
-                    eprintln!("Failed to load config: {}", e);
-                    return Ok(());
-                }
-            };
-            let remote_cfg = config.remotes.iter().find(|r| &r.name == remote);
-            if let Some(rcfg) = remote_cfg {
-                // Get password, prompting and storing in keyring if needed
-                let password = match remote::get_or_prompt_password(rcfg) {
-                    Ok(pw) => pw,
-                    Err(e) => {
-                        eprintln!("Failed to get password: {}", e);
-                        return Ok(());
-                    }
-                };
-                let dbclient = match pgutils::DbClient::new(rcfg, &password) {
-                    Ok(client) => client,
-                    Err(e) => {
-                        eprintln!("Failed to create DbClient: {}", e);
-                        return Ok(());
-                    }
-                };
-                let tick_rate = std::time::Duration::from_millis(*tick_rate);
-                let fetch_timeout = std::time::Duration::from_secs(5);
-                let mut app = app::App::new("pgtop", dbclient);
-                // Fetch lock_info_rows for initial display, with a startup grace period.
-                let startup_deadline =
-                    std::time::Instant::now() + std::time::Duration::from_secs(5);
-                loop {
-                    app.lock_info_rows =
-                        match tokio::time::timeout(fetch_timeout, app.dbclient.lock_info()).await {
-                            Ok(Ok(rows)) => Some(rows),
-                            Ok(Err(e)) => {
-                                eprintln!("Failed to fetch lock info: {}", e);
-                                None
-                            }
-                            Err(_) => {
-                                eprintln!("Timeout fetching lock info");
-                                None
-                            }
-                        };
-                    if app.lock_info_rows.is_some() {
-                        break;
-                    }
-                    if std::time::Instant::now() >= startup_deadline {
-                        eprintln!(
-                            "Database appears unreachable after startup grace period. Exiting."
-                        );
-                        return Ok(());
-                    }
-                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                }
-
-                // Prefetch slow_queries and database_sizes for basic displays
-                app.slow_queries_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.slow_queries()).await {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch slow queries: {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching slow queries");
-                            None
-                        }
-                    };
-                app.database_sizes_rows = match tokio::time::timeout(
-                    fetch_timeout,
-                    app.dbclient.database_sizes(),
-                )
-                .await
-                {
-                    Ok(Ok(rows)) => Some(rows),
-                    Ok(Err(e)) => {
-                        eprintln!("Failed to fetch database sizes: {}", e);
-                        None
-                    }
-                    Err(_) => {
-                        eprintln!("Timeout fetching database sizes");
-                        None
-                    }
-                };
-                // Prefetch remaining supported queries
-                app.active_connections_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.active_connections())
-                        .await
-                    {
-                        Ok(Ok(rows)) => {
-                            app.active_connections_error = None;
-                            Some(rows)
-                        }
-                        Ok(Err(e)) => {
-                            let msg = format!("Failed to fetch active connections: {}", e);
-                            eprintln!("{}", msg);
-                            app.active_connections_error = Some(msg);
-                            None
-                        }
-                        Err(_) => {
-                            let msg = "Timeout fetching active connections".to_string();
-                            eprintln!("{}", msg);
-                            app.active_connections_error = Some(msg);
-                            None
-                        }
-                    };
-                app.high_io_tables_rows = match tokio::time::timeout(
-                    fetch_timeout,
-                    app.dbclient.high_io_tables(),
-                )
-                .await
-                {
-                    Ok(Ok(rows)) => Some(rows),
-                    Ok(Err(e)) => {
-                        eprintln!("Failed to fetch high IO tables: {}", e);
-                        None
-                    }
-                    Err(_) => {
-                        eprintln!("Timeout fetching high IO tables");
-                        None
-                    }
-                };
-                app.idle_in_transaction_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.idle_in_transaction())
-                        .await
-                    {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch idle in transaction: {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching idle in transaction");
-                            None
-                        }
-                    };
-                app.long_running_transactions_rows = match tokio::time::timeout(
-                    fetch_timeout,
-                    app.dbclient.long_running_transactions(),
-                )
-                .await
-                {
-                    Ok(Ok(rows)) => Some(rows),
-                    Ok(Err(e)) => {
-                        eprintln!("Failed to fetch long running transactions: {}", e);
-                        None
-                    }
-                    Err(_) => {
-                        eprintln!("Timeout fetching long running transactions");
-                        None
-                    }
-                };
-                app.table_bloat_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.table_bloat()).await {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch table bloat: {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching table bloat");
-                            None
-                        }
-                    };
-                app.temp_file_usage_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.temp_file_usage()).await
-                    {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch temp file usage: {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching temp file usage");
-                            None
-                        }
-                    };
-                app.auto_vacuum_stats_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.auto_vacuum_stats())
-                        .await
-                    {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch autovacuum stats: {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching autovacuum stats");
-                            None
-                        }
-                    };
-                app.checkpoint_stats_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.checkpoint_stats_pg17())
-                        .await
-                    {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch checkpoint stats (pg17+): {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching checkpoint stats (pg17+)");
-                            None
-                        }
-                    };
-                app.index_bloat_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.index_bloat()).await {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch index bloat: {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching index bloat");
-                            None
-                        }
-                    };
-                app.toast_stats_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.toast_stats()).await {
-                        Ok(Ok(rows)) => Some(rows),
-                        Ok(Err(e)) => {
-                            eprintln!("Failed to fetch toast stats: {}", e);
-                            None
-                        }
-                        Err(_) => {
-                            eprintln!("Timeout fetching toast stats");
-                            None
-                        }
-                    };
-                // Prefetch config check so Queries tab can display results or errors
-                app.config_check_rows =
-                    match tokio::time::timeout(fetch_timeout, app.dbclient.config_check()).await {
-                        Ok(Ok(rows)) => {
-                            app.config_check_error = None;
-                            Some(rows)
-                        }
-                        Ok(Err(e)) => {
-                            let msg = format!("Failed to fetch config check: {}", e);
-                            eprintln!("{}", msg);
-                            app.config_check_error = Some(msg);
-                            None
-                        }
-                        Err(_) => {
-                            let msg = "Timeout fetching config check".to_string();
-                            eprintln!("{}", msg);
-                            app.config_check_error = Some(msg);
-                            None
-                        }
-                    };
-                crossterm::run(&mut app, tick_rate).await?;
-            } else {
-                eprintln!("Remote '{}' not found in config.", remote);
-                return Ok(());
-            }
-        }
+        Commands::Monitor { remote, tick_rate } => run_monitor_command(remote, *tick_rate).await?,
         Commands::Remote { action } => match action {
             RemoteAction::Add {
                 name,
