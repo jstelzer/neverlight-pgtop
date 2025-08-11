@@ -52,18 +52,70 @@ impl DbClient {
     }
 
     // Generate all query methods using the macro
-    define_query_method!(long_running_transactions, LongRunningTransactions, clorinde::queries::activity::long_running_transactions);
-    define_query_method!(active_connections, ActiveConnections, clorinde::queries::activity::active_connections);
-    define_query_method!(database_sizes, DatabaseSizes, clorinde::queries::stats::database_sizes);
-    define_query_method!(high_io_tables, HighIoTables, clorinde::queries::activity::high_io_tables);
-    define_query_method!(idle_in_transaction, IdleInTransaction, clorinde::queries::activity::idle_in_transaction);
+    define_query_method!(
+        long_running_transactions,
+        LongRunningTransactions,
+        clorinde::queries::activity::long_running_transactions
+    );
+    define_query_method!(
+        active_connections,
+        ActiveConnections,
+        clorinde::queries::activity::active_connections
+    );
+    define_query_method!(
+        database_sizes,
+        DatabaseSizes,
+        clorinde::queries::stats::database_sizes
+    );
+    define_query_method!(
+        high_io_tables,
+        HighIoTables,
+        clorinde::queries::activity::high_io_tables
+    );
+    define_query_method!(
+        idle_in_transaction,
+        IdleInTransaction,
+        clorinde::queries::activity::idle_in_transaction
+    );
     define_query_method!(lock_info, LockInfo, clorinde::queries::main::lock_info);
-    define_query_method!(slow_queries, SlowQueries, clorinde::queries::activity::slow_queries);
-    define_query_method!(table_bloat, TableBloat, clorinde::queries::stats::table_bloat);
-    define_query_method!(temp_file_usage, TempFileUsage, clorinde::queries::activity::temp_file_usage);
-    define_query_method!(auto_vacuum_stats, AutoVacuumStats, clorinde::queries::stats::auto_vacuum_stats);
-    define_query_method!(checkpoint_stats_pg17, CheckpointStatsPg17, clorinde::queries::stats::checkpoint_stats_pg17);
-    define_query_method!(index_bloat, IndexBloat, clorinde::queries::stats::index_bloat);
-    define_query_method!(toast_stats, ToastStats, clorinde::queries::stats::toast_stats);
-    define_query_method!(config_check, ConfigCheck, clorinde::queries::stats::config_check);
+    define_query_method!(
+        slow_queries,
+        SlowQueries,
+        clorinde::queries::activity::slow_queries
+    );
+    define_query_method!(
+        table_bloat,
+        TableBloat,
+        clorinde::queries::stats::table_bloat
+    );
+    define_query_method!(
+        temp_file_usage,
+        TempFileUsage,
+        clorinde::queries::activity::temp_file_usage
+    );
+    define_query_method!(
+        auto_vacuum_stats,
+        AutoVacuumStats,
+        clorinde::queries::stats::auto_vacuum_stats
+    );
+    define_query_method!(
+        checkpoint_stats_pg17,
+        CheckpointStatsPg17,
+        clorinde::queries::stats::checkpoint_stats_pg17
+    );
+    define_query_method!(
+        index_bloat,
+        IndexBloat,
+        clorinde::queries::stats::index_bloat
+    );
+    define_query_method!(
+        toast_stats,
+        ToastStats,
+        clorinde::queries::stats::toast_stats
+    );
+    define_query_method!(
+        config_check,
+        ConfigCheck,
+        clorinde::queries::stats::config_check
+    );
 }

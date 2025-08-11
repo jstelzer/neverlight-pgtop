@@ -30,17 +30,17 @@ impl TableConfig {
             column_widths: Vec::new(),
         }
     }
-    
+
     fn with_search(mut self) -> Self {
         self.supports_search = true;
         self
     }
-    
+
     fn with_selection(mut self) -> Self {
         self.supports_selection = true;
         self
     }
-    
+
     fn with_column_widths(mut self, widths: Vec<u16>) -> Self {
         self.column_widths = widths;
         self
@@ -69,21 +69,21 @@ fn render_data_table<T: TableRenderable>(
                 .map(|meta| Cell::from(meta.name))
                 .collect::<Vec<_>>(),
         );
-        
+
         // Handle search filtering if supported
         let indices: Vec<usize> = if config.supports_search && !app.search_input.is_empty() {
             app.search_results.clone()
         } else {
             (0..rows.len()).collect()
         };
-        
+
         // Pagination logic
         let header_and_borders = 3;
         let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
         let max_start = indices.len().saturating_sub(visible_rows);
         let start = app.table_scroll.min(max_start);
         let end = (start + visible_rows).min(indices.len());
-        
+
         // Generate data rows with styling
         let selected_abs = Some(app.selected_row);
         let current_match = if !app.search_input.is_empty() && !app.search_results.is_empty() {
@@ -91,11 +91,11 @@ fn render_data_table<T: TableRenderable>(
         } else {
             None
         };
-        
+
         let data_rows = indices[start..end].iter().map(|&i| {
             let row = &rows[i];
             let mut r = Row::new(row.to_cells());
-            
+
             // Apply styling for selection and search highlighting
             if config.supports_selection && selected_abs == Some(i) {
                 r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
@@ -104,14 +104,18 @@ fn render_data_table<T: TableRenderable>(
             }
             r
         });
-        
+
         // Determine column constraints
         let constraints = if config.column_widths.is_empty() {
             vec![Constraint::Length(16); T::field_metadata().len()]
         } else {
-            config.column_widths.into_iter().map(Constraint::Length).collect()
+            config
+                .column_widths
+                .into_iter()
+                .map(Constraint::Length)
+                .collect()
         };
-        
+
         let table = Table::new(data_rows, constraints)
             .header(header)
             .block(
@@ -124,7 +128,7 @@ fn render_data_table<T: TableRenderable>(
             )
             .column_spacing(2)
             .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
-            
+
         f.render_widget(table, area);
     } else {
         let para = Paragraph::new(config.loading_message.as_str())
@@ -151,7 +155,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
             Cell::from(self.granted.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::main::LockInfo::field_metadata()
     }
@@ -167,7 +171,7 @@ impl TableRenderable for crate::pgutils::ConfigCheck {
             Cell::from(self.pending_restart.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::stats::ConfigCheck::field_metadata()
     }
@@ -191,7 +195,7 @@ impl TableRenderable for crate::pgutils::ToastStats {
             Cell::from(self.last_autoanalyze.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::stats::ToastStats::field_metadata()
     }
@@ -204,7 +208,7 @@ impl TableRenderable for crate::pgutils::IndexBloat {
             Cell::from(self.index_size_bytes.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::stats::IndexBloat::field_metadata()
     }
@@ -222,7 +226,7 @@ impl TableRenderable for crate::pgutils::SlowQueries {
             Cell::from(self.query.as_str()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::activity::SlowQueries::field_metadata()
     }
@@ -235,7 +239,7 @@ impl TableRenderable for crate::pgutils::DatabaseSizes {
             Cell::from(self.size_bytes.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::stats::DatabaseSizes::field_metadata()
     }
@@ -253,7 +257,7 @@ impl TableRenderable for crate::pgutils::ActiveConnections {
             Cell::from(self.query.as_str()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::activity::ActiveConnections::field_metadata()
     }
@@ -270,7 +274,7 @@ impl TableRenderable for crate::pgutils::HighIoTables {
             Cell::from(self.n_tup_del.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::activity::HighIoTables::field_metadata()
     }
@@ -289,7 +293,7 @@ impl TableRenderable for crate::pgutils::IdleInTransaction {
             Cell::from(self.query.as_str()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::activity::IdleInTransaction::field_metadata()
     }
@@ -306,7 +310,7 @@ impl TableRenderable for crate::pgutils::LongRunningTransactions {
             Cell::from(self.xact_start.as_str()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::activity::LongRunningTransactions::field_metadata()
     }
@@ -322,7 +326,7 @@ impl TableRenderable for crate::pgutils::TableBloat {
             Cell::from(self.bloat_ratio.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::stats::TableBloat::field_metadata()
     }
@@ -339,7 +343,7 @@ impl TableRenderable for crate::pgutils::TempFileUsage {
             Cell::from(self.temp_bytes.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::activity::TempFileUsage::field_metadata()
     }
@@ -362,7 +366,7 @@ impl TableRenderable for crate::pgutils::AutoVacuumStats {
             Cell::from(self.backend_age.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::stats::AutoVacuumStats::field_metadata()
     }
@@ -379,7 +383,7 @@ impl TableRenderable for crate::pgutils::CheckpointStatsPg17 {
             Cell::from(self.stats_reset_epoch.to_string()),
         ]
     }
-    
+
     fn field_metadata() -> &'static [FieldMetadata] {
         clorinde::queries::stats::CheckpointStatsPg17::field_metadata()
     }
@@ -408,7 +412,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .select(app.tabs.index);
     f.render_widget(tabs, cells[0]);
     match app.tabs.index {
-        0 | 1 | 2 | 3 => draw_first_tab(f, app, cells[1]),
+        0..=3 => draw_first_tab(f, app, cells[1]),
         _ => {}
     };
     if app.query_modal_open {
@@ -514,10 +518,13 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
     match app.selected_query {
         PredefinedQuery::LockInfo => {
             render_data_table(
-                f, app, area, &app.lock_info_rows,
+                f,
+                app,
+                area,
+                &app.lock_info_rows,
                 TableConfig::new("Postgres Locks", "Loading lock info...")
                     .with_selection()
-                    .with_column_widths(vec![16; 7])
+                    .with_column_widths(vec![16; 7]),
             );
         }
         PredefinedQuery::ConfigCheck => {
@@ -528,39 +535,58 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             if let Some(rows) = &app.config_check_rows {
                 render_data_table(f, app, area, &Some(rows.clone()), config);
             } else {
-                let msg = app.config_check_error.as_deref().unwrap_or(&config.loading_message);
+                let msg = app
+                    .config_check_error
+                    .as_deref()
+                    .unwrap_or(&config.loading_message);
                 let para = Paragraph::new(msg)
-                    .block(Block::default().borders(Borders::ALL).title(config.title.as_str()))
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(config.title.as_str()),
+                    )
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);
             }
         }
         PredefinedQuery::ToastUsage => {
             render_data_table(
-                f, app, area, &app.toast_stats_rows,
+                f,
+                app,
+                area,
+                &app.toast_stats_rows,
                 TableConfig::new("TOAST Stats", "Loading TOAST stats...")
-                    .with_column_widths(vec![16; 13])
+                    .with_column_widths(vec![16; 13]),
             );
         }
         PredefinedQuery::IndexBloat => {
             render_data_table(
-                f, app, area, &app.index_bloat_rows,
+                f,
+                app,
+                area,
+                &app.index_bloat_rows,
                 TableConfig::new("Index Bloat", "Loading index bloat...")
-                    .with_column_widths(vec![24; 2])
+                    .with_column_widths(vec![24; 2]),
             );
         }
         PredefinedQuery::SlowQueries => {
             render_data_table(
-                f, app, area, &app.slow_queries_rows,
+                f,
+                app,
+                area,
+                &app.slow_queries_rows,
                 TableConfig::new("Slow Queries", "Loading slow queries...")
-                    .with_column_widths(vec![16; 7])
+                    .with_column_widths(vec![16; 7]),
             );
         }
         PredefinedQuery::DatabaseSizes => {
             render_data_table(
-                f, app, area, &app.database_sizes_rows,
+                f,
+                app,
+                area,
+                &app.database_sizes_rows,
                 TableConfig::new("Database Sizes", "Loading database sizes...")
-                    .with_column_widths(vec![20; 2])
+                    .with_column_widths(vec![20; 2]),
             );
         }
         PredefinedQuery::ActiveConnections => {
@@ -577,60 +603,88 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                     config.loading_message.clone()
                 };
                 let para = Paragraph::new(msg)
-                    .block(Block::default().borders(Borders::ALL).title(config.title.as_str()))
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(config.title.as_str()),
+                    )
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);
             }
         }
         PredefinedQuery::HighIOTables => {
             render_data_table(
-                f, app, area, &app.high_io_tables_rows,
+                f,
+                app,
+                area,
+                &app.high_io_tables_rows,
                 TableConfig::new("High IO Tables", "Loading high IO tables...")
-                    .with_column_widths(vec![16; 6])
+                    .with_column_widths(vec![16; 6]),
             );
         }
         PredefinedQuery::IdleInTransaction => {
             render_data_table(
-                f, app, area, &app.idle_in_transaction_rows,
+                f,
+                app,
+                area,
+                &app.idle_in_transaction_rows,
                 TableConfig::new("Idle in Transaction", "Loading idle in transaction...")
-                    .with_column_widths(vec![16; 8])
+                    .with_column_widths(vec![16; 8]),
             );
         }
         PredefinedQuery::LongRunningTransactions => {
             render_data_table(
-                f, app, area, &app.long_running_transactions_rows,
-                TableConfig::new("Long Running Transactions", "Loading long running transactions...")
-                    .with_column_widths(vec![16; 6])
+                f,
+                app,
+                area,
+                &app.long_running_transactions_rows,
+                TableConfig::new(
+                    "Long Running Transactions",
+                    "Loading long running transactions...",
+                )
+                .with_column_widths(vec![16; 6]),
             );
         }
         PredefinedQuery::TableBloat => {
             render_data_table(
-                f, app, area, &app.table_bloat_rows,
+                f,
+                app,
+                area,
+                &app.table_bloat_rows,
                 TableConfig::new("Table Bloat", "Loading table bloat...")
-                    .with_column_widths(vec![16; 5])
+                    .with_column_widths(vec![16; 5]),
             );
         }
         PredefinedQuery::TempFileUsage => {
             render_data_table(
-                f, app, area, &app.temp_file_usage_rows,
+                f,
+                app,
+                area,
+                &app.temp_file_usage_rows,
                 TableConfig::new("Temp File Usage", "Loading temp file usage...")
-                    .with_column_widths(vec![16; 6])
+                    .with_column_widths(vec![16; 6]),
             );
         }
         PredefinedQuery::AutovacuumStats => {
             render_data_table(
-                f, app, area, &app.auto_vacuum_stats_rows,
+                f,
+                app,
+                area,
+                &app.auto_vacuum_stats_rows,
                 TableConfig::new("Autovacuum Stats", "Loading autovacuum stats...")
                     .with_selection()
-                    .with_column_widths(vec![16; 12])
+                    .with_column_widths(vec![16; 12]),
             );
         }
         PredefinedQuery::CheckpointStats => {
             render_data_table(
-                f, app, area, &app.checkpoint_stats_rows,
+                f,
+                app,
+                area,
+                &app.checkpoint_stats_rows,
                 TableConfig::new("Checkpoint Stats (pg17+)", "Loading checkpoint stats...")
                     .with_selection()
-                    .with_column_widths(vec![18; 6])
+                    .with_column_widths(vec![18; 6]),
             );
         }
         _ => {

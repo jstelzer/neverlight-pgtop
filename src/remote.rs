@@ -119,16 +119,14 @@ pub fn get_or_prompt_password(rcfg: &RemoteConfig) -> io::Result<String> {
             // Prefer namespaced entry, fallback to legacy, then prompt and store namespaced.
             let ns_name = format!("{}{}", KEYRING_PREFIX, keyring_name);
             let ns_entry = Entry::new(keyring_service, &ns_name)
-                .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}")))?;
+                .map_err(|e| io::Error::other(format!("keyring error: {e}")))?;
 
             match ns_entry.get_password() {
                 Ok(password) => Ok(password),
                 Err(_) => {
                     // Legacy lookup
                     match Entry::new(keyring_service, keyring_name)
-                        .map_err(|e| {
-                            io::Error::new(io::ErrorKind::Other, format!("keyring error: {e}"))
-                        })?
+                        .map_err(|e| io::Error::other(format!("keyring error: {e}")))?
                         .get_password()
                     {
                         Ok(password) => {
@@ -140,15 +138,11 @@ pub fn get_or_prompt_password(rcfg: &RemoteConfig) -> io::Result<String> {
                             // Prompt and store in namespaced entry
                             eprint!("Password for remote '{}': ", rcfg.name);
                             io::stdout().flush()?;
-                            let password = read_password().map_err(|e| {
-                                io::Error::new(io::ErrorKind::Other, format!("prompt error: {e}"))
-                            })?;
-                            ns_entry.set_password(&password).map_err(|e| {
-                                io::Error::new(
-                                    io::ErrorKind::Other,
-                                    format!("keyring set error: {e}"),
-                                )
-                            })?;
+                            let password = read_password()
+                                .map_err(|e| io::Error::other(format!("prompt error: {e}")))?;
+                            ns_entry
+                                .set_password(&password)
+                                .map_err(|e| io::Error::other(format!("keyring set error: {e}")))?;
                             Ok(password)
                         }
                     }

@@ -63,7 +63,7 @@ async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn
         }
     };
 
-    let remote_cfg = config.remotes.iter().find(|r| &r.name == remote);
+    let remote_cfg = config.remotes.iter().find(|r| r.name == remote);
     let rcfg = match remote_cfg {
         Some(cfg) => cfg,
         None => {
@@ -345,7 +345,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     Ok(()) => {
                         println!("Remote '{}' removed.", name);
                         // Show current config
-                        let _ = if let Ok(remotes) = list_remotes() {
+                        if let Ok(remotes) = list_remotes() {
                             let _ = display_remotes(remotes, Some(false));
                         };
                     }
