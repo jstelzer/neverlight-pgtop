@@ -795,7 +795,7 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
                 let max_start = rows.len().saturating_sub(visible_rows);
                 let start = app.table_scroll.min(max_start);
-                let end = (start + visible_rows).min(rows.len());
+                let _end = (start + visible_rows).min(rows.len());
                 let data_rows =
                     rows.iter()
                         .enumerate()
