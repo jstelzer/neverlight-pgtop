@@ -38,6 +38,35 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     if app.query_modal_open {
         draw_query_modal(f, app);
     }
+
+    // Draw search prompt/status on the bottom line
+    {
+        let area = f.area();
+        if app.search_mode || !app.search_input.is_empty() {
+            let y = area.y + area.height.saturating_sub(1);
+            let status_area = Rect {
+                x: area.x,
+                y,
+                width: area.width,
+                height: 1,
+            };
+            let text = if app.search_mode {
+                format!("/{}", app.search_input)
+            } else {
+                let total = app.search_results.len();
+                let idx = if total > 0 { app.search_cursor + 1 } else { 0 };
+                format!("Search: '{}' {}/{}", app.search_input, idx, total)
+            };
+            let para = Paragraph::new(Line::from(vec![Span::styled(
+                text,
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            )]))
+            .alignment(Alignment::Left);
+            f.render_widget(para, status_area);
+        }
+    }
 }
 
 fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
@@ -106,6 +135,8 @@ fn draw_first_tab(f: &mut Frame<'_>, app: &mut App, area: Rect) {
 }
 
 fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
+    // Determine current matched row index (absolute within dataset), if any
+    let current_match = app.search_results.get(app.search_cursor).copied();
     match app.selected_query {
         PredefinedQuery::LockInfo => {
             // TODO: These headers should come from the metadata in the query being executed.
@@ -172,14 +203,22 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                // Determine visible window and clamp scroll
+                // Build index list according to search filtering
+                let mut indices: Vec<usize> = if app.search_input.is_empty() {
+                    (0..rows.len()).collect()
+                } else {
+                    app.search_results.clone()
+                };
+                // Determine visible window over filtered set
                 let header_and_borders = 3; // 1 header row + 2 borders
                 let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-                let max_start = rows.len().saturating_sub(visible_rows);
+                let max_start = indices.len().saturating_sub(visible_rows);
                 let start = app.table_scroll.min(max_start);
-                let end = (start + visible_rows).min(rows.len());
-                let data_rows = rows[start..end].iter().map(|row| {
-                    Row::new(vec![
+                let end = (start + visible_rows).min(indices.len());
+                indices.truncate(end);
+                let data_rows = indices[start..end].iter().map(|&i| {
+                    let row = &rows[i];
+                    let mut r = Row::new(vec![
                         Cell::from(row.name.as_str()),
                         Cell::from(row.current_value.as_str()),
                         Cell::from(row.unit.as_str()),
@@ -188,7 +227,11 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         Cell::from(row.section.as_str()),
                         Cell::from(row.note.as_str()),
                         Cell::from(row.severity.as_str()),
-                    ])
+                    ]);
+                    if current_match == Some(i) {
+                        r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
+                    }
+                    r
                 });
                 let constraints = vec![Constraint::Length(18); 8];
 
@@ -415,30 +458,29 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
             }
         }
         PredefinedQuery::ActiveConnections => {
-            if let Some(err) = &app.active_connections_error {
-                let para = Paragraph::new(format!("Error: {}", err))
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title("Active Connections (error)"),
-                    )
-                    .alignment(Alignment::Left);
-                f.render_widget(para, area);
-            } else if let Some(rows) = &app.active_connections_rows {
+            if let Some(rows) = &app.active_connections_rows {
                 let header = Row::new(
                     clorinde::queries::activity::ActiveConnections::field_metadata()
                         .iter()
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                // Determine visible window and clamp scroll
+                // Build index list according to search filtering
+                let mut indices: Vec<usize> = if app.search_input.is_empty() {
+                    (0..rows.len()).collect()
+                } else {
+                    app.search_results.clone()
+                };
+                // Determine visible window over filtered set
                 let header_and_borders = 3; // 1 header row + 2 borders
                 let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-                let max_start = rows.len().saturating_sub(visible_rows);
+                let max_start = indices.len().saturating_sub(visible_rows);
                 let start = app.table_scroll.min(max_start);
-                let end = (start + visible_rows).min(rows.len());
-                let data_rows = rows[start..end].iter().map(|row| {
-                    Row::new(vec![
+                let end = (start + visible_rows).min(indices.len());
+                indices.truncate(end);
+                let data_rows = indices[start..end].iter().map(|&i| {
+                    let row = &rows[i];
+                    let mut r = Row::new(vec![
                         Cell::from(row.datname.as_str()),
                         Cell::from(row.usename.as_str()),
                         Cell::from(row.client_addr.to_string()),
@@ -446,7 +488,11 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         Cell::from(row.state.as_str()),
                         Cell::from(row.query_start.to_string()),
                         Cell::from(row.query.as_str()),
-                    ])
+                    ]);
+                    if current_match == Some(i) {
+                        r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
+                    }
+                    r
                 });
                 let constraints = vec![Constraint::Length(16); 7];
 
@@ -464,6 +510,15 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                     .row_highlight_style(Style::default().add_modifier(Modifier::BOLD));
 
                 f.render_widget(table, area);
+            } else if let Some(err) = &app.active_connections_error {
+                let para = Paragraph::new(format!("Error: {}", err))
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("Active Connections (error)"),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
             } else {
                 let para = Paragraph::new("Loading active connections...")
                     .block(
@@ -741,22 +796,31 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 let max_start = rows.len().saturating_sub(visible_rows);
                 let start = app.table_scroll.min(max_start);
                 let end = (start + visible_rows).min(rows.len());
-                let data_rows = rows[start..end].iter().map(|row| {
-                    Row::new(vec![
-                        Cell::from(row.database_name.as_str()),
-                        Cell::from(row.schema_name.as_str()),
-                        Cell::from(row.table_name.as_str()),
-                        Cell::from(row.pid.to_string()),
-                        Cell::from(row.phase.as_str()),
-                        Cell::from(row.heap_blks_total.to_string()),
-                        Cell::from(row.heap_blks_scanned.to_string()),
-                        Cell::from(row.heap_blks_vacuumed.to_string()),
-                        Cell::from(row.index_vacuum_count.to_string()),
-                        Cell::from(row.dead_item_ids.to_string()),
-                        Cell::from(row.backend_start.to_string()),
-                        Cell::from(row.backend_age.to_string()),
-                    ])
-                });
+                let data_rows =
+                    rows.iter()
+                        .enumerate()
+                        .skip(start)
+                        .take(visible_rows)
+                        .map(|(i, row)| {
+                            let mut r = Row::new(vec![
+                                Cell::from(row.database_name.as_str()),
+                                Cell::from(row.schema_name.as_str()),
+                                Cell::from(row.table_name.as_str()),
+                                Cell::from(row.pid.to_string()),
+                                Cell::from(row.phase.as_str()),
+                                Cell::from(row.heap_blks_total.to_string()),
+                                Cell::from(row.heap_blks_scanned.to_string()),
+                                Cell::from(row.heap_blks_vacuumed.to_string()),
+                                Cell::from(row.index_vacuum_count.to_string()),
+                                Cell::from(row.dead_item_ids.to_string()),
+                                Cell::from(row.backend_start.to_string()),
+                                Cell::from(row.backend_age.to_string()),
+                            ]);
+                            if current_match == Some(i) {
+                                r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
+                            }
+                            r
+                        });
                 let constraints = vec![Constraint::Length(16); 12];
 
                 let table = Table::new(data_rows, constraints)
@@ -792,16 +856,29 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                         .map(|meta| Cell::from(meta.name))
                         .collect::<Vec<_>>(),
                 );
-                let data_rows = rows.iter().map(|row| {
-                    Row::new(vec![
-                        Cell::from(row.checkpoints_timed.to_string()),
-                        Cell::from(row.checkpoints_requested.to_string()),
-                        Cell::from(row.checkpoint_write_time_ms.to_string()),
-                        Cell::from(row.checkpoint_sync_time_ms.to_string()),
-                        Cell::from(row.buffers_checkpoint.to_string()),
-                        Cell::from(row.stats_reset_epoch.to_string()),
-                    ])
-                });
+                let header_and_borders = 3; // 1 header row + 2 borders
+                let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+                let max_start = rows.len().saturating_sub(visible_rows);
+                let start = app.table_scroll.min(max_start);
+                let data_rows =
+                    rows.iter()
+                        .enumerate()
+                        .skip(start)
+                        .take(visible_rows)
+                        .map(|(i, row)| {
+                            let mut r = Row::new(vec![
+                                Cell::from(row.checkpoints_timed.to_string()),
+                                Cell::from(row.checkpoints_requested.to_string()),
+                                Cell::from(row.checkpoint_write_time_ms.to_string()),
+                                Cell::from(row.checkpoint_sync_time_ms.to_string()),
+                                Cell::from(row.buffers_checkpoint.to_string()),
+                                Cell::from(row.stats_reset_epoch.to_string()),
+                            ]);
+                            if current_match == Some(i) {
+                                r = r.style(Style::default().fg(Color::Black).bg(Color::Yellow));
+                            }
+                            r
+                        });
                 let constraints = vec![Constraint::Length(18); 6];
 
                 let table = Table::new(data_rows, constraints)

@@ -43,6 +43,163 @@ impl PredefinedQuery {
     }
 }
 
+// ---- Search helpers
+impl<'a> App<'a> {
+    fn clear_search(&mut self) {
+        self.search_mode = false;
+        self.search_input.clear();
+        self.search_results.clear();
+        self.search_cursor = 0;
+    }
+
+    fn collect_current_rows_as_strings(&self) -> Vec<String> {
+        match self.selected_query {
+            PredefinedQuery::LockInfo => self
+                .lock_info_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::ActiveConnections => self
+                .active_connections_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::DatabaseSizes => self
+                .database_sizes_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::LongRunningTransactions => self
+                .long_running_transactions_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::IdleInTransaction => self
+                .idle_in_transaction_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::SlowQueries => self
+                .slow_queries_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::HighIOTables => self
+                .high_io_tables_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::TempFileUsage => self
+                .temp_file_usage_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::AutovacuumStats => self
+                .auto_vacuum_stats_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::ConfigCheck => self
+                .config_check_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::BgWriterStats | PredefinedQuery::CheckpointStats => self
+                .checkpoint_stats_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::IndexBloat => self
+                .index_bloat_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::ToastUsage => self
+                .toast_stats_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+            PredefinedQuery::TableBloat => self
+                .table_bloat_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
+        }
+    }
+
+    fn recompute_search_results(&mut self) {
+        let needle = self.search_input.to_lowercase();
+        let rows = self.collect_current_rows_as_strings();
+        self.search_results = rows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| {
+                if s.to_lowercase().contains(&needle) {
+                    Some(i)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if !self.search_results.is_empty() {
+            self.search_cursor = 0;
+        } else {
+            self.search_cursor = 0;
+        }
+    }
+
+    fn jump_to_cursor(&mut self) {
+        if let Some(&row) = self.search_results.get(self.search_cursor) {
+            // If searching, our UI renders over the filtered index list (search_results),
+            // so scroll to the position within that filtered list. Otherwise, use absolute.
+            if !self.search_input.is_empty() {
+                self.table_scroll = self.search_cursor;
+            } else {
+                // Place matched row at top of viewport; render will clamp
+                self.table_scroll = row;
+            }
+        }
+    }
+
+    fn commit_search(&mut self) {
+        self.recompute_search_results();
+        self.search_mode = false;
+        self.jump_to_cursor();
+    }
+
+    fn search_next(&mut self) {
+        if self.search_results.is_empty() {
+            if !self.search_input.is_empty() {
+                self.recompute_search_results();
+            } else {
+                return;
+            }
+        }
+        if !self.search_results.is_empty() {
+            self.search_cursor = (self.search_cursor + 1) % self.search_results.len();
+            self.jump_to_cursor();
+        }
+    }
+
+    fn search_prev(&mut self) {
+        if self.search_results.is_empty() {
+            if !self.search_input.is_empty() {
+                self.recompute_search_results();
+            } else {
+                return;
+            }
+        }
+        if !self.search_results.is_empty() {
+            if self.search_cursor == 0 {
+                self.search_cursor = self.search_results.len() - 1;
+            } else {
+                self.search_cursor -= 1;
+            }
+            self.jump_to_cursor();
+        }
+    }
+}
+
 // ---- Non-blocking fetch state & updates
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
@@ -109,6 +266,10 @@ impl<'a> App<'a> {
             }
             // After applying one update, allow next fetch
             self.fetch_state = FetchState::Idle;
+            // If a search is active, recompute matches for new data
+            if !self.search_input.is_empty() {
+                self.recompute_search_results();
+            }
         }
     }
 
@@ -435,6 +596,11 @@ pub struct App<'a> {
     fetch_state: FetchState,
     update_tx: UnboundedSender<UiUpdate>,
     update_rx: UnboundedReceiver<UiUpdate>,
+    // Search state
+    pub search_mode: bool,
+    pub search_input: String,
+    pub search_results: Vec<usize>,
+    pub search_cursor: usize,
 }
 
 impl<'a> App<'a> {
@@ -477,6 +643,10 @@ impl<'a> App<'a> {
             fetch_state: FetchState::Idle,
             update_tx: tx,
             update_rx: rx,
+            search_mode: false,
+            search_input: String::new(),
+            search_results: Vec::new(),
+            search_cursor: 0,
         }
     }
 
@@ -490,6 +660,8 @@ impl<'a> App<'a> {
         self.selected_query = self.selected_query_per_tab[self.tabs.index];
         // Reset scroll when changing tabs
         self.table_scroll = 0;
+        // Reset search on tab change
+        self.clear_search();
     }
 
     pub fn on_left(&mut self) {
@@ -527,6 +699,10 @@ impl<'a> App<'a> {
                     self.selected_query_per_tab[3] = self.selected_query;
                     // Reset scroll on new selection
                     self.table_scroll = 0;
+                    // Reset search on new selection
+                    self.clear_search();
+                    // Trigger immediate fetch
+                    self.maybe_start_fetch();
                 }
                 KeyCode::Esc => {
                     self.query_modal_open = false;
@@ -534,6 +710,26 @@ impl<'a> App<'a> {
                 _ => {}
             }
         } else {
+            // When in search input mode, capture text until Enter/Esc
+            if self.search_mode {
+                match code {
+                    KeyCode::Enter => {
+                        self.commit_search();
+                    }
+                    KeyCode::Esc => {
+                        self.search_mode = false;
+                        self.search_input.clear();
+                    }
+                    KeyCode::Backspace => {
+                        self.search_input.pop();
+                    }
+                    KeyCode::Char(c) => {
+                        self.search_input.push(c);
+                    }
+                    _ => {}
+                }
+                return;
+            }
             match code {
                 KeyCode::Char('q') => {
                     self.should_quit = true;
@@ -543,6 +739,17 @@ impl<'a> App<'a> {
                     self.query_modal_index = 0;
                     // Reset scroll in modal context
                     self.table_scroll = 0;
+                }
+                KeyCode::Char('/') => {
+                    // Enter search mode
+                    self.search_mode = true;
+                    self.search_input.clear();
+                }
+                KeyCode::Char('n') => {
+                    self.search_next();
+                }
+                KeyCode::Char('N') => {
+                    self.search_prev();
                 }
                 KeyCode::Down => {
                     // Increment scroll; clamped during render
