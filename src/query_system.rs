@@ -13,8 +13,11 @@ pub struct QueryResult {
     pub rows: Vec<Box<dyn Any + Send + Sync>>,
     pub error: Option<String>,
     pub query_name: String,
+    #[allow(dead_code)]
     pub supports_search: bool,
+    #[allow(dead_code)]
     pub supports_selection: bool,
+    #[allow(dead_code)]
     pub column_widths: Vec<u16>,
     pub field_metadata: Vec<clorinde::types::FieldMetadata>,
 }

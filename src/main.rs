@@ -8,6 +8,7 @@ use crate::remote::{add_remote, list_remotes, remove_remote, PasswordConfig, Rem
 use clap::Parser;
 use std::error::Error;
 
+#[allow(dead_code)]
 async fn fetch_query_with_timeout<F, Fut, T>(
     query_fn: F,
     timeout: std::time::Duration,
@@ -30,6 +31,7 @@ where
     }
 }
 
+#[allow(dead_code)]
 async fn fetch_query_with_error_tracking<F, Fut, T>(
     query_fn: F,
     timeout: std::time::Duration,

@@ -435,7 +435,7 @@ fn draw_search_status(f: &mut Frame<'_>, app: &App) {
 fn render_generic_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult, query_type: crate::query_system::PredefinedQuery) {
     // Use field metadata from the query to generate headers dynamically
     let headers: Vec<Cell> = result.field_metadata.iter()
-        .map(|field| Cell::from(field.name.clone()))
+        .map(|field| Cell::from(field.name))
         .collect();
     
     if headers.is_empty() {
