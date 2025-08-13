@@ -232,6 +232,120 @@ impl<'a> App<'a> {
                 client.slow_queries().await.map_err(|e| format!("Query error: {}", e).into())
             },
         );
+        
+        // Register remaining 8 queries
+        registry.register(
+            PredefinedQuery::HighIOTables,
+            QueryInfo {
+                name: "High IO Tables",
+                loading_message: "Loading high IO tables...",
+                supports_search: false,
+                supports_selection: true,
+                column_widths: vec![15, 20, 12, 12, 12, 12],
+            },
+            |client| async move {
+                client.high_io_tables().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
+        
+        registry.register(
+            PredefinedQuery::TempFileUsage,
+            QueryInfo {
+                name: "Temp File Usage",
+                loading_message: "Loading temp file usage...",
+                supports_search: false,
+                supports_selection: true,
+                column_widths: vec![15, 20, 12, 12, 12],
+            },
+            |client| async move {
+                client.temp_file_usage().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
+        
+        registry.register(
+            PredefinedQuery::AutovacuumStats,
+            QueryInfo {
+                name: "Autovacuum Stats",
+                loading_message: "Loading autovacuum stats...",
+                supports_search: false,
+                supports_selection: true,
+                column_widths: vec![15, 20, 12, 15, 15, 15],
+            },
+            |client| async move {
+                client.auto_vacuum_stats().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
+        
+        registry.register(
+            PredefinedQuery::ConfigCheck,
+            QueryInfo {
+                name: "Config Check",
+                loading_message: "Loading config check...",
+                supports_search: false,
+                supports_selection: true,
+                column_widths: vec![25, 15, 30],
+            },
+            |client| async move {
+                client.config_check().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
+        
+        registry.register(
+            PredefinedQuery::BgWriterStats,
+            QueryInfo {
+                name: "BG Writer Stats",
+                loading_message: "Loading background writer stats...",
+                supports_search: false,
+                supports_selection: false,
+                column_widths: vec![15, 15, 15, 15, 15, 15],
+            },
+            |client| async move {
+                // Note: using checkpoint_stats_pg17 as BG writer equivalent
+                client.checkpoint_stats_pg17().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
+        
+        registry.register(
+            PredefinedQuery::CheckpointStats,
+            QueryInfo {
+                name: "Checkpoint Stats",
+                loading_message: "Loading checkpoint stats...",
+                supports_search: false,
+                supports_selection: false,
+                column_widths: vec![15, 15, 15, 15, 15, 15],
+            },
+            |client| async move {
+                client.checkpoint_stats_pg17().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
+        
+        registry.register(
+            PredefinedQuery::IndexBloat,
+            QueryInfo {
+                name: "Index Bloat",
+                loading_message: "Loading index bloat...",
+                supports_search: false,
+                supports_selection: true,
+                column_widths: vec![15, 20, 20, 12, 12, 12],
+            },
+            |client| async move {
+                client.index_bloat().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
+        
+        registry.register(
+            PredefinedQuery::ToastUsage,
+            QueryInfo {
+                name: "Toast Usage",
+                loading_message: "Loading toast usage...",
+                supports_search: false,
+                supports_selection: true,
+                column_widths: vec![15, 20, 12, 12, 12, 15],
+            },
+            |client| async move {
+                client.toast_stats().await.map_err(|e| format!("Query error: {}", e).into())
+            },
+        );
     }
     
     fn default_query_for_tab(tab_index: usize) -> PredefinedQuery {

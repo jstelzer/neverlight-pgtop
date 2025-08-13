@@ -190,6 +190,9 @@ impl QueryRegistry {
                     }
                 }
             });
+        } else {
+            // Send error for unregistered queries
+            let _ = tx.send(QueryUpdate::Error(query_type, "Query not implemented yet".to_string()));
         }
     }
     
