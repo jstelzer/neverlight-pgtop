@@ -544,6 +544,53 @@ impl ConfigCheck {
         ]
     }
 }
+#[derive(Debug, Clone, PartialEq)]
+pub struct SchemaBySize {
+    pub schema_name: String,
+    pub total_size: String,
+    pub total_size_bytes: i64,
+}
+pub struct SchemaBySizeBorrowed<'a> {
+    pub schema_name: &'a str,
+    pub total_size: &'a str,
+    pub total_size_bytes: i64,
+}
+impl<'a> From<SchemaBySizeBorrowed<'a>> for SchemaBySize {
+    fn from(
+        SchemaBySizeBorrowed {
+            schema_name,
+            total_size,
+            total_size_bytes,
+        }: SchemaBySizeBorrowed<'a>,
+    ) -> Self {
+        Self {
+            schema_name: schema_name.into(),
+            total_size: total_size.into(),
+            total_size_bytes,
+        }
+    }
+}
+impl SchemaBySize {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "schema_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "total_size",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "total_size_bytes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+        ]
+    }
+}
 use crate::client::async_::GenericClient;
 use futures::{self, StreamExt, TryStreamExt};
 pub struct DatabaseSizesQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
@@ -1015,6 +1062,73 @@ where
         Ok(mapped)
     }
 }
+pub struct SchemaBySizeQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<SchemaBySizeBorrowed, tokio_postgres::Error>,
+    mapper: fn(SchemaBySizeBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> SchemaBySizeQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(SchemaBySizeBorrowed) -> R,
+    ) -> SchemaBySizeQuery<'c, 'a, 's, C, R, N> {
+        SchemaBySizeQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
 pub struct DatabaseSizesStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn database_sizes() -> DatabaseSizesStmt {
     DatabaseSizesStmt(
@@ -1292,6 +1406,42 @@ impl ConfigCheckStmt {
                     })
                 },
             mapper: |it| ConfigCheck::from(it),
+        }
+    }
+}
+pub struct SchemaBySizeStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn schema_by_size() -> SchemaBySizeStmt {
+    SchemaBySizeStmt(
+        "SELECT n.nspname::text AS schema_name, pg_size_pretty(SUM(pg_total_relation_size(c.oid))::bigint) AS total_size, SUM(pg_total_relation_size(c.oid))::bigint AS total_size_bytes FROM pg_namespace AS n JOIN pg_class AS c ON c.relnamespace = n.oid WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','m','p') GROUP BY n.nspname ORDER BY total_size_bytes DESC",
+        None,
+    )
+}
+impl SchemaBySizeStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> SchemaBySizeQuery<'c, 'a, 's, C, SchemaBySize, 0> {
+        SchemaBySizeQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor:
+                |row: &tokio_postgres::Row| -> Result<SchemaBySizeBorrowed, tokio_postgres::Error> {
+                    Ok(SchemaBySizeBorrowed {
+                        schema_name: row.try_get(0)?,
+                        total_size: row.try_get(1)?,
+                        total_size_bytes: row.try_get(2)?,
+                    })
+                },
+            mapper: |it| SchemaBySize::from(it),
         }
     }
 }

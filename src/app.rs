@@ -77,6 +77,11 @@ macro_rules! query_dispatch {
                 .as_ref()
                 .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
                 .unwrap_or_default(),
+            PredefinedQuery::SchemaBySize => $self
+                .schema_by_size_rows
+                .as_ref()
+                .map(|v| v.iter().map(|r| format!("{:?}", r)).collect())
+                .unwrap_or_default(),
         }
     };
     // For getting row count from current query data
@@ -147,6 +152,11 @@ macro_rules! query_dispatch {
                 .unwrap_or(0),
             PredefinedQuery::ToastUsage => $self
                 .toast_stats_rows
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or(0),
+            PredefinedQuery::SchemaBySize => $self
+                .schema_by_size_rows
                 .as_ref()
                 .map(|v| v.len())
                 .unwrap_or(0),
@@ -333,6 +343,18 @@ macro_rules! query_dispatch {
                     }
                 });
             }
+            PredefinedQuery::SchemaBySize => {
+                let client = $client.clone();
+                let tx = $tx.clone();
+                task::spawn(async move {
+                    match client.schema_by_size().await {
+                        Ok(rows) => {
+                            let _ = tx.send(UiUpdate::SchemaBySize(rows));
+                        }
+                        Err(e) => eprintln!("Failed to fetch schema by size: {}", e),
+                    }
+                });
+            }
         }
     };
     // For direct async fetch operations (used in fetch_selected)
@@ -474,6 +496,15 @@ macro_rules! query_dispatch {
                     }
                 };
             }
+            PredefinedQuery::SchemaBySize => {
+                $self.schema_by_size_rows = match $self.dbclient.schema_by_size().await {
+                    Ok(rows) => Some(rows),
+                    Err(e) => {
+                        eprintln!("Failed to fetch schema by size: {}", e);
+                        None
+                    }
+                };
+            }
         }
     };
     // Helper for poll_updates to assign data from UiUpdate messages
@@ -512,6 +543,7 @@ macro_rules! query_dispatch {
                     $self.config_check_rows = None;
                 }
             },
+            SchemaBySize(rows) => $self.schema_by_size_rows = Some(rows),
         }
     };
 }
@@ -533,6 +565,7 @@ pub enum PredefinedQuery {
     CheckpointStats,
     IndexBloat,
     ToastUsage,
+    SchemaBySize,
 }
 
 impl PredefinedQuery {
@@ -553,6 +586,7 @@ impl PredefinedQuery {
             PredefinedQuery::CheckpointStats,
             PredefinedQuery::IndexBloat,
             PredefinedQuery::ToastUsage,
+            PredefinedQuery::SchemaBySize,
         ]
     }
 }
@@ -667,6 +701,7 @@ enum UiUpdate {
     IndexBloat(Vec<crate::pgutils::IndexBloat>),
     ToastStats(Vec<crate::pgutils::ToastStats>),
     ConfigCheck(Result<Vec<crate::pgutils::ConfigCheck>, String>),
+    SchemaBySize(Vec<crate::pgutils::SchemaBySize>),
 }
 
 impl<'a> App<'a> {
@@ -793,6 +828,7 @@ pub struct App<'a> {
     pub toast_stats_rows: Option<Vec<crate::pgutils::ToastStats>>,
     pub config_check_rows: Option<Vec<crate::pgutils::ConfigCheck>>,
     pub config_check_error: Option<String>,
+    pub schema_by_size_rows: Option<Vec<crate::pgutils::SchemaBySize>>,
     // Non-blocking fetch state machine
     fetch_state: FetchState,
     update_tx: UnboundedSender<UiUpdate>,
@@ -842,6 +878,7 @@ impl<'a> App<'a> {
             toast_stats_rows: None,
             config_check_rows: None,
             config_check_error: None,
+            schema_by_size_rows: None,
             fetch_state: FetchState::Idle,
             update_tx: tx,
             update_rx: rx,

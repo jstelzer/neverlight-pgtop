@@ -155,3 +155,16 @@ SELECT
   END::text, '') AS severity
 FROM pg_settings
 ORDER BY section, name;
+
+--! schema_by_size
+ SELECT
+  n.nspname::text AS schema_name,
+  pg_size_pretty(SUM(pg_total_relation_size(c.oid))::bigint) AS total_size,
+  SUM(pg_total_relation_size(c.oid))::bigint AS total_size_bytes 
+FROM pg_namespace AS n
+JOIN pg_class AS c ON c.relnamespace = n.oid
+WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+  AND n.nspname NOT LIKE 'pg_toast%'
+  AND c.relkind IN ('r','m','p') 
+GROUP BY n.nspname
+ORDER BY total_size_bytes DESC;

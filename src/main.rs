@@ -123,6 +123,7 @@ async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn
         checkpoint_stats,
         index_bloat,
         toast_stats,
+        schema_by_size,
     ) = tokio::join!(
         fetch_query_with_timeout(
             || app.dbclient.slow_queries(),
@@ -166,7 +167,12 @@ async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn
             "checkpoint stats (pg17+)"
         ),
         fetch_query_with_timeout(|| app.dbclient.index_bloat(), fetch_timeout, "index bloat"),
-        fetch_query_with_timeout(|| app.dbclient.toast_stats(), fetch_timeout, "toast stats")
+        fetch_query_with_timeout(|| app.dbclient.toast_stats(), fetch_timeout, "toast stats"),
+        fetch_query_with_timeout(
+            || app.dbclient.schema_by_size(),
+            fetch_timeout,
+            "schema by size"
+        )
     );
 
     // Fetch queries that need error tracking
@@ -200,6 +206,7 @@ async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn
     app.toast_stats_rows = toast_stats;
     app.config_check_rows = config_check;
     app.config_check_error = config_check_error;
+    app.schema_by_size_rows = schema_by_size;
 
     crossterm::run(&mut app, tick_rate).await?;
     Ok(())

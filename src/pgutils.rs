@@ -17,6 +17,7 @@ pub use clorinde::queries::stats::CheckpointStatsPg17;
 pub use clorinde::queries::stats::ConfigCheck;
 pub use clorinde::queries::stats::DatabaseSizes;
 pub use clorinde::queries::stats::IndexBloat;
+pub use clorinde::queries::stats::SchemaBySize;
 pub use clorinde::queries::stats::TableBloat;
 pub use clorinde::queries::stats::ToastStats;
 
@@ -117,5 +118,10 @@ impl DbClient {
         config_check,
         ConfigCheck,
         clorinde::queries::stats::config_check
+    );
+    define_query_method!(
+        schema_by_size,
+        SchemaBySize,
+        clorinde::queries::stats::schema_by_size
     );
 }

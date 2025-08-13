@@ -389,6 +389,20 @@ impl TableRenderable for crate::pgutils::CheckpointStatsPg17 {
     }
 }
 
+impl TableRenderable for crate::pgutils::SchemaBySize {
+    fn to_cells(&self) -> Vec<Cell<'_>> {
+        vec![
+            Cell::from(self.schema_name.as_str()),
+            Cell::from(self.total_size.as_str()),
+            Cell::from(self.total_size_bytes.to_string()),
+        ]
+    }
+
+    fn field_metadata() -> &'static [FieldMetadata] {
+        clorinde::queries::stats::SchemaBySize::field_metadata()
+    }
+}
+
 pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     let cells = Layout::default()
         .constraints([Constraint::Length(3), Constraint::Min(0)].as_ref())
@@ -685,6 +699,17 @@ fn draw_text(f: &mut Frame<'_>, app: &mut App, area: Rect) {
                 TableConfig::new("Checkpoint Stats (pg17+)", "Loading checkpoint stats...")
                     .with_selection()
                     .with_column_widths(vec![18; 6]),
+            );
+        }
+        PredefinedQuery::SchemaBySize => {
+            render_data_table(
+                f,
+                app,
+                area,
+                &app.schema_by_size_rows,
+                TableConfig::new("Schema Sizes", "Loading schema sizes...")
+                    .with_selection()
+                    .with_column_widths(vec![20, 15, 20]),
             );
         }
         _ => {
