@@ -1,11 +1,14 @@
+[config]
+default_to_workspace = false
+
 [tasks.pre-build]
 script = [
     # Ensure any leftover container from previous runs doesn't block regeneration
-    "docker compose down",
-    " docker rm -f clorinde_postgres || true",
-    " rm -rf clorinde",
-    " clorinde schema schema.sql",
-    "docker compose up -d ",
+    "docker compose down -v --remove-orphans || true",
+    "docker rm -f clorinde_postgres || true",
+    "rm -rf clorinde",
+    "clorinde schema schema.sql",
+    "docker compose up -d",
 ]
 
 [tasks.build]
@@ -16,3 +19,19 @@ script = [
     "cargo build --release",
 ]
 
+
+[tasks.flamegraph]
+description = "Run cargo flamegraph with sane defaults"
+command = "cargo"
+workspace = false
+args = [
+    "flamegraph",
+    "--bin", "pgtop",
+    "--",                    # forward remaining to binary
+    "${@}"                   # expand cargo-make CLI args
+]
+
+[tasks.flamegraph.env]
+CARGO_PROFILE_RELEASE_DEBUG = "true"
+RUSTFLAGS = "-C force-frame-pointers=yes"
+PERF_RECORD_ARGS = "--delay 5 -e cycles:u"
