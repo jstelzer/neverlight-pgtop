@@ -16,6 +16,7 @@ pub struct QueryResult {
     pub supports_search: bool,
     pub supports_selection: bool,
     pub column_widths: Vec<u16>,
+    pub field_metadata: Vec<clorinde::types::FieldMetadata>,
 }
 
 impl QueryResult {
@@ -25,6 +26,7 @@ impl QueryResult {
         supports_search: bool,
         supports_selection: bool,
         column_widths: Vec<u16>,
+        field_metadata: Vec<clorinde::types::FieldMetadata>,
     ) -> Self {
         Self {
             rows: rows.into_iter().map(|r| Box::new(r) as Box<dyn Any + Send + Sync>).collect(),
@@ -33,6 +35,7 @@ impl QueryResult {
             supports_search,
             supports_selection,
             column_widths,
+            field_metadata,
         }
     }
     
@@ -44,6 +47,7 @@ impl QueryResult {
             supports_search: false,
             supports_selection: false,
             column_widths: vec![],
+            field_metadata: vec![],
         }
     }
     
@@ -57,9 +61,6 @@ impl QueryResult {
         self.rows.len()
     }
     
-    pub fn is_empty(&self) -> bool {
-        self.rows.is_empty()
-    }
 }
 
 // Query update messages
@@ -156,13 +157,21 @@ impl QueryRegistry {
             let info = info_clone.clone();
             Box::pin(async move {
                 match fut.await {
-                    Ok(rows) => Ok(QueryResult::success(
-                        rows, 
-                        info.name.to_string(),
-                        info.supports_search,
-                        info.supports_selection,
-                        info.column_widths.clone(),
-                    )),
+                    Ok(rows) => {
+                        let field_metadata = if !rows.is_empty() {
+                            T::field_metadata().to_vec()
+                        } else {
+                            vec![]
+                        };
+                        Ok(QueryResult::success(
+                            rows, 
+                            info.name.to_string(),
+                            info.supports_search,
+                            info.supports_selection,
+                            info.column_widths.clone(),
+                            field_metadata,
+                        ))
+                    },
                     Err(e) => Ok(QueryResult::error(e.to_string(), info.name.to_string())),
                 }
             })

@@ -333,57 +333,8 @@ fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
                 .alignment(Alignment::Left);
             f.render_widget(para, area);
         } else {
-            // Render data based on query type - this is where we'd dispatch
-            match app.selected_query {
-                PredefinedQuery::LockInfo => {
-                    render_lock_info_table(f, app, area, result);
-                }
-                PredefinedQuery::SchemaBySize => {
-                    render_schema_by_size_table(f, app, area, result);
-                }
-                PredefinedQuery::ActiveConnections => {
-                    render_active_connections_table(f, app, area, result);
-                }
-                PredefinedQuery::DatabaseSizes => {
-                    render_database_sizes_table(f, app, area, result);
-                }
-                PredefinedQuery::TableBloat => {
-                    render_table_bloat_table(f, app, area, result);
-                }
-                PredefinedQuery::LongRunningTransactions => {
-                    render_long_running_transactions_table(f, app, area, result);
-                }
-                PredefinedQuery::IdleInTransaction => {
-                    render_idle_in_transaction_table(f, app, area, result);
-                }
-                PredefinedQuery::SlowQueries => {
-                    render_slow_queries_table(f, app, area, result);
-                }
-                PredefinedQuery::HighIOTables => {
-                    render_high_io_tables_table(f, app, area, result);
-                }
-                PredefinedQuery::TempFileUsage => {
-                    render_temp_file_usage_table(f, app, area, result);
-                }
-                PredefinedQuery::AutovacuumStats => {
-                    render_autovacuum_stats_table(f, app, area, result);
-                }
-                PredefinedQuery::ConfigCheck => {
-                    render_config_check_table(f, app, area, result);
-                }
-                PredefinedQuery::BgWriterStats => {
-                    render_bg_writer_stats_table(f, app, area, result);
-                }
-                PredefinedQuery::CheckpointStats => {
-                    render_checkpoint_stats_table(f, app, area, result);
-                }
-                PredefinedQuery::IndexBloat => {
-                    render_index_bloat_table(f, app, area, result);
-                }
-                PredefinedQuery::ToastUsage => {
-                    render_toast_usage_table(f, app, area, result);
-                }
-            }
+            // Generic rendering using query's own metadata
+            render_generic_table(f, app, area, result, app.selected_query);
         }
     } else {
         // Render loading state
@@ -403,188 +354,6 @@ fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
     }
 }
 
-fn render_lock_info_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::LockInfo;
-    
-    if let Some(rows) = result.get_rows::<LockInfo>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("PID"),
-            Cell::from("Age"),
-            Cell::from("User"),
-            Cell::from("Query"),
-            Cell::from("Mode"),
-            Cell::from("Lock Type"),
-            Cell::from("Granted"),
-        ]);
-
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        // Generate data rows
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(16); 7])
-            .header(header)
-            .block(
-                Block::default().title(Span::styled(
-                    "Lock Info",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
-            )
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_schema_by_size_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::SchemaBySize;
-    
-    if let Some(rows) = result.get_rows::<SchemaBySize>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("Schema Name"),
-            Cell::from("Total Size"),
-            Cell::from("Size Bytes"),
-        ]);
-
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        // Generate data rows
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(20), Constraint::Length(15), Constraint::Length(20)])
-            .header(header)
-            .block(
-                Block::default().title(Span::styled(
-                    "Schema Sizes",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
-            )
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_active_connections_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::ActiveConnections;
-    
-    if let Some(rows) = result.get_rows::<ActiveConnections>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("Database"),
-            Cell::from("User"),
-            Cell::from("Client IP"),
-            Cell::from("Application"),
-            Cell::from("State"),
-            Cell::from("Query Start"),
-            Cell::from("Query"),
-        ]);
-
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        // Generate data rows
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(16); 7])
-            .header(header)
-            .block(
-                Block::default().title(Span::styled(
-                    "Active Connections",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
-            )
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_database_sizes_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::DatabaseSizes;
-    
-    if let Some(rows) = result.get_rows::<DatabaseSizes>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("Database Name"),
-            Cell::from("Size (bytes)"),
-        ]);
-
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        // Generate data rows
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(20), Constraint::Length(15)])
-            .header(header)
-            .block(
-                Block::default().title(Span::styled(
-                    "Database Sizes",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
-            )
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
 
 fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
     let area = centered_rect(60, 60, f.area());
@@ -662,26 +431,94 @@ fn draw_search_status(f: &mut Frame<'_>, app: &App) {
     f.render_widget(para, status_area);
 }
 
-fn render_table_bloat_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::TableBloat;
-    
-    if let Some(rows) = result.get_rows::<TableBloat>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("Schema"),
-            Cell::from("Table"),
-            Cell::from("Live Bytes"),
-            Cell::from("Dead Bytes"),
-            Cell::from("Bloat Ratio"),
-        ]);
 
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+fn render_generic_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult, query_type: crate::query_system::PredefinedQuery) {
+    // Use field metadata from the query to generate headers dynamically
+    let headers: Vec<Cell> = result.field_metadata.iter()
+        .map(|field| Cell::from(field.name.clone()))
+        .collect();
+    
+    if headers.is_empty() {
+        // Fallback if no metadata available
+        let para = Paragraph::new("No data available")
+            .block(Block::default().borders(Borders::ALL).title("No Data"))
+            .alignment(Alignment::Center);
+        f.render_widget(para, area);
+        return;
+    }
+    
+    let header = Row::new(headers);
+    
+    // Handle pagination
+    let header_and_borders = 3;
+    let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+    
+    // We need to dispatch to get the actual typed rows - this is the only type-specific part
+    match query_type {
+        crate::query_system::PredefinedQuery::LockInfo => {
+            render_typed_rows::<crate::pgutils::LockInfo>(f, app, area, result, header, visible_rows, "Lock Info");
+        }
+        crate::query_system::PredefinedQuery::SchemaBySize => {
+            render_typed_rows::<crate::pgutils::SchemaBySize>(f, app, area, result, header, visible_rows, "Schema Sizes");
+        }
+        crate::query_system::PredefinedQuery::ActiveConnections => {
+            render_typed_rows::<crate::pgutils::ActiveConnections>(f, app, area, result, header, visible_rows, "Active Connections");
+        }
+        crate::query_system::PredefinedQuery::DatabaseSizes => {
+            render_typed_rows::<crate::pgutils::DatabaseSizes>(f, app, area, result, header, visible_rows, "Database Sizes");
+        }
+        crate::query_system::PredefinedQuery::TableBloat => {
+            render_typed_rows::<crate::pgutils::TableBloat>(f, app, area, result, header, visible_rows, "Table Bloat");
+        }
+        crate::query_system::PredefinedQuery::LongRunningTransactions => {
+            render_typed_rows::<crate::pgutils::LongRunningTransactions>(f, app, area, result, header, visible_rows, "Long Running Transactions");
+        }
+        crate::query_system::PredefinedQuery::IdleInTransaction => {
+            render_typed_rows::<crate::pgutils::IdleInTransaction>(f, app, area, result, header, visible_rows, "Idle in Transaction");
+        }
+        crate::query_system::PredefinedQuery::SlowQueries => {
+            render_typed_rows::<crate::pgutils::SlowQueries>(f, app, area, result, header, visible_rows, "Slow Queries");
+        }
+        crate::query_system::PredefinedQuery::HighIOTables => {
+            render_typed_rows::<crate::pgutils::HighIoTables>(f, app, area, result, header, visible_rows, "High IO Tables");
+        }
+        crate::query_system::PredefinedQuery::TempFileUsage => {
+            render_typed_rows::<crate::pgutils::TempFileUsage>(f, app, area, result, header, visible_rows, "Temp File Usage");
+        }
+        crate::query_system::PredefinedQuery::AutovacuumStats => {
+            render_typed_rows::<crate::pgutils::AutoVacuumStats>(f, app, area, result, header, visible_rows, "Autovacuum Stats");
+        }
+        crate::query_system::PredefinedQuery::ConfigCheck => {
+            render_typed_rows::<crate::pgutils::ConfigCheck>(f, app, area, result, header, visible_rows, "Config Check");
+        }
+        crate::query_system::PredefinedQuery::BgWriterStats => {
+            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(f, app, area, result, header, visible_rows, "BG Writer Stats");
+        }
+        crate::query_system::PredefinedQuery::CheckpointStats => {
+            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(f, app, area, result, header, visible_rows, "Checkpoint Stats");
+        }
+        crate::query_system::PredefinedQuery::IndexBloat => {
+            render_typed_rows::<crate::pgutils::IndexBloat>(f, app, area, result, header, visible_rows, "Index Bloat");
+        }
+        crate::query_system::PredefinedQuery::ToastUsage => {
+            render_typed_rows::<crate::pgutils::ToastStats>(f, app, area, result, header, visible_rows, "Toast Usage");
+        }
+    }
+}
+
+fn render_typed_rows<T: TableRenderable + Clone + 'static>(
+    f: &mut Frame<'_>, 
+    app: &App, 
+    area: Rect, 
+    result: &crate::query_system::QueryResult,
+    header: Row,
+    visible_rows: usize,
+    title: &str
+) {
+    if let Some(rows) = result.get_rows::<T>() {
         let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
         let end = (start + visible_rows).min(rows.len());
 
-        // Generate data rows
         let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
             let abs_index = start + i;
             let mut r = Row::new(row.to_cells());
@@ -692,459 +529,26 @@ fn render_table_bloat_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &c
             r
         });
 
-        let table = Table::new(data_rows, vec![Constraint::Length(15), Constraint::Length(20), Constraint::Length(15), Constraint::Length(15), Constraint::Length(12)])
+        // Generate constraints based on field count
+        let field_count = result.field_metadata.len();
+        let constraints = if field_count <= 3 {
+            vec![Constraint::Min(20); field_count]
+        } else if field_count <= 6 {
+            vec![Constraint::Length(15); field_count]
+        } else {
+            vec![Constraint::Length(10); field_count]
+        };
+
+        let table = Table::new(data_rows, constraints)
             .header(header)
             .block(
                 Block::default().title(Span::styled(
-                    "Table Bloat",
+                    title,
                     Style::default()
                         .fg(Color::Magenta)
                         .add_modifier(Modifier::BOLD),
-                )),
+                ))
             )
-            .column_spacing(1);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_long_running_transactions_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::LongRunningTransactions;
-    
-    if let Some(rows) = result.get_rows::<LongRunningTransactions>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("Database"),
-            Cell::from("PID"),
-            Cell::from("User"),
-            Cell::from("State"),
-            Cell::from("Backend XMin"),
-            Cell::from("Transaction Start"),
-        ]);
-
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        // Generate data rows
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(12), Constraint::Length(8), Constraint::Length(12), Constraint::Length(10), Constraint::Length(12), Constraint::Length(20)])
-            .header(header)
-            .block(
-                Block::default().title(Span::styled(
-                    "Long Running Transactions",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
-            )
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_idle_in_transaction_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::IdleInTransaction;
-    
-    if let Some(rows) = result.get_rows::<IdleInTransaction>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("Database"),
-            Cell::from("PID"),
-            Cell::from("User"),
-            Cell::from("Application"),
-            Cell::from("Client IP"),
-            Cell::from("State"),
-            Cell::from("Transaction Start"),
-            Cell::from("Query"),
-        ]);
-
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        // Generate data rows
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(12), Constraint::Length(8), Constraint::Length(12), Constraint::Length(15), Constraint::Length(15), Constraint::Length(10), Constraint::Length(20), Constraint::Min(30)])
-            .header(header)
-            .block(
-                Block::default().title(Span::styled(
-                    "Idle in Transaction",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
-            )
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_slow_queries_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::SlowQueries;
-    
-    if let Some(rows) = result.get_rows::<SlowQueries>() {
-        // Generate header
-        let header = Row::new(vec![
-            Cell::from("PID"),
-            Cell::from("User"),
-            Cell::from("Database"),
-            Cell::from("State"),
-            Cell::from("Query Start"),
-            Cell::from("Duration"),
-            Cell::from("Query"),
-        ]);
-
-        // Handle pagination
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        // Generate data rows
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(8), Constraint::Length(12), Constraint::Length(12), Constraint::Length(10), Constraint::Length(20), Constraint::Length(15), Constraint::Min(30)])
-            .header(header)
-            .block(
-                Block::default().title(Span::styled(
-                    "Slow Queries",
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
-            )
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_high_io_tables_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::HighIoTables;
-    
-    if let Some(rows) = result.get_rows::<HighIoTables>() {
-        let header = Row::new(vec![
-            Cell::from("Table"),
-            Cell::from("Seq Scan"),
-            Cell::from("Idx Scan"),
-            Cell::from("N Tup Ins"),
-            Cell::from("N Tup Upd"),
-            Cell::from("N Tup Del"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(20), Constraint::Length(12), Constraint::Length(12), Constraint::Length(12), Constraint::Length(12), Constraint::Length(12)])
-            .header(header)
-            .block(Block::default().title(Span::styled("High IO Tables", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_temp_file_usage_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::TempFileUsage;
-    
-    if let Some(rows) = result.get_rows::<TempFileUsage>() {
-        let header = Row::new(vec![
-            Cell::from("Database"),
-            Cell::from("PID"),
-            Cell::from("User"),
-            Cell::from("Query"),
-            Cell::from("Temp Files"),
-            Cell::from("Temp Bytes"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(15), Constraint::Length(8), Constraint::Length(12), Constraint::Min(30), Constraint::Length(12), Constraint::Length(15)])
-            .header(header)
-            .block(Block::default().title(Span::styled("Temp File Usage", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_autovacuum_stats_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::AutoVacuumStats;
-    
-    if let Some(rows) = result.get_rows::<AutoVacuumStats>() {
-        let header = Row::new(vec![
-            Cell::from("Database"),
-            Cell::from("Schema"),
-            Cell::from("Table"),
-            Cell::from("PID"),
-            Cell::from("Phase"),
-            Cell::from("Total"),
-            Cell::from("Scanned"),
-            Cell::from("Vacuumed"),
-            Cell::from("Idx Vac"),
-            Cell::from("Dead IDs"),
-            Cell::from("Start"),
-            Cell::from("Age"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(10); 12])
-            .header(header)
-            .block(Block::default().title(Span::styled("Autovacuum Stats", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
-            .column_spacing(1);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_config_check_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::ConfigCheck;
-    
-    if let Some(rows) = result.get_rows::<ConfigCheck>() {
-        let header = Row::new(vec![
-            Cell::from("Name"),
-            Cell::from("Value"),
-            Cell::from("Unit"),
-            Cell::from("Source"),
-            Cell::from("Restart"),
-            Cell::from("Section"),
-            Cell::from("Note"),
-            Cell::from("Severity"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(25), Constraint::Length(15), Constraint::Length(8), Constraint::Length(12), Constraint::Length(8), Constraint::Length(12), Constraint::Min(20), Constraint::Length(10)])
-            .header(header)
-            .block(Block::default().title(Span::styled("Config Check", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
-            .column_spacing(1);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_bg_writer_stats_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::CheckpointStatsPg17; // BgWriterStats uses the same data as CheckpointStats
-    
-    if let Some(rows) = result.get_rows::<CheckpointStatsPg17>() {
-        let header = Row::new(vec![
-            Cell::from("Timed Checkpoints"),
-            Cell::from("Requested Checkpoints"),
-            Cell::from("Write Time (ms)"),
-            Cell::from("Sync Time (ms)"),
-            Cell::from("Buffers Written"),
-            Cell::from("Stats Reset"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(18), Constraint::Length(20), Constraint::Length(15), Constraint::Length(15), Constraint::Length(16), Constraint::Length(15)])
-            .header(header)
-            .block(Block::default().title(Span::styled("BG Writer Stats", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_checkpoint_stats_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::CheckpointStatsPg17;
-    
-    if let Some(rows) = result.get_rows::<CheckpointStatsPg17>() {
-        let header = Row::new(vec![
-            Cell::from("Timed"),
-            Cell::from("Requested"),
-            Cell::from("Write Time (ms)"),
-            Cell::from("Sync Time (ms)"),
-            Cell::from("Buffers"),
-            Cell::from("Stats Reset"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(12), Constraint::Length(12), Constraint::Length(15), Constraint::Length(15), Constraint::Length(12), Constraint::Length(15)])
-            .header(header)
-            .block(Block::default().title(Span::styled("Checkpoint Stats", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_index_bloat_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::IndexBloat;
-    
-    if let Some(rows) = result.get_rows::<IndexBloat>() {
-        let header = Row::new(vec![
-            Cell::from("Index Name"),
-            Cell::from("Size (bytes)"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Min(30), Constraint::Length(15)])
-            .header(header)
-            .block(Block::default().title(Span::styled("Index Bloat", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
-            .column_spacing(2);
-
-        f.render_widget(table, area);
-    }
-}
-
-fn render_toast_usage_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult) {
-    use crate::pgutils::ToastStats;
-    
-    if let Some(rows) = result.get_rows::<ToastStats>() {
-        let header = Row::new(vec![
-            Cell::from("Schema"),
-            Cell::from("Table"),
-            Cell::from("Toast Schema"),
-            Cell::from("Toast Table"),
-            Cell::from("Total Bytes"),
-            Cell::from("Table Bytes"),
-            Cell::from("Index Bytes"),
-            Cell::from("Live Tuples"),
-            Cell::from("Dead Tuples"),
-            Cell::from("Last AutoVac"),
-            Cell::from("Last Vacuum"),
-            Cell::from("Last Analyze"),
-            Cell::from("Last AutoAnalyze"),
-        ]);
-
-        let header_and_borders = 3;
-        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
-        let end = (start + visible_rows).min(rows.len());
-
-        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
-            let abs_index = start + i;
-            let mut r = Row::new(row.to_cells());
-            if app.selected_row == abs_index {
-                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
-            }
-            r
-        });
-
-        let table = Table::new(data_rows, vec![Constraint::Length(10); 13])
-            .header(header)
-            .block(Block::default().title(Span::styled("Toast Usage", Style::default().fg(Color::Magenta).add_modifier(Modifier::BOLD))))
             .column_spacing(1);
 
         f.render_widget(table, area);
