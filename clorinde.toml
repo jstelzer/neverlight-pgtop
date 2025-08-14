@@ -1,1 +1,3 @@
 generate-field-metadata = true
+name = "pgtop-queries"
+destination = "pgtop-queries"

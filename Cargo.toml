@@ -10,7 +10,7 @@ A tui to monitor postgres
 [workspace]
 members = [
     ".",
-    "clorinde"
+    "pgtop-queries"
 ]
 
 [dependencies]
@@ -49,4 +49,4 @@ serde_json = "1.0"
 dirs-next = "2.0"
 rpassword = "7.4.0"
 keyring = "2.3.3"
-clorinde = { path = "clorinde" }
+pgtop-queries = { path = "pgtop-queries" }

@@ -7,7 +7,7 @@ script = [
     "docker compose down -v --remove-orphans || true",
     "docker rm -f clorinde_postgres || true",
     "rm -rf clorinde",
-    "clorinde schema schema.sql",
+    "../clorinde/target/release/clorinde schema schema.sql",
     "docker compose up -d",
 ]
 
