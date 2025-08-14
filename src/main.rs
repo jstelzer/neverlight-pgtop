@@ -56,10 +56,14 @@ where
     }
 }
 
-async fn run_monitor_command(remote: &str, tick_rate: u64, _use_v2: bool) -> Result<(), Box<dyn Error>> {
+async fn run_monitor_command(
+    remote: &str,
+    tick_rate: u64,
+    _use_v2: bool,
+) -> Result<(), Box<dyn Error>> {
     // Use new simplified system
     use crate::app::App;
-    
+
     let config = match remote::load_config() {
         Ok(cfg) => cfg,
         Err(e) => {
@@ -146,7 +150,7 @@ pub enum RemoteAction {
         /// Database name (default: postgres)
         #[clap(long, default_value = "postgres")]
         database: String,
-        /// Store password in keyring (default) or plaintext 
+        /// Store password in keyring (default) or plaintext
         #[clap(long)]
         plaintext_password: Option<String>,
     },
@@ -163,7 +167,11 @@ pub enum RemoteAction {
 async fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
-        Commands::Monitor { remote, tick_rate, v2 } => run_monitor_command(remote, *tick_rate, *v2).await?,
+        Commands::Monitor {
+            remote,
+            tick_rate,
+            v2,
+        } => run_monitor_command(remote, *tick_rate, *v2).await?,
         Commands::Remote { action } => match action {
             RemoteAction::Add {
                 name,
@@ -190,13 +198,16 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     password: password_config,
                 };
                 add_remote(remote)?;
-            },
+            }
             RemoteAction::List => {
                 let remotes = list_remotes()?;
                 for remote in remotes {
-                    println!("{}: {}@{}:{}/{}", remote.name, remote.user, remote.host, remote.port, remote.database);
+                    println!(
+                        "{}: {}@{}:{}/{}",
+                        remote.name, remote.user, remote.host, remote.port, remote.database
+                    );
                 }
-            },
+            }
             RemoteAction::Remove { name } => remove_remote(name)?,
         },
     }

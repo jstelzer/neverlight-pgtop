@@ -1,5 +1,6 @@
 use crate::app::App;
 use crate::query_system::PredefinedQuery;
+use clorinde::types::FieldMetadata;
 use ratatui::{
     layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
@@ -7,7 +8,6 @@ use ratatui::{
     widgets::{Block, Borders, Cell, Paragraph, Row, Table, Tabs},
     Frame,
 };
-use clorinde::types::FieldMetadata;
 
 // Trait for types that can be rendered as table rows
 pub trait TableRenderable: std::fmt::Debug {
@@ -284,7 +284,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     let cells = Layout::default()
         .constraints([Constraint::Length(3), Constraint::Min(0)].as_ref())
         .split(f.area());
-        
+
     // Render tabs
     let titles = app
         .tabs
@@ -292,7 +292,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .iter()
         .map(|t| Span::styled(*t, Style::default().fg(Color::Green)))
         .collect::<Vec<_>>();
-        
+
     let mut tab_row = titles;
     tab_row.push(Span::styled(
         " [Q] Queries [q] Quit",
@@ -300,20 +300,20 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
             .fg(Color::Yellow)
             .add_modifier(Modifier::BOLD),
     ));
-    
+
     let tabs = Tabs::new(tab_row)
         .block(Block::default().borders(Borders::ALL).title(app.title))
         .select(app.tabs.index);
     f.render_widget(tabs, cells[0]);
-    
+
     // Render current query data
     render_current_query(f, app, cells[1]);
-    
+
     // Render modal if open
     if app.query_modal_open {
         draw_query_modal(f, app);
     }
-    
+
     // Render search status
     if app.search_state.mode || app.search_state.is_active() {
         draw_search_status(f, app);
@@ -338,22 +338,18 @@ fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
         }
     } else {
         // Render loading state
-        let loading_msg = app.query_registry
+        let loading_msg = app
+            .query_registry
             .get_info(app.selected_query)
             .map(|info| info.loading_message)
             .unwrap_or("Loading...");
-            
+
         let para = Paragraph::new(loading_msg)
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title("Loading"),
-            )
+            .block(Block::default().borders(Borders::ALL).title("Loading"))
             .alignment(Alignment::Left);
         f.render_widget(para, area);
     }
 }
-
 
 fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
     let area = centered_rect(60, 60, f.area());
@@ -361,7 +357,7 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
     let window_size = 14;
     let total = queries.len();
     let sel = app.query_modal_index;
-    
+
     // Calculate the visible window bounds
     let start = if total <= window_size {
         // All items fit in the window
@@ -377,9 +373,9 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
         // Center the selection
         sel - window_size / 2
     };
-    
+
     let end = (start + window_size).min(total);
-    
+
     let items: Vec<Line> = (start..end)
         .map(|i| {
             let q = &queries[i];
@@ -395,8 +391,14 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
             }
         })
         .collect();
-        
-    let title = format!("Select Query ({}/{}) - showing {}-{}", sel + 1, total, start, end.saturating_sub(1));
+
+    let title = format!(
+        "Select Query ({}/{}) - showing {}-{}",
+        sel + 1,
+        total,
+        start,
+        end.saturating_sub(1)
+    );
     let para = Paragraph::new(items)
         .block(Block::default().borders(Borders::ALL).title(title))
         .alignment(Alignment::Left);
@@ -412,15 +414,19 @@ fn draw_search_status(f: &mut Frame<'_>, app: &App) {
         width: area.width,
         height: 1,
     };
-    
+
     let text = if app.search_state.mode {
         format!("/{}", app.search_state.input)
     } else {
         let total = app.search_state.results.len();
-        let idx = if total > 0 { app.search_state.cursor + 1 } else { 0 };
+        let idx = if total > 0 {
+            app.search_state.cursor + 1
+        } else {
+            0
+        };
         format!("Search: '{}' {}/{}", app.search_state.input, idx, total)
     };
-    
+
     let para = Paragraph::new(Line::from(vec![Span::styled(
         text,
         Style::default()
@@ -431,13 +437,20 @@ fn draw_search_status(f: &mut Frame<'_>, app: &App) {
     f.render_widget(para, status_area);
 }
 
-
-fn render_generic_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate::query_system::QueryResult, query_type: crate::query_system::PredefinedQuery) {
+fn render_generic_table(
+    f: &mut Frame<'_>,
+    app: &App,
+    area: Rect,
+    result: &crate::query_system::QueryResult,
+    query_type: crate::query_system::PredefinedQuery,
+) {
     // Use field metadata from the query to generate headers dynamically
-    let headers: Vec<Cell> = result.field_metadata.iter()
+    let headers: Vec<Cell> = result
+        .field_metadata
+        .iter()
         .map(|field| Cell::from(field.name))
         .collect();
-    
+
     if headers.is_empty() {
         // Fallback if no metadata available
         let para = Paragraph::new("No data available")
@@ -446,83 +459,213 @@ fn render_generic_table(f: &mut Frame<'_>, app: &App, area: Rect, result: &crate
         f.render_widget(para, area);
         return;
     }
-    
+
     let header = Row::new(headers);
-    
+
     // Handle pagination
     let header_and_borders = 3;
     let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
-    
+
     // We need to dispatch to get the actual typed rows - this is the only type-specific part
     match query_type {
         crate::query_system::PredefinedQuery::LockInfo => {
-            render_typed_rows::<crate::pgutils::LockInfo>(f, app, area, result, header, visible_rows, "Lock Info");
+            render_typed_rows::<crate::pgutils::LockInfo>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Lock Info",
+            );
         }
         crate::query_system::PredefinedQuery::SchemaBySize => {
-            render_typed_rows::<crate::pgutils::SchemaBySize>(f, app, area, result, header, visible_rows, "Schema Sizes");
+            render_typed_rows::<crate::pgutils::SchemaBySize>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Schema Sizes",
+            );
         }
         crate::query_system::PredefinedQuery::ActiveConnections => {
-            render_typed_rows::<crate::pgutils::ActiveConnections>(f, app, area, result, header, visible_rows, "Active Connections");
+            render_typed_rows::<crate::pgutils::ActiveConnections>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Active Connections",
+            );
         }
         crate::query_system::PredefinedQuery::DatabaseSizes => {
-            render_typed_rows::<crate::pgutils::DatabaseSizes>(f, app, area, result, header, visible_rows, "Database Sizes");
+            render_typed_rows::<crate::pgutils::DatabaseSizes>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Database Sizes",
+            );
         }
         crate::query_system::PredefinedQuery::TableBloat => {
-            render_typed_rows::<crate::pgutils::TableBloat>(f, app, area, result, header, visible_rows, "Table Bloat");
+            render_typed_rows::<crate::pgutils::TableBloat>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Table Bloat",
+            );
         }
         crate::query_system::PredefinedQuery::LongRunningTransactions => {
-            render_typed_rows::<crate::pgutils::LongRunningTransactions>(f, app, area, result, header, visible_rows, "Long Running Transactions");
+            render_typed_rows::<crate::pgutils::LongRunningTransactions>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Long Running Transactions",
+            );
         }
         crate::query_system::PredefinedQuery::IdleInTransaction => {
-            render_typed_rows::<crate::pgutils::IdleInTransaction>(f, app, area, result, header, visible_rows, "Idle in Transaction");
+            render_typed_rows::<crate::pgutils::IdleInTransaction>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Idle in Transaction",
+            );
         }
         crate::query_system::PredefinedQuery::SlowQueries => {
-            render_typed_rows::<crate::pgutils::SlowQueries>(f, app, area, result, header, visible_rows, "Slow Queries");
+            render_typed_rows::<crate::pgutils::SlowQueries>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Slow Queries",
+            );
         }
         crate::query_system::PredefinedQuery::HighIOTables => {
-            render_typed_rows::<crate::pgutils::HighIoTables>(f, app, area, result, header, visible_rows, "High IO Tables");
+            render_typed_rows::<crate::pgutils::HighIoTables>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "High IO Tables",
+            );
         }
         crate::query_system::PredefinedQuery::TempFileUsage => {
-            render_typed_rows::<crate::pgutils::TempFileUsage>(f, app, area, result, header, visible_rows, "Temp File Usage");
+            render_typed_rows::<crate::pgutils::TempFileUsage>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Temp File Usage",
+            );
         }
         crate::query_system::PredefinedQuery::AutovacuumStats => {
-            render_typed_rows::<crate::pgutils::AutoVacuumStats>(f, app, area, result, header, visible_rows, "Autovacuum Stats");
+            render_typed_rows::<crate::pgutils::AutoVacuumStats>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Autovacuum Stats",
+            );
         }
         crate::query_system::PredefinedQuery::ConfigCheck => {
-            render_typed_rows::<crate::pgutils::ConfigCheck>(f, app, area, result, header, visible_rows, "Config Check");
+            render_typed_rows::<crate::pgutils::ConfigCheck>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Config Check",
+            );
         }
         crate::query_system::PredefinedQuery::BgWriterStats => {
-            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(f, app, area, result, header, visible_rows, "BG Writer Stats");
+            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "BG Writer Stats",
+            );
         }
         crate::query_system::PredefinedQuery::CheckpointStats => {
-            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(f, app, area, result, header, visible_rows, "Checkpoint Stats");
+            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Checkpoint Stats",
+            );
         }
         crate::query_system::PredefinedQuery::IndexBloat => {
-            render_typed_rows::<crate::pgutils::IndexBloat>(f, app, area, result, header, visible_rows, "Index Bloat");
+            render_typed_rows::<crate::pgutils::IndexBloat>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Index Bloat",
+            );
         }
         crate::query_system::PredefinedQuery::ToastUsage => {
-            render_typed_rows::<crate::pgutils::ToastStats>(f, app, area, result, header, visible_rows, "Toast Usage");
+            render_typed_rows::<crate::pgutils::ToastStats>(
+                f,
+                app,
+                area,
+                result,
+                header,
+                visible_rows,
+                "Toast Usage",
+            );
         }
     }
 }
 
 fn render_typed_rows<T: TableRenderable + Clone + 'static>(
-    f: &mut Frame<'_>, 
-    app: &App, 
-    area: Rect, 
+    f: &mut Frame<'_>,
+    app: &App,
+    area: Rect,
     result: &crate::query_system::QueryResult,
     header: Row,
     visible_rows: usize,
-    title: &str
+    title: &str,
 ) {
     if let Some(rows) = result.get_rows::<T>() {
-        let start = app.table_scroll.min(rows.len().saturating_sub(visible_rows));
+        let start = app
+            .table_scroll
+            .min(rows.len().saturating_sub(visible_rows));
         let end = (start + visible_rows).min(rows.len());
 
         let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
             let abs_index = start + i;
             let mut r = Row::new(row.to_cells());
-            
+
             if app.selected_row == abs_index {
                 r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
             }
@@ -547,7 +690,7 @@ fn render_typed_rows<T: TableRenderable + Clone + 'static>(
                     Style::default()
                         .fg(Color::Magenta)
                         .add_modifier(Modifier::BOLD),
-                ))
+                )),
             )
             .column_spacing(1);
 

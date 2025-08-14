@@ -1,8 +1,8 @@
 use crate::pgutils::DbClient;
-use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult, QueryUpdate, QueryInfo};
+use crate::query_system::{PredefinedQuery, QueryInfo, QueryRegistry, QueryResult, QueryUpdate};
+use crossterm::event::KeyCode;
 use std::collections::HashMap;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
-use crossterm::event::KeyCode;
 
 #[derive(Clone)]
 pub struct TabsState<'a> {
@@ -14,7 +14,7 @@ impl<'a> TabsState<'a> {
     pub fn new(titles: Vec<&'a str>) -> TabsState<'a> {
         TabsState { titles, index: 0 }
     }
-    
+
     pub fn next(&mut self) {
         self.index = (self.index + 1) % self.titles.len();
     }
@@ -44,7 +44,7 @@ impl SearchState {
         self.results.clear();
         self.cursor = 0;
     }
-    
+
     pub fn is_active(&self) -> bool {
         !self.input.is_empty()
     }
@@ -55,27 +55,27 @@ pub struct App<'a> {
     pub title: &'a str,
     pub should_quit: bool,
     pub tabs: TabsState<'a>,
-    
+
     // Single data store instead of 15+ individual fields
     pub query_results: HashMap<PredefinedQuery, QueryResult>,
     pub selected_query: PredefinedQuery,
     pub selected_query_per_tab: [PredefinedQuery; 4],
-    
+
     // UI state
     pub table_scroll: usize,
     pub selected_row: usize,
     pub search_state: SearchState,
-    
+
     // Query modal
     pub query_modal_open: bool,
     pub query_modal_index: usize,
-    
+
     // Infrastructure
     dbclient: DbClient,
     pub query_registry: QueryRegistry,
     update_tx: UnboundedSender<QueryUpdate>,
     update_rx: UnboundedReceiver<QueryUpdate>,
-    
+
     // Track current running query to avoid duplicates
     current_query_task: Option<PredefinedQuery>,
 }
@@ -84,17 +84,17 @@ impl<'a> App<'a> {
     pub fn new(title: &'a str, dbclient: DbClient) -> App<'a> {
         let per_tab_defaults = [
             Self::default_query_for_tab(0),
-            Self::default_query_for_tab(1), 
+            Self::default_query_for_tab(1),
             Self::default_query_for_tab(2),
             Self::default_query_for_tab(3),
         ];
-        
+
         let (tx, rx) = unbounded_channel();
         let mut registry = QueryRegistry::new();
-        
+
         // Register the LockInfo query as proof-of-concept
         Self::register_queries(&mut registry);
-        
+
         App {
             title,
             should_quit: false,
@@ -114,7 +114,7 @@ impl<'a> App<'a> {
             current_query_task: None,
         }
     }
-    
+
     fn register_queries(registry: &mut QueryRegistry) {
         // Register LockInfo query
         registry.register(
@@ -127,10 +127,13 @@ impl<'a> App<'a> {
                 column_widths: vec![16; 7],
             },
             |client| async move {
-                client.lock_info().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .lock_info()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         // Register Schema By Size query
         registry.register(
             PredefinedQuery::SchemaBySize,
@@ -142,10 +145,13 @@ impl<'a> App<'a> {
                 column_widths: vec![20, 15, 20],
             },
             |client| async move {
-                client.schema_by_size().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .schema_by_size()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         // Register ActiveConnections query
         registry.register(
             PredefinedQuery::ActiveConnections,
@@ -157,10 +163,13 @@ impl<'a> App<'a> {
                 column_widths: vec![16; 7],
             },
             |client| async move {
-                client.active_connections().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .active_connections()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         // Register DatabaseSizes query
         registry.register(
             PredefinedQuery::DatabaseSizes,
@@ -172,10 +181,13 @@ impl<'a> App<'a> {
                 column_widths: vec![20, 15],
             },
             |client| async move {
-                client.database_sizes().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .database_sizes()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         // Register all other queries - placeholders for now
         registry.register(
             PredefinedQuery::TableBloat,
@@ -187,10 +199,13 @@ impl<'a> App<'a> {
                 column_widths: vec![15, 20, 15, 15, 12],
             },
             |client| async move {
-                client.table_bloat().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .table_bloat()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::LongRunningTransactions,
             QueryInfo {
@@ -201,10 +216,13 @@ impl<'a> App<'a> {
                 column_widths: vec![12, 8, 12, 10, 12, 20],
             },
             |client| async move {
-                client.long_running_transactions().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .long_running_transactions()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::IdleInTransaction,
             QueryInfo {
@@ -215,10 +233,13 @@ impl<'a> App<'a> {
                 column_widths: vec![12, 8, 12, 15, 15, 10, 20, 30],
             },
             |client| async move {
-                client.idle_in_transaction().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .idle_in_transaction()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::SlowQueries,
             QueryInfo {
@@ -229,10 +250,13 @@ impl<'a> App<'a> {
                 column_widths: vec![8, 12, 12, 10, 20, 15, 30],
             },
             |client| async move {
-                client.slow_queries().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .slow_queries()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         // Register remaining 8 queries
         registry.register(
             PredefinedQuery::HighIOTables,
@@ -244,10 +268,13 @@ impl<'a> App<'a> {
                 column_widths: vec![15, 20, 12, 12, 12, 12],
             },
             |client| async move {
-                client.high_io_tables().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .high_io_tables()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::TempFileUsage,
             QueryInfo {
@@ -258,10 +285,13 @@ impl<'a> App<'a> {
                 column_widths: vec![15, 20, 12, 12, 12],
             },
             |client| async move {
-                client.temp_file_usage().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .temp_file_usage()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::AutovacuumStats,
             QueryInfo {
@@ -272,10 +302,13 @@ impl<'a> App<'a> {
                 column_widths: vec![15, 20, 12, 15, 15, 15],
             },
             |client| async move {
-                client.auto_vacuum_stats().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .auto_vacuum_stats()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::ConfigCheck,
             QueryInfo {
@@ -286,10 +319,13 @@ impl<'a> App<'a> {
                 column_widths: vec![25, 15, 30],
             },
             |client| async move {
-                client.config_check().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .config_check()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::BgWriterStats,
             QueryInfo {
@@ -301,10 +337,13 @@ impl<'a> App<'a> {
             },
             |client| async move {
                 // Note: using checkpoint_stats_pg17 as BG writer equivalent
-                client.checkpoint_stats_pg17().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .checkpoint_stats_pg17()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::CheckpointStats,
             QueryInfo {
@@ -315,10 +354,13 @@ impl<'a> App<'a> {
                 column_widths: vec![15, 15, 15, 15, 15, 15],
             },
             |client| async move {
-                client.checkpoint_stats_pg17().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .checkpoint_stats_pg17()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::IndexBloat,
             QueryInfo {
@@ -329,10 +371,13 @@ impl<'a> App<'a> {
                 column_widths: vec![15, 20, 20, 12, 12, 12],
             },
             |client| async move {
-                client.index_bloat().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .index_bloat()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
-        
+
         registry.register(
             PredefinedQuery::ToastUsage,
             QueryInfo {
@@ -343,11 +388,14 @@ impl<'a> App<'a> {
                 column_widths: vec![15, 20, 12, 12, 12, 15],
             },
             |client| async move {
-                client.toast_stats().await.map_err(|e| format!("Query error: {}", e).into())
+                client
+                    .toast_stats()
+                    .await
+                    .map_err(|e| format!("Query error: {}", e).into())
             },
         );
     }
-    
+
     fn default_query_for_tab(tab_index: usize) -> PredefinedQuery {
         match tab_index {
             0 => PredefinedQuery::LockInfo,
@@ -356,7 +404,7 @@ impl<'a> App<'a> {
             _ => PredefinedQuery::LockInfo,
         }
     }
-    
+
     // Much simpler query fetching - no massive macros!
     pub fn fetch_query(&mut self, query_type: PredefinedQuery) {
         // Only start a new query if we're not already running this one
@@ -369,7 +417,7 @@ impl<'a> App<'a> {
             );
         }
     }
-    
+
     // Simple polling for updates
     pub fn poll_updates(&mut self) {
         while let Ok(update) = self.update_rx.try_recv() {
@@ -396,23 +444,23 @@ impl<'a> App<'a> {
             }
         }
     }
-    
+
     // Simplified data access
     pub fn get_current_result(&self) -> Option<&QueryResult> {
         self.query_results.get(&self.selected_query)
     }
-    
+
     pub fn current_rows_len(&self) -> usize {
         self.get_current_result().map(|r| r.len()).unwrap_or(0)
     }
-    
+
     // Search functionality (much cleaner)
     pub fn recompute_search_results(&mut self) {
         // For now, just clear - would implement proper search logic here
         self.search_state.results.clear();
         self.search_state.cursor = 0;
     }
-    
+
     // Navigation
     pub fn on_right(&mut self) {
         let old_index = self.tabs.index;
@@ -433,11 +481,11 @@ impl<'a> App<'a> {
         self.selected_row = 0;
         self.search_state.clear();
     }
-    
+
     // Simplified key handling
     pub fn on_key_code(&mut self, code: KeyCode) {
         let queries = PredefinedQuery::all();
-        
+
         if self.query_modal_open {
             match code {
                 KeyCode::Char('j') | KeyCode::Down => {
@@ -470,7 +518,7 @@ impl<'a> App<'a> {
             }
             return;
         }
-        
+
         if self.search_state.mode {
             match code {
                 KeyCode::Enter => {
@@ -490,7 +538,7 @@ impl<'a> App<'a> {
             }
             return;
         }
-        
+
         match code {
             KeyCode::Char('q') => {
                 self.should_quit = true;
@@ -519,7 +567,8 @@ impl<'a> App<'a> {
             }
             KeyCode::PageDown => {
                 let len = self.current_rows_len();
-                self.selected_row = (self.selected_row.saturating_add(10)).min(len.saturating_sub(1));
+                self.selected_row =
+                    (self.selected_row.saturating_add(10)).min(len.saturating_sub(1));
                 self.table_scroll = self.selected_row;
             }
             KeyCode::PageUp => {
@@ -540,14 +589,14 @@ impl<'a> App<'a> {
             _ => {}
         }
     }
-    
+
     pub fn on_tick(&mut self) {
         // Auto-fetch current query if we don't have data
         if !self.query_results.contains_key(&self.selected_query) {
             self.fetch_query(self.selected_query);
         }
     }
-    
+
     // Compatibility methods for crossterm integration
     pub fn maybe_start_fetch(&mut self) {
         self.fetch_query(self.selected_query);

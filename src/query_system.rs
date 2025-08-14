@@ -24,7 +24,7 @@ pub struct QueryResult {
 
 impl QueryResult {
     pub fn success<T: 'static + Send + Sync>(
-        rows: Vec<T>, 
+        rows: Vec<T>,
         query_name: String,
         supports_search: bool,
         supports_selection: bool,
@@ -32,7 +32,10 @@ impl QueryResult {
         field_metadata: Vec<clorinde::types::FieldMetadata>,
     ) -> Self {
         Self {
-            rows: rows.into_iter().map(|r| Box::new(r) as Box<dyn Any + Send + Sync>).collect(),
+            rows: rows
+                .into_iter()
+                .map(|r| Box::new(r) as Box<dyn Any + Send + Sync>)
+                .collect(),
             error: None,
             query_name,
             supports_search,
@@ -41,7 +44,7 @@ impl QueryResult {
             field_metadata,
         }
     }
-    
+
     pub fn error(error: String, query_name: String) -> Self {
         Self {
             rows: vec![],
@@ -53,17 +56,17 @@ impl QueryResult {
             field_metadata: vec![],
         }
     }
-    
+
     pub fn get_rows<T: 'static + Clone>(&self) -> Option<Vec<&T>> {
-        self.rows.iter()
+        self.rows
+            .iter()
             .map(|r| r.downcast_ref::<T>())
             .collect::<Option<Vec<_>>>()
     }
-    
+
     pub fn len(&self) -> usize {
         self.rows.len()
     }
-    
 }
 
 // Query update messages
@@ -118,7 +121,11 @@ impl PredefinedQuery {
 }
 
 // Simplified approach using function pointers instead of complex traits
-pub type QueryExecutorFn = Arc<dyn Fn(DbClient) -> BoxFuture<'static, Result<QueryResult, Box<dyn Error + Send + Sync>>> + Send + Sync>;
+pub type QueryExecutorFn = Arc<
+    dyn Fn(DbClient) -> BoxFuture<'static, Result<QueryResult, Box<dyn Error + Send + Sync>>>
+        + Send
+        + Sync,
+>;
 
 use std::future::Future;
 use std::pin::Pin;
@@ -147,9 +154,13 @@ impl QueryRegistry {
             info: HashMap::new(),
         }
     }
-    
-    pub fn register<F, Fut, T>(&mut self, query_type: PredefinedQuery, info: QueryInfo, executor_fn: F) 
-    where 
+
+    pub fn register<F, Fut, T>(
+        &mut self,
+        query_type: PredefinedQuery,
+        info: QueryInfo,
+        executor_fn: F,
+    ) where
         F: Fn(DbClient) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<Vec<T>, Box<dyn Error + Send + Sync>>> + Send + 'static,
         T: TableRenderable + Clone + Debug + Send + Sync + 'static,
@@ -167,28 +178,28 @@ impl QueryRegistry {
                             vec![]
                         };
                         Ok(QueryResult::success(
-                            rows, 
+                            rows,
                             info.name.to_string(),
                             info.supports_search,
                             info.supports_selection,
                             info.column_widths.clone(),
                             field_metadata,
                         ))
-                    },
+                    }
                     Err(e) => Ok(QueryResult::error(e.to_string(), info.name.to_string())),
                 }
             })
         });
-        
+
         self.executors.insert(query_type, executor);
         self.info.insert(query_type, info);
     }
-    
+
     pub fn execute_query(
-        &self, 
-        query_type: PredefinedQuery, 
-        client: DbClient, 
-        tx: UnboundedSender<QueryUpdate>
+        &self,
+        query_type: PredefinedQuery,
+        client: DbClient,
+        tx: UnboundedSender<QueryUpdate>,
     ) {
         if let Some(executor) = self.executors.get(&query_type) {
             let executor = Arc::clone(executor);
@@ -204,10 +215,13 @@ impl QueryRegistry {
             });
         } else {
             // Send error for unregistered queries
-            let _ = tx.send(QueryUpdate::Error(query_type, "Query not implemented yet".to_string()));
+            let _ = tx.send(QueryUpdate::Error(
+                query_type,
+                "Query not implemented yet".to_string(),
+            ));
         }
     }
-    
+
     pub fn get_info(&self, query_type: PredefinedQuery) -> Option<&QueryInfo> {
         self.info.get(&query_type)
     }
