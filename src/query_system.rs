@@ -19,7 +19,7 @@ pub struct QueryResult {
     pub supports_selection: bool,
     #[allow(dead_code)]
     pub column_widths: Vec<u16>,
-    pub field_metadata: Vec<clorinde::types::FieldMetadata>,
+    pub field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
 }
 
 impl QueryResult {
@@ -29,7 +29,7 @@ impl QueryResult {
         supports_search: bool,
         supports_selection: bool,
         column_widths: Vec<u16>,
-        field_metadata: Vec<clorinde::types::FieldMetadata>,
+        field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
     ) -> Self {
         Self {
             rows: rows

@@ -476,20 +476,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b94f61472cee1439c0b966b47e3aca9ae07e45d070759512cd390ea2bebc6675"
 
 [[package]]
-name = "clorinde"
-version = "0.0.0"
-dependencies = [
- "chrono",
- "deadpool-postgres",
- "fallible-iterator",
- "futures",
- "postgres",
- "postgres-protocol",
- "postgres-types",
- "tokio-postgres",
-]
-
-[[package]]
 name = "colorchoice"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1538,12 +1524,12 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
- "clorinde",
  "crossterm 0.29.0",
  "deadpool-postgres",
  "dirs-next",
  "futures",
  "keyring",
+ "pgtop-queries",
  "postgres",
  "postgres-protocol",
  "postgres-types",
@@ -1554,6 +1540,20 @@ dependencies = [
  "serde_json",
  "time",
  "tokio",
+ "tokio-postgres",
+]
+
+[[package]]
+name = "pgtop-queries"
+version = "0.0.1"
+dependencies = [
+ "chrono",
+ "deadpool-postgres",
+ "fallible-iterator",
+ "futures",
+ "postgres",
+ "postgres-protocol",
+ "postgres-types",
  "tokio-postgres",
 ]
 

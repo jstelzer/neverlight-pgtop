@@ -1,6 +1,6 @@
 use crate::app::App;
 use crate::query_system::PredefinedQuery;
-use clorinde::types::FieldMetadata;
+use pgtop_queries::types::FieldMetadata;
 use ratatui::{
     layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
@@ -30,7 +30,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::main::LockInfo::field_metadata()
+        pgtop_queries::queries::main::LockInfo::field_metadata()
     }
 }
 
@@ -44,7 +44,7 @@ impl TableRenderable for crate::pgutils::SchemaBySize {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::SchemaBySize::field_metadata()
+        pgtop_queries::queries::stats::SchemaBySize::field_metadata()
     }
 }
 
@@ -62,7 +62,7 @@ impl TableRenderable for crate::pgutils::ActiveConnections {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::activity::ActiveConnections::field_metadata()
+        pgtop_queries::queries::activity::ActiveConnections::field_metadata()
     }
 }
 
@@ -75,7 +75,7 @@ impl TableRenderable for crate::pgutils::DatabaseSizes {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::DatabaseSizes::field_metadata()
+        pgtop_queries::queries::stats::DatabaseSizes::field_metadata()
     }
 }
 
@@ -91,7 +91,7 @@ impl TableRenderable for crate::pgutils::TableBloat {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::TableBloat::field_metadata()
+        pgtop_queries::queries::stats::TableBloat::field_metadata()
     }
 }
 
@@ -108,7 +108,7 @@ impl TableRenderable for crate::pgutils::LongRunningTransactions {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::activity::LongRunningTransactions::field_metadata()
+        pgtop_queries::queries::activity::LongRunningTransactions::field_metadata()
     }
 }
 
@@ -127,7 +127,7 @@ impl TableRenderable for crate::pgutils::IdleInTransaction {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::activity::IdleInTransaction::field_metadata()
+        pgtop_queries::queries::activity::IdleInTransaction::field_metadata()
     }
 }
 
@@ -145,7 +145,7 @@ impl TableRenderable for crate::pgutils::SlowQueries {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::activity::SlowQueries::field_metadata()
+        pgtop_queries::queries::activity::SlowQueries::field_metadata()
     }
 }
 
@@ -162,7 +162,7 @@ impl TableRenderable for crate::pgutils::HighIoTables {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::activity::HighIoTables::field_metadata()
+        pgtop_queries::queries::activity::HighIoTables::field_metadata()
     }
 }
 
@@ -179,7 +179,7 @@ impl TableRenderable for crate::pgutils::TempFileUsage {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::activity::TempFileUsage::field_metadata()
+        pgtop_queries::queries::activity::TempFileUsage::field_metadata()
     }
 }
 
@@ -202,7 +202,7 @@ impl TableRenderable for crate::pgutils::AutoVacuumStats {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::AutoVacuumStats::field_metadata()
+        pgtop_queries::queries::stats::AutoVacuumStats::field_metadata()
     }
 }
 
@@ -221,7 +221,7 @@ impl TableRenderable for crate::pgutils::ConfigCheck {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::ConfigCheck::field_metadata()
+        pgtop_queries::queries::stats::ConfigCheck::field_metadata()
     }
 }
 
@@ -238,7 +238,7 @@ impl TableRenderable for crate::pgutils::CheckpointStatsPg17 {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::CheckpointStatsPg17::field_metadata()
+        pgtop_queries::queries::stats::CheckpointStatsPg17::field_metadata()
     }
 }
 
@@ -251,7 +251,7 @@ impl TableRenderable for crate::pgutils::IndexBloat {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::IndexBloat::field_metadata()
+        pgtop_queries::queries::stats::IndexBloat::field_metadata()
     }
 }
 
@@ -275,7 +275,7 @@ impl TableRenderable for crate::pgutils::ToastStats {
     }
 
     fn field_metadata() -> &'static [FieldMetadata] {
-        clorinde::queries::stats::ToastStats::field_metadata()
+        pgtop_queries::queries::stats::ToastStats::field_metadata()
     }
 }
 

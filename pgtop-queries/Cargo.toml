@@ -1,10 +1,11 @@
 # This file was generated with `clorinde`. Do not modify.
 
 [package]
-name = "clorinde"
-version = "0.0.0"
+name = "pgtop-queries"
+version = "0.0.1"
 edition = "2021"
-publish = false
+description = "Useful monitoring queries."
+license = "MIT"
 
 [dependencies.chrono]
 version = "0.4.41"
