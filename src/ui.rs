@@ -829,18 +829,6 @@ fn render_single_query_view(f: &mut Frame<'_>, app: &App, area: Rect) {
                     )
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);
-            } else if app.show_details {
-                // Split view: table + detail pane
-                let split = Layout::default()
-                    .direction(ratatui::layout::Direction::Horizontal)
-                    .constraints([Constraint::Percentage(65), Constraint::Percentage(35)])
-                    .split(area);
-
-                render_modern_table(f, app, split[0], result, query);
-
-                let selected_row = *app.selected_row.get(&PanePosition::Top).unwrap_or(&0);
-                let details_pane = DetailsPane::new(result, Some(selected_row));
-                details_pane.render(f, split[1]);
             } else {
                 // Full table view
                 render_modern_table(f, app, area, result, query);
@@ -1479,72 +1467,6 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
     popup_layout[1]
 }
 
-// Detail pane component
-pub struct DetailsPane<'a> {
-    query_result: &'a crate::query_system::QueryResult,
-    selected_row: Option<usize>,
-}
-
-impl<'a> DetailsPane<'a> {
-    pub fn new(
-        query_result: &'a crate::query_system::QueryResult,
-        selected_row: Option<usize>,
-    ) -> Self {
-        Self {
-            query_result,
-            selected_row,
-        }
-    }
-
-    pub fn render(&self, f: &mut Frame<'_>, area: Rect) {
-        let content = if let Some(row_idx) = self.selected_row {
-            if row_idx < self.query_result.len() {
-                // Show detailed information for the selected row
-                let mut details = vec![Line::from("Selected Row Details:"), Line::from("")];
-
-                // Add field-by-field details
-                for (_i, field) in self.query_result.field_metadata.iter().enumerate() {
-                    details.push(Line::from(vec![
-                        Span::styled(
-                            format!("{}: ", field.name),
-                            Style::default()
-                                .fg(Color::Yellow)
-                                .add_modifier(Modifier::BOLD),
-                        ),
-                        Span::from("..."), // Would need to get actual row data here
-                    ]));
-                }
-
-                details
-            } else {
-                vec![Line::from("No row selected")]
-            }
-        } else {
-            vec![
-                Line::from("No row selected"),
-                Line::from(""),
-                Line::from("Use ↑↓ to select a row"),
-                Line::from("Press Enter to toggle this pane"),
-            ]
-        };
-
-        let para = Paragraph::new(content)
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title("Details")
-                    .title_style(
-                        Style::default()
-                            .fg(Color::Cyan)
-                            .add_modifier(Modifier::BOLD),
-                    ),
-            )
-            .wrap(ratatui::widgets::Wrap { trim: true })
-            .alignment(Alignment::Left);
-
-        f.render_widget(para, area);
-    }
-}
 
 // Help modal component
 pub fn draw_help_modal(f: &mut Frame<'_>) {
@@ -1607,7 +1529,6 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD),
         )]),
-        Line::from("  Enter       Toggle detail pane (Queries tab)"),
         Line::from("  Q           Specialized query selector"),
         Line::from(""),
         Line::from(vec![Span::styled(
@@ -1670,15 +1591,29 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
 
     // Add live stats if available
     if let Some(tps) = conn.tps {
+        let formatted_tps = if tps < 1.0 {
+            format!(" | TPS: {:.3}", tps)
+        } else if tps < 10.0 {
+            format!(" | TPS: {:.2}", tps)
+        } else {
+            format!(" | TPS: {:.1}", tps)
+        };
         spans.push(Span::styled(
-            format!(" | TPS: {:.1}", tps),
+            formatted_tps,
             Style::default().fg(Color::Yellow),
         ));
     }
 
     if let Some(qps) = conn.qps {
+        let formatted_qps = if qps < 1.0 {
+            format!(" | QPS: {:.3}", qps)
+        } else if qps < 10.0 {
+            format!(" | QPS: {:.2}", qps)
+        } else {
+            format!(" | QPS: {:.1}", qps)
+        };
         spans.push(Span::styled(
-            format!(" | QPS: {:.1}", qps),
+            formatted_qps,
             Style::default().fg(Color::Yellow),
         ));
     }
@@ -1704,11 +1639,16 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
         ));
     }
 
-    // Add timing information
+    // Add timing information and refresh countdown
+    let stats_countdown = app.timing_config.stats_refresh_seconds.saturating_sub(app.tick_counter % app.timing_config.stats_refresh_seconds);
+    let refresh_indicator = if stats_countdown <= 1 { "⟳" } else { "○" };
     spans.push(Span::styled(
         format!(
-            " | Q:{}s S:{}s",
-            app.timing_config.query_refresh_seconds, app.timing_config.stats_refresh_seconds
+            " | Q:{}s S:{}s {}{}s",
+            app.timing_config.query_refresh_seconds, 
+            app.timing_config.stats_refresh_seconds,
+            refresh_indicator,
+            stats_countdown
         ),
         Style::default().fg(Color::Gray),
     ));

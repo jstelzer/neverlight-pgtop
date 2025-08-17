@@ -1,240 +1,154 @@
-# TODO
+# pgtop - PostgreSQL Real-Time Monitor
 
-I want a more visual way to see what's going on in pg in my terminal.
+A terminal-based PostgreSQL monitoring tool with a multi-pane interface for comprehensive database observability.
 
+## Features
 
+### 🎯 Multi-Pane Dashboard
+- **Main Tab**: Active Connections | Lock Info + Database Sizes
+- **Activity Tab**: Slow Queries | Long Transactions + Idle Transactions  
+- **Stats Tab**: High I/O Tables | Checkpoint Stats + Autovacuum Stats
+- **Queries Tab**: Specialized analysis queries (Table Bloat, Index Bloat, etc.)
 
-## Config
+### 📊 Real-Time Summary Bar
 
+The top summary bar provides live database metrics updated every 15 seconds:
 
-I'm doing this before going much further with tabs.
-I want to remove the need for .env/.envrc files as much as possible.
+```
+postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | QPS: 150.2 | Cache: 99.2% | Q:5s S:15s ⟳2s
+```
 
-* establish a config format. Serialized json should be ok. 
-* make sure secrets get persisted in a secure way.
-* add cli args to establish  remotes. Rip off inspiration from git.
-* add list all for config(s)
+#### Key Metrics Explained:
 
-Usage examples
+**TPS (Transactions Per Second)**
+- **Source**: `xact_commit + xact_rollback` from `pg_stat_database`
+- **Meaning**: Database transactions (both committed and rolled back) per second
+- **Use**: Indicates overall transactional load and write activity
+- **Example**: `TPS: 2.5` = 2.5 transactions/second
+
+**QPS (Queries Per Second)**  
+- **Source**: `tup_returned` from `pg_stat_database`
+- **Meaning**: Rows returned per second from SELECT queries (not literal queries)
+- **Use**: Indicates read activity and data retrieval volume
+- **Example**: `QPS: 150.2` = 150 rows/second returned
+
+**Cache Hit Ratio**
+- **Source**: `blks_hit / (blks_hit + blks_read)` from `pg_stat_database`
+- **Meaning**: Percentage of reads served from memory vs disk
+- **Use**: Higher is better (>95% is excellent)
+- **Color**: Green (>95%), Yellow (>85%), Red (<85%)
+
+**Timing Display**
+- **Q:5s** = Query refresh interval (5 seconds)
+- **S:15s** = Stats refresh interval (15 seconds) 
+- **⟳2s** = Countdown to next stats refresh
+
+> **Note**: TPS and QPS represent averaged rates over the last hour (or since stats reset), not instantaneous values.
+
+## Navigation
+
+### Multi-Pane Navigation
+- `←` `→` - Switch between tabs
+- `Tab` / `Shift+Tab` - Focus next/previous pane (Main/Activity/Stats tabs only)
+- `↑` `↓` - Navigate rows in focused pane
+- `PageUp` / `PageDown` - Jump 10 rows
+- `Home` / `End` - Go to first/last row
+
+### Query Management
+- `Q` - Open specialized query selector (Queries tab)
+- `s` - Cycle through sort columns
+- `S` - Toggle sort direction (ascending/descending)
+
+### Timing Controls
+- `+` / `-` - Adjust query refresh interval (±1 second)
+- `=` / `_` - Adjust stats refresh interval (±1 second)
+
+### Other
+- `?` - Show help
+- `/` - Search within focused pane
+- `Esc` - Close modals/clear search
+- `q` - Quit
+
+## Installation
+
 ```bash
-pgtop remote add mydb
+# Clone and build
+git clone https://github.com/your-repo/pgtop.git
+cd pgtop
+cargo build --release
+
+# Run
+./target/release/pgtop monitor mydb
+```
+
+## Configuration
+
+### Remote Setup
+```bash
+# Add a new database connection
+pgtop remote add mydb --username foo --hostname localhost --port 5432 --database whatever
+## You will be prompted for a password on first connect. It will be stored securly in your wallet/keychain.
+
+# List configured remotes  
 pgtop remote list
+
+# Remove a remote
 pgtop remote remove mydb
+
+# Connect to a remote
 pgtop monitor mydb
 ```
 
-Those commands should drop you into a modal that allows you to fill out the details.
-If you choose to save your password, the backend should put it in a secure location using the `keyring` crate.
+### Secure Password Storage
+Passwords are stored securely in your system keyring:
+- **Linux**: Uses system keyring
+- **macOS**: Uses Keychain  
+- **Windows**: Uses Credential Manager (untested)
 
-The backend logic for generating the config should be in `remote.rs`.
-The cli parsing should be in `main.rs`.
+Configuration is stored in:
+- **Linux**: `~/.config/pgtop/config.json`
+- **macOS**: `~/Library/Application Support/pgtop/config.json`
 
-The location of the config file will be in `~/.config/pgtop/config.json` on linux. On macos the crate I'm using to resolve the path does the right thing and you end up with `~/Library/Application Support/pgtop/config.json`.
+## Query Tabs
 
-With the assumption that for now the only secret will be the password, and it will do something  like this:
+### Main Tab
+- **Active Connections** (top): Current client connections and their status
+- **Lock Info** (bottom left): Current locks and blocking queries
+- **Database Sizes** (bottom right): Size breakdown by database
 
-```rust
-    let entry = Entry::new("my-service", "my-name")?;
-    entry.set_password("topS3cr3tP4$$w0rd")?
-```
+### Activity Tab  
+- **Slow Queries** (top): Currently running queries sorted by duration
+- **Long Running Transactions** (bottom left): Transactions with old backend_xmin
+- **Idle in Transaction** (bottom right): Sessions idle in transaction (lock risk)
 
-The format of the file will look like this:
+### Stats Tab
+- **High I/O Tables** (top): Tables with most sequential scans and operations
+- **Checkpoint Stats** (bottom left): Checkpoint and background writer metrics
+- **Autovacuum Stats** (bottom right): Active autovacuum operations
 
-```json
-{
-    "remotes": [
-        {
-            "name": "mydb",
-            "host": "localhost",
-            "port": 5432,
-            "user": "postgres",
-            "password": {
-                "backend": "keyring",
-                "keyring_service": "pgtop",
-                "keyring_name": "mydb"
-            }
-            "database": "postgres"
-        },
-        {
-            "name": "prod",
-            "host": "prod.example.com",
-            "port": 5432,
-            "user": "postgres",
-            "password": {
-                "backend": "keyring",
-                "keyring_service": "pgtop",
-                "keyring_name": "prod"
-            }
-            "database": "postgres"
-        }
-    ]
-}
-```
+### Queries Tab
+Specialized analysis queries accessed via modal:
+- **Table Bloat**: Estimated table bloat analysis
+- **Index Bloat**: Index size and bloat estimates  
+- **Toast Usage**: TOAST table statistics
+- **Temp File Usage**: Queries generating temporary files
+- **Config Check**: PostgreSQL configuration review
+- **Schema by Size**: Database schema size breakdown
 
-If we really want to store passwords in plain text, we could do something like this:
+## Requirements
 
-```json
-{
-    "remotes": [
-        {
-            "name": "mydb",
-            "host": "localhost",
-            "port": 5432,
-            "user": "postgres",
-            "password": {
-                "backend": "plaintext",
-                "value": "topS3cr3tP4$$w0rd"
-            }
-            "database": "postgres"
-        }
-    ]
-}
-```
-I refuse to do this (plaintext) for now on the basis that it's not secure.
+- PostgreSQL 17+ (some features require newer versions)
+- Read access to `pg_stat_*` views
+- Terminal with color support
 
-For now, there's  no default. Connect explicitely to avoid confusion and be clear about what you're connecting to.
+## Development
 
-For now, quit and restart to connect to a different remote.
-
-## Keyring
-
-The first time you connect to a backend that requires a keyring, you will be prompted for your password.
-This prompt ensures your password is never exposed in your shell history, environment variables, or process list.
-Once entered, the password will be securely stored in your system keyring and used automatically in future sessions.
-
-For now, the prompt is simple and occurs in the terminal.
-
-## Mouse
-
-Right now I just drive everything from the keyboard.
-
-Mouse Support in Crossterm
-Crossterm can capture mouse events such as clicks, scrolls, and movement. To enable and handle mouse events:
-
-Enable Mouse Capture: You must enable mouse event capturing in your application.
-Listen for Mouse Events: You can then listen for mouse events in your event loop, just like you do for keyboard events.
-Example: Handling Mouse Events
-
-```rust
-use crossterm::{
-    event::{self, EnableMouseCapture, DisableMouseCapture, Event, MouseEvent, MouseEventKind},
-    execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen},
-};
-use std::io::{stdout, Write};
-
-fn main() -> crossterm::Result<()> {
-    let mut stdout = stdout();
-    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
-
-    loop {
-        if event::poll(std::time::Duration::from_millis(500))? {
-            match event::read()? {
-                Event::Mouse(me) => match me.kind {
-                    MouseEventKind::Down(button) => {
-                        println!("Mouse button {:?} pressed at ({}, {})", button, me.column, me.row);
-                    }
-                    _ => {}
-                }
-                Event::Key(key_event) => {
-                    // Handle keyboard events
-                }
-                _ => {}
-            }
-        }
-    }
-
-    // Don't forget to disable mouse capture and leave alternate screen when done!
-    // execute!(stdout, LeaveAlternateScreen, DisableMouseCapture)?;
-    // Ok(())
-}
-```
-
-## Tabs
-
-This is all coming later now that I got the framework operational.
-
-**Legend:**
-- 🧠 = Performance/Analysis
-- 📊 = Monitoring/Stats
-- 🔸 = Issue/Alert
-- 🔹 = Stat/Metric
+Built with:
+- **Rust** - Core application
+- **Ratatui** - Terminal UI framework
+- **Tokio** - Async runtime
+- **Clorinde** - SQL query code generation
 
 ---
 
-🧠 1. Performance
-- 🔸 **Long-running queries** — Identify and terminate problematic queries.
-- 🔸 **Slow transactions** — See which sessions are holding up the system.
-- 🔸 **High I/O / sequential scans** — Surface tables doing heavy sequential scans.
-- 🔸 **Temp file usage** — Spot queries causing excessive temp file creation.
-
-📊 2. Monitoring
-- 🔹 **Active connections** — View all current client connections.
-- 🔹 **IDLE in transaction** — Find sessions that are idle in transaction (potentially holding locks).
-- 🔹 **Table bloat** — Estimate and display tables with significant bloat.
-
----
-
-### Future Tabs & Ideas
-
-⚙️ 3. Settings / Runtime
-- 🔹 Config check (e.g. SHOW ALL)
-- 🔹 Autovacuum stats
-
-🔒 4. Locks / Blocking
-- 🔹 Blocking chains
-- 🔹 Lock contention analysis
-
-🔄 5. Replication
-- 🔹 Streaming replication status
-- 🔹 Lag metrics
-
-🧩 6. Extensions
-- 🔹 pg_stat_statements integration
-- 🔹 Other useful Postgres extensions
-
----
-
-Migrate to https://github.com/cornucopia-rs/cornucopia .... unmaintained. Active fork https://github.com/halcyonnouveau/clorinde
-
-Diesel isnt really buying me much. Most all of the queries i need are using raw sql on views in the postgres catalog.
-Bonus: I get async for queries and _generated_ types for the results.
-
-**User Stories:**
-- Quickly identify queries that are causing high I/O.
-- Spot idle transactions that might be holding locks.
-- See which tables are suffering from bloat or inefficient queries.
-- Surface configuration or runtime issues at a glance.
-
-As the app evolves, each tab will offer both summary and detail views, with keyboard shortcuts for fast navigation.
-
-🔹 Lock contention
-
-🔒 3. Locking
-🔹 Blocked vs blocking PIDs
-
-🔹 Lock wait time
-
-🔹 Deadlocks (if detectable)
-
-🗄 4. Storage
-🔹 Per-db and per-table size
-
-🔹 Index bloat
-
-🔹 TOAST usage
-
-🧪 5. Query Experiments / Playground
-🔹 Raw SQL REPL
-
-🔹 Config check (e.g. SHOW ALL)
-
-🔹 EXPLAIN planner interface? https://explain.depesz.com/ is probably better at what this than i am.
-
-⚙️ 6. Settings / Runtime
-🔹 Autovacuum stats
-
-🔹 Background writer stats
-
-🔹 Checkpoints, WAL stats
-
+*For development notes and future plans, see [TODO.md](TODO.md)*

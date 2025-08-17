@@ -131,7 +131,6 @@ pub struct App<'a> {
     pub search_state: SearchState,
 
     // New UI features from TODO.md
-    pub show_details: bool,    // Detail pane toggle
     pub sort_col: usize,       // Current sort column
     pub sort_desc: bool,       // Sort direction
     pub help_modal_open: bool, // Help modal state
@@ -153,9 +152,9 @@ pub struct App<'a> {
     current_query_task: Option<PredefinedQuery>,
 
     // Track ticks for periodic stats refresh
-    tick_counter: u32,
+    pub tick_counter: u32,
     // Track ticks for periodic query refresh
-    query_refresh_counter: u32,
+    pub query_refresh_counter: u32,
     // Configurable timing settings
     pub timing_config: crate::remote::TimingConfig,
 }
@@ -200,7 +199,6 @@ impl<'a> App<'a> {
             table_scroll,
             selected_row,
             search_state: SearchState::default(),
-            show_details: false,
             sort_col: 0,
             sort_desc: false,
             help_modal_open: false,
@@ -814,10 +812,6 @@ impl<'a> App<'a> {
                 self.focus_previous_pane();
             }
             // New key bindings from TODO.md
-            KeyCode::Enter => {
-                // Toggle detail pane
-                self.show_details = !self.show_details;
-            }
             KeyCode::Char('s') => {
                 // Next sort column
                 let result = if self.tabs.index == 3 {
@@ -846,7 +840,6 @@ impl<'a> App<'a> {
             KeyCode::Esc => {
                 // Close any open modals
                 self.help_modal_open = false;
-                self.show_details = false;
             }
             // Timing adjustment hotkeys
             KeyCode::Char('+') => {
@@ -969,15 +962,16 @@ impl<'a> App<'a> {
                             stats.stats_reset_epoch.to_f64(),
                         ) {
                             let uptime = current_epoch - stats_reset_epoch;
-                            // If stats_reset is 0 (never reset), use a more reasonable time window
-                            let effective_uptime = if stats_reset_epoch == 0.0 {
-                                // Use last 24 hours for more meaningful rates when stats are never reset
-                                86400.0
+                            // Use a shorter time window for more responsive stats
+                            let effective_uptime = if stats_reset_epoch == 0.0 || uptime > 3600.0 {
+                                // If never reset or uptime > 1 hour, use last hour for more responsive metrics
+                                3600.0_f64.min(uptime)
                             } else {
-                                uptime
+                                uptime.max(60.0) // Minimum 1 minute window
                             };
 
                             if effective_uptime > 0.0 {
+                                // Calculate rates based on effective time window
                                 let tps = stats.total_transactions as f64 / effective_uptime;
                                 let qps = stats.total_tuples_returned as f64 / effective_uptime;
 
