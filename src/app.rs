@@ -4,6 +4,36 @@ use crossterm::event::KeyCode;
 use std::collections::HashMap;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
+// Connection info for the top bar
+#[derive(Debug, Clone)]
+pub struct ConnectionInfo {
+    pub host: String,
+    pub port: u16,
+    pub database: String,
+    pub user: String,
+    pub version: Option<String>,
+    pub tps: Option<f64>,             // Transactions per second
+    pub qps: Option<f64>,             // Queries per second
+    pub cache_hit_ratio: Option<f64>, // Cache hit percentage
+    pub wal_mb_per_sec: Option<f64>,  // WAL MB/s
+}
+
+impl Default for ConnectionInfo {
+    fn default() -> Self {
+        Self {
+            host: "unknown".to_string(),
+            port: 5432,
+            database: "unknown".to_string(),
+            user: "unknown".to_string(),
+            version: None,
+            tps: None,
+            qps: None,
+            cache_hit_ratio: None,
+            wal_mb_per_sec: None,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct TabsState<'a> {
     pub titles: Vec<&'a str>,
@@ -66,6 +96,15 @@ pub struct App<'a> {
     pub selected_row: usize,
     pub search_state: SearchState,
 
+    // New UI features from TODO.md
+    pub show_details: bool,    // Detail pane toggle
+    pub sort_col: usize,       // Current sort column
+    pub sort_desc: bool,       // Sort direction
+    pub help_modal_open: bool, // Help modal state
+
+    // Connection info for top bar
+    pub connection_info: ConnectionInfo,
+
     // Query modal
     pub query_modal_open: bool,
     pub query_modal_index: usize,
@@ -81,7 +120,22 @@ pub struct App<'a> {
 }
 
 impl<'a> App<'a> {
-    pub fn new(title: &'a str, dbclient: DbClient) -> App<'a> {
+    pub fn new(
+        title: &'a str,
+        dbclient: DbClient,
+        remote_config: &crate::remote::RemoteConfig,
+    ) -> App<'a> {
+        let connection_info = ConnectionInfo {
+            host: remote_config.host.clone(),
+            port: remote_config.port,
+            database: remote_config.database.clone(),
+            user: remote_config.user.clone(),
+            version: None, // Will be populated later via query
+            tps: None,
+            qps: None,
+            cache_hit_ratio: None,
+            wal_mb_per_sec: None,
+        };
         let per_tab_defaults = [
             Self::default_query_for_tab(0),
             Self::default_query_for_tab(1),
@@ -105,6 +159,11 @@ impl<'a> App<'a> {
             table_scroll: 0,
             selected_row: 0,
             search_state: SearchState::default(),
+            show_details: false,
+            sort_col: 0,
+            sort_desc: false,
+            help_modal_open: false,
+            connection_info,
             query_modal_open: false,
             query_modal_index: 0,
             dbclient,
@@ -586,6 +645,33 @@ impl<'a> App<'a> {
                 }
                 self.table_scroll = self.selected_row;
             }
+            // New key bindings from TODO.md
+            KeyCode::Enter => {
+                // Toggle detail pane
+                self.show_details = !self.show_details;
+            }
+            KeyCode::Char('s') => {
+                // Next sort column
+                if let Some(result) = self.get_current_result() {
+                    let max_cols = result.field_metadata.len();
+                    if max_cols > 0 {
+                        self.sort_col = (self.sort_col + 1) % max_cols;
+                    }
+                }
+            }
+            KeyCode::Char('S') => {
+                // Toggle sort direction
+                self.sort_desc = !self.sort_desc;
+            }
+            KeyCode::Char('?') => {
+                // Toggle help modal
+                self.help_modal_open = !self.help_modal_open;
+            }
+            KeyCode::Esc => {
+                // Close any open modals
+                self.help_modal_open = false;
+                self.show_details = false;
+            }
             _ => {}
         }
     }
@@ -600,6 +686,26 @@ impl<'a> App<'a> {
     // Compatibility methods for crossterm integration
     pub fn maybe_start_fetch(&mut self) {
         self.fetch_query(self.selected_query);
+    }
+
+    // Method to fetch and update connection info (PostgreSQL version, etc.)
+    pub async fn update_connection_info(&mut self) {
+        // Try to get PostgreSQL version
+        if let Ok(client) = self.dbclient.pool.get().await {
+            if let Ok(rows) = client.query("SELECT version()", &[]).await {
+                if let Some(row) = rows.first() {
+                    if let Ok(version_str) = row.try_get::<_, String>(0) {
+                        // Extract just the version number (e.g., "PostgreSQL 15.4" -> "15.4")
+                        if let Some(version_part) = version_str.split_whitespace().nth(1) {
+                            self.connection_info.version = Some(version_part.to_string());
+                        }
+                    }
+                }
+            }
+        }
+
+        // TODO: Add queries for live stats (TPS, QPS, cache hit ratio, WAL rate)
+        // These would require more complex queries and possibly tracking over time
     }
 }
 

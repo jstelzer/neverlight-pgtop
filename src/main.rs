@@ -98,7 +98,10 @@ async fn run_monitor_command(
     };
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
-    let mut app = App::new("pgtop - simplified architecture", dbclient);
+    let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg);
+
+    // Initialize connection info (fetch PostgreSQL version, etc.)
+    app.update_connection_info().await;
 
     crossterm::run(&mut app, tick_rate).await?;
     Ok(())

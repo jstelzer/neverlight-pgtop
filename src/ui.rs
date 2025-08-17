@@ -9,10 +9,277 @@ use ratatui::{
     Frame,
 };
 
+// Column specification system as described in TODO.md
+#[derive(Debug, Clone)]
+pub enum ColumnKind {
+    Text,
+    Number,
+    Bytes,
+    Duration,
+    Timestamp,
+    Bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct ColumnSpec {
+    pub name: &'static str,
+    pub kind: ColumnKind,
+    pub min: u16,         // hard minimum (chars)
+    pub max: Option<u16>, // hard maximum before eliding
+    pub weight: u16,      // flex units for leftover space
+    pub align_right: bool,
+}
+
+// Centralized cell formatting
+pub struct CellFormatter;
+
+impl CellFormatter {
+    pub fn fmt(kind: &ColumnKind, raw: &str) -> String {
+        match kind {
+            ColumnKind::Bytes => {
+                // Parse bytes and format with humansize
+                raw.parse::<u64>()
+                    .map(|bytes| {
+                        if bytes == 0 {
+                            "0 B".to_string()
+                        } else if bytes < 1024 {
+                            format!("{} B", bytes)
+                        } else if bytes < 1024 * 1024 {
+                            format!("{:.1} KB", bytes as f64 / 1024.0)
+                        } else if bytes < 1024 * 1024 * 1024 {
+                            format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+                        } else {
+                            format!("{:.1} GB", bytes as f64 / (1024.0 * 1024.0 * 1024.0))
+                        }
+                    })
+                    .unwrap_or_else(|_| raw.to_string())
+            }
+            ColumnKind::Duration => {
+                // Format duration strings (e.g., "00:01:23.456" or raw milliseconds)
+                if raw.contains(':') {
+                    // Already formatted duration
+                    raw.to_string()
+                } else if let Ok(millis) = raw.parse::<u64>() {
+                    // Convert milliseconds to human readable
+                    let seconds = millis / 1000;
+                    let minutes = seconds / 60;
+                    let hours = minutes / 60;
+                    if hours > 0 {
+                        format!("{}h {}m", hours, minutes % 60)
+                    } else if minutes > 0 {
+                        format!("{}m {}s", minutes, seconds % 60)
+                    } else {
+                        format!("{}s", seconds)
+                    }
+                } else {
+                    raw.to_string()
+                }
+            }
+            ColumnKind::Timestamp => {
+                // Truncate timestamps to reasonable length
+                if raw.len() > 19 {
+                    // "2024-01-01 12:34:56" is 19 chars
+                    raw.chars().take(19).collect()
+                } else {
+                    raw.to_string()
+                }
+            }
+            ColumnKind::Bool => match raw.to_lowercase().as_str() {
+                "true" | "t" | "1" | "yes" | "y" => "✓".to_string(),
+                "false" | "f" | "0" | "no" | "n" => "·".to_string(),
+                _ => raw.to_string(),
+            },
+            ColumnKind::Number => {
+                // Right-align numbers by adding padding in formatter if needed
+                raw.to_string()
+            }
+            ColumnKind::Text => {
+                // Elide middle for long text
+                Self::elide_middle(raw, 64)
+            }
+        }
+    }
+
+    fn elide_middle(text: &str, max_len: usize) -> String {
+        if text.len() <= max_len {
+            text.to_string()
+        } else if max_len <= 3 {
+            "...".to_string()
+        } else {
+            let start_len = (max_len - 3) / 2;
+            let end_len = max_len - 3 - start_len;
+            let start: String = text.chars().take(start_len).collect();
+            let end: String = text
+                .chars()
+                .rev()
+                .take(end_len)
+                .collect::<String>()
+                .chars()
+                .rev()
+                .collect();
+            format!("{}...{}", start, end)
+        }
+    }
+}
+
+// Constraint calculation that "just works"
+pub fn calculate_constraints(specs: &[ColumnSpec], total_width: u16) -> Vec<Constraint> {
+    if specs.is_empty() {
+        return vec![];
+    }
+
+    let fixed_sum: u16 = specs.iter().map(|c| c.min).sum();
+    let flex_sum: u16 = specs.iter().map(|c| c.weight).sum::<u16>().max(1);
+    let remaining = total_width.saturating_sub(fixed_sum);
+
+    specs
+        .iter()
+        .map(|c| {
+            let flex = (remaining as u32 * c.weight as u32 / flex_sum as u32) as u16;
+            let width = c.min + flex;
+
+            // Apply max constraint if specified
+            let final_width = if let Some(max) = c.max {
+                width.min(max)
+            } else {
+                width
+            };
+
+            Constraint::Length(final_width)
+        })
+        .collect()
+}
+
+// DataTable component with stateful selection and sorting
+#[derive(Debug)]
+pub struct DataTable<'a> {
+    pub title: &'a str,
+    pub specs: &'a [ColumnSpec],
+    pub rows: Vec<Vec<String>>, // already formatted
+    pub selected: Option<usize>,
+    pub sort_col: usize,
+    pub sort_desc: bool,
+}
+
+impl<'a> DataTable<'a> {
+    pub fn new(title: &'a str, specs: &'a [ColumnSpec], rows: Vec<Vec<String>>) -> Self {
+        Self {
+            title,
+            specs,
+            rows,
+            selected: None,
+            sort_col: 0,
+            sort_desc: false,
+        }
+    }
+
+    pub fn with_selection(mut self, selected: Option<usize>) -> Self {
+        self.selected = selected;
+        self
+    }
+
+    pub fn with_sort(mut self, sort_col: usize, sort_desc: bool) -> Self {
+        self.sort_col = sort_col;
+        self.sort_desc = sort_desc;
+        self
+    }
+
+    pub fn render(&self, f: &mut Frame<'_>, area: Rect) {
+        if self.specs.is_empty() || self.rows.is_empty() {
+            let para = Paragraph::new("No data available")
+                .block(Block::default().borders(Borders::ALL).title(self.title))
+                .alignment(Alignment::Center);
+            f.render_widget(para, area);
+            return;
+        }
+
+        // Create header with sort indicators
+        let headers: Vec<Cell> = self
+            .specs
+            .iter()
+            .enumerate()
+            .map(|(i, spec)| {
+                let mut header_text = spec.name.to_string();
+                if i == self.sort_col {
+                    header_text.push_str(if self.sort_desc { " ▾" } else { " ▴" });
+                }
+                Cell::from(header_text).style(
+                    Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD),
+                )
+            })
+            .collect();
+
+        let header = Row::new(headers);
+
+        // Handle pagination
+        let header_and_borders = 3;
+        let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+
+        let start = self
+            .selected
+            .unwrap_or(0)
+            .saturating_sub(visible_rows / 2)
+            .min(
+                self.rows
+                    .len()
+                    .saturating_sub(visible_rows.min(self.rows.len())),
+            );
+        let end = (start + visible_rows).min(self.rows.len());
+
+        // Create data rows with selection highlighting
+        let data_rows = self.rows[start..end].iter().enumerate().map(|(i, row)| {
+            let abs_index = start + i;
+            let cells: Vec<Cell> = row
+                .iter()
+                .enumerate()
+                .map(|(col_idx, cell)| {
+                    let mut cell_widget = Cell::from(cell.as_str());
+                    // Apply right alignment for numbers (note: ratatui doesn't support cell-level alignment)
+                    // We'll handle this in the CellFormatter instead
+                    cell_widget
+                })
+                .collect();
+
+            let mut table_row = Row::new(cells);
+            if Some(abs_index) == self.selected {
+                table_row = table_row.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+            }
+            table_row
+        });
+
+        // Calculate constraints
+        let constraints = calculate_constraints(self.specs, area.width);
+
+        let table = Table::new(data_rows, constraints)
+            .header(header)
+            .block(
+                Block::default()
+                    .title(Span::styled(
+                        self.title,
+                        Style::default()
+                            .fg(Color::Magenta)
+                            .add_modifier(Modifier::BOLD),
+                    ))
+                    .borders(Borders::ALL),
+            )
+            .column_spacing(1);
+
+        f.render_widget(table, area);
+    }
+}
+
 // Trait for types that can be rendered as table rows
 pub trait TableRenderable: std::fmt::Debug {
     fn to_cells(&self) -> Vec<Cell<'_>>;
     fn field_metadata() -> &'static [FieldMetadata];
+
+    // New method for column specifications
+    fn column_specs() -> &'static [ColumnSpec] {
+        // Default fallback - implementations should override this
+        &[]
+    }
 }
 
 // Add TableRenderable implementations for the types we use
@@ -32,6 +299,67 @@ impl TableRenderable for crate::pgutils::LockInfo {
     fn field_metadata() -> &'static [FieldMetadata] {
         pgtop_queries::queries::main::LockInfo::field_metadata()
     }
+
+    fn column_specs() -> &'static [ColumnSpec] {
+        &[
+            ColumnSpec {
+                name: "PID",
+                kind: ColumnKind::Number,
+                min: 6,
+                max: Some(8),
+                weight: 1,
+                align_right: true,
+            },
+            ColumnSpec {
+                name: "Age",
+                kind: ColumnKind::Duration,
+                min: 8,
+                max: Some(12),
+                weight: 2,
+                align_right: false,
+            },
+            ColumnSpec {
+                name: "User",
+                kind: ColumnKind::Text,
+                min: 8,
+                max: Some(16),
+                weight: 2,
+                align_right: false,
+            },
+            ColumnSpec {
+                name: "Query",
+                kind: ColumnKind::Text,
+                min: 20,
+                max: Some(60),
+                weight: 4,
+                align_right: false,
+            },
+            ColumnSpec {
+                name: "Mode",
+                kind: ColumnKind::Text,
+                min: 8,
+                max: Some(16),
+                weight: 2,
+                align_right: false,
+            },
+            ColumnSpec {
+                name: "Lock Type",
+                kind: ColumnKind::Text,
+                min: 10,
+                max: Some(16),
+                weight: 2,
+                align_right: false,
+            },
+            ColumnSpec {
+                name: "Granted",
+                kind: ColumnKind::Bool,
+                min: 7,
+                max: Some(7),
+                weight: 1,
+                align_right: true,
+            },
+        ]
+    }
 }
 
 impl TableRenderable for crate::pgutils::SchemaBySize {
@@ -45,6 +373,35 @@ impl TableRenderable for crate::pgutils::SchemaBySize {
 
     fn field_metadata() -> &'static [FieldMetadata] {
         pgtop_queries::queries::stats::SchemaBySize::field_metadata()
+    }
+
+    fn column_specs() -> &'static [ColumnSpec] {
+        &[
+            ColumnSpec {
+                name: "Schema",
+                kind: ColumnKind::Text,
+                min: 12,
+                max: Some(20),
+                weight: 3,
+                align_right: false,
+            },
+            ColumnSpec {
+                name: "Size",
+                kind: ColumnKind::Text,
+                min: 10,
+                max: Some(15),
+                weight: 2,
+                align_right: true,
+            },
+            ColumnSpec {
+                name: "Bytes",
+                kind: ColumnKind::Bytes,
+                min: 10,
+                max: Some(15),
+                weight: 2,
+                align_right: true,
+            },
+        ]
     }
 }
 
@@ -281,9 +638,19 @@ impl TableRenderable for crate::pgutils::ToastStats {
 
 // Much simpler rendering - no massive match statements!
 pub fn draw(f: &mut Frame<'_>, app: &mut App) {
-    let cells = Layout::default()
-        .constraints([Constraint::Length(3), Constraint::Min(0)].as_ref())
+    let main_chunks = Layout::default()
+        .constraints(
+            [
+                Constraint::Length(1),
+                Constraint::Length(3),
+                Constraint::Min(0),
+            ]
+            .as_ref(),
+        )
         .split(f.area());
+
+    // Render top bar with cluster chrome
+    render_top_bar(f, app, main_chunks[0]);
 
     // Render tabs
     let titles = app
@@ -295,7 +662,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
 
     let mut tab_row = titles;
     tab_row.push(Span::styled(
-        " [Q] Queries [q] Quit",
+        " [Q] Queries [?] Help [q] Quit",
         Style::default()
             .fg(Color::Yellow)
             .add_modifier(Modifier::BOLD),
@@ -304,14 +671,19 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     let tabs = Tabs::new(tab_row)
         .block(Block::default().borders(Borders::ALL).title(app.title))
         .select(app.tabs.index);
-    f.render_widget(tabs, cells[0]);
+    f.render_widget(tabs, main_chunks[1]);
 
     // Render current query data
-    render_current_query(f, app, cells[1]);
+    render_current_query(f, app, main_chunks[2]);
 
     // Render modal if open
     if app.query_modal_open {
         draw_query_modal(f, app);
+    }
+
+    // Render help modal if open
+    if app.help_modal_open {
+        draw_help_modal(f);
     }
 
     // Render search status
@@ -332,9 +704,20 @@ fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
                 )
                 .alignment(Alignment::Left);
             f.render_widget(para, area);
+        } else if app.show_details {
+            // Split view: table + detail pane
+            let split = Layout::default()
+                .direction(ratatui::layout::Direction::Horizontal)
+                .constraints([Constraint::Percentage(65), Constraint::Percentage(35)])
+                .split(area);
+
+            render_modern_table(f, app, split[0], result, app.selected_query);
+
+            let details_pane = DetailsPane::new(result, Some(app.selected_row));
+            details_pane.render(f, split[1]);
         } else {
-            // Generic rendering using query's own metadata
-            render_generic_table(f, app, area, result, app.selected_query);
+            // Full table view
+            render_modern_table(f, app, area, result, app.selected_query);
         }
     } else {
         // Render loading state
@@ -717,4 +1100,297 @@ fn centered_rect(percent_x: u16, percent_y: u16, r: Rect) -> Rect {
         ])
         .split(vertical);
     popup_layout[1]
+}
+
+// Detail pane component
+pub struct DetailsPane<'a> {
+    query_result: &'a crate::query_system::QueryResult,
+    selected_row: Option<usize>,
+}
+
+impl<'a> DetailsPane<'a> {
+    pub fn new(
+        query_result: &'a crate::query_system::QueryResult,
+        selected_row: Option<usize>,
+    ) -> Self {
+        Self {
+            query_result,
+            selected_row,
+        }
+    }
+
+    pub fn render(&self, f: &mut Frame<'_>, area: Rect) {
+        let content = if let Some(row_idx) = self.selected_row {
+            if row_idx < self.query_result.len() {
+                // Show detailed information for the selected row
+                let mut details = vec![Line::from("Selected Row Details:"), Line::from("")];
+
+                // Add field-by-field details
+                for (_i, field) in self.query_result.field_metadata.iter().enumerate() {
+                    details.push(Line::from(vec![
+                        Span::styled(
+                            format!("{}: ", field.name),
+                            Style::default()
+                                .fg(Color::Yellow)
+                                .add_modifier(Modifier::BOLD),
+                        ),
+                        Span::from("..."), // Would need to get actual row data here
+                    ]));
+                }
+
+                details
+            } else {
+                vec![Line::from("No row selected")]
+            }
+        } else {
+            vec![
+                Line::from("No row selected"),
+                Line::from(""),
+                Line::from("Use ↑↓ to select a row"),
+                Line::from("Press Enter to toggle this pane"),
+            ]
+        };
+
+        let para = Paragraph::new(content)
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Details")
+                    .title_style(
+                        Style::default()
+                            .fg(Color::Cyan)
+                            .add_modifier(Modifier::BOLD),
+                    ),
+            )
+            .wrap(ratatui::widgets::Wrap { trim: true })
+            .alignment(Alignment::Left);
+
+        f.render_widget(para, area);
+    }
+}
+
+// Help modal component
+pub fn draw_help_modal(f: &mut Frame<'_>) {
+    let area = centered_rect(70, 80, f.area());
+
+    let help_text = vec![
+        Line::from(vec![Span::styled(
+            "pgtop Help",
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from(""),
+        Line::from(vec![Span::styled(
+            "Navigation:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from("  ↑↓         Move selection"),
+        Line::from("  PgUp/PgDn   Page up/down"),
+        Line::from("  Home/End    Go to start/end"),
+        Line::from("  Tab         Next tab"),
+        Line::from(""),
+        Line::from(vec![Span::styled(
+            "Search & Filter:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from("  /           Start search"),
+        Line::from("  Enter       Commit search"),
+        Line::from("  Esc         Clear search"),
+        Line::from(""),
+        Line::from(vec![Span::styled(
+            "Sorting:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from("  s           Next column"),
+        Line::from("  S           Toggle asc/desc"),
+        Line::from(""),
+        Line::from(vec![Span::styled(
+            "Views:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from("  Enter       Toggle detail pane"),
+        Line::from("  Q           Query selector"),
+        Line::from(""),
+        Line::from(vec![Span::styled(
+            "Other:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from("  ?           Show/hide this help"),
+        Line::from("  q           Quit"),
+        Line::from("  Esc         Close modals"),
+    ];
+
+    let para = Paragraph::new(help_text)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Help")
+                .title_style(
+                    Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD),
+                ),
+        )
+        .alignment(Alignment::Left);
+
+    f.render_widget(para, area);
+}
+
+// Top bar with cluster chrome
+fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
+    let conn = &app.connection_info;
+
+    // Build the status line with connection info and live stats
+    let mut spans = vec![Span::styled(
+        format!(
+            "{}@{}:{}/{}",
+            conn.user, conn.host, conn.port, conn.database
+        ),
+        Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD),
+    )];
+
+    if let Some(version) = &conn.version {
+        spans.push(Span::styled(
+            format!(" | PG {}", version),
+            Style::default().fg(Color::Green),
+        ));
+    }
+
+    // Add live stats if available
+    if let Some(tps) = conn.tps {
+        spans.push(Span::styled(
+            format!(" | TPS: {:.1}", tps),
+            Style::default().fg(Color::Yellow),
+        ));
+    }
+
+    if let Some(qps) = conn.qps {
+        spans.push(Span::styled(
+            format!(" | QPS: {:.1}", qps),
+            Style::default().fg(Color::Yellow),
+        ));
+    }
+
+    if let Some(cache_hit) = conn.cache_hit_ratio {
+        let color = if cache_hit > 95.0 {
+            Color::Green
+        } else if cache_hit > 85.0 {
+            Color::Yellow
+        } else {
+            Color::Red
+        };
+        spans.push(Span::styled(
+            format!(" | Cache: {:.1}%", cache_hit),
+            Style::default().fg(color),
+        ));
+    }
+
+    if let Some(wal_rate) = conn.wal_mb_per_sec {
+        spans.push(Span::styled(
+            format!(" | WAL: {:.1} MB/s", wal_rate),
+            Style::default().fg(Color::Magenta),
+        ));
+    }
+
+    let status_line = Paragraph::new(Line::from(spans))
+        .style(Style::default().bg(Color::DarkGray))
+        .alignment(Alignment::Left);
+
+    f.render_widget(status_line, area);
+}
+
+// Modern table rendering using DataTable and ColumnSpec
+fn render_modern_table(
+    f: &mut Frame<'_>,
+    app: &App,
+    area: Rect,
+    result: &crate::query_system::QueryResult,
+    query_type: crate::query_system::PredefinedQuery,
+) {
+    // Dispatch to get column specs for this query type
+    let specs = get_column_specs_for_query(query_type);
+
+    if specs.is_empty() {
+        // Fallback to old rendering if no specs available
+        render_generic_table(f, app, area, result, query_type);
+        return;
+    }
+
+    // Convert rows to formatted strings using CellFormatter
+    // Since we can't access Cell.content, we need to work with raw data
+    let formatted_rows = match query_type {
+        crate::query_system::PredefinedQuery::LockInfo => {
+            if let Some(rows) = result.get_rows::<crate::pgutils::LockInfo>() {
+                rows.iter()
+                    .map(|row| {
+                        vec![
+                            CellFormatter::fmt(&specs[0].kind, &row.pid.to_string()),
+                            CellFormatter::fmt(&specs[1].kind, &row.age),
+                            CellFormatter::fmt(&specs[2].kind, &row.usename),
+                            CellFormatter::fmt(&specs[3].kind, &row.query),
+                            CellFormatter::fmt(&specs[4].kind, &row.mode),
+                            CellFormatter::fmt(&specs[5].kind, &row.locktype),
+                            CellFormatter::fmt(&specs[6].kind, &row.granted.to_string()),
+                        ]
+                    })
+                    .collect::<Vec<Vec<String>>>()
+            } else {
+                vec![]
+            }
+        }
+        crate::query_system::PredefinedQuery::SchemaBySize => {
+            if let Some(rows) = result.get_rows::<crate::pgutils::SchemaBySize>() {
+                rows.iter()
+                    .map(|row| {
+                        vec![
+                            CellFormatter::fmt(&specs[0].kind, &row.schema_name),
+                            CellFormatter::fmt(&specs[1].kind, &row.total_size),
+                            CellFormatter::fmt(&specs[2].kind, &row.total_size_bytes.to_string()),
+                        ]
+                    })
+                    .collect::<Vec<Vec<String>>>()
+            } else {
+                vec![]
+            }
+        }
+        // For other queries, fallback to old rendering for now
+        _ => {
+            render_generic_table(f, app, area, result, query_type);
+            return;
+        }
+    };
+
+    // Create and render DataTable
+    let data_table = DataTable::new(&result.query_name, specs, formatted_rows)
+        .with_selection(Some(app.selected_row))
+        .with_sort(app.sort_col, app.sort_desc);
+
+    data_table.render(f, area);
+}
+
+// Helper function to get column specs for different query types
+fn get_column_specs_for_query(
+    query_type: crate::query_system::PredefinedQuery,
+) -> &'static [ColumnSpec] {
+    match query_type {
+        crate::query_system::PredefinedQuery::LockInfo => crate::pgutils::LockInfo::column_specs(),
+        crate::query_system::PredefinedQuery::SchemaBySize => {
+            crate::pgutils::SchemaBySize::column_specs()
+        }
+        // Add more as we implement column specs for other types
+        _ => &[],
+    }
 }
