@@ -77,48 +77,71 @@ pub enum QueryUpdate {
     ConnectionInfo(crate::app::ConnectionInfo),
 }
 
-// Copy the enum from app.rs for now - we'll eventually replace the original
+// Reorganized queries by tab layout
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
 pub enum PredefinedQuery {
-    LockInfo,
-    TableBloat,
+    // Main Tab queries (3-pane: ActiveConnections top, LockInfo/DatabaseSizes bottom)
     ActiveConnections,
+    LockInfo,
     DatabaseSizes,
+
+    // Activity Tab queries (3-pane: SlowQueries top, LongRunningTransactions/IdleInTransaction bottom)
+    SlowQueries,
     LongRunningTransactions,
     IdleInTransaction,
-    SlowQueries,
+
+    // Stats Tab queries (3-pane: HighIOTables top, CheckpointStats/AutovacuumStats bottom)
     HighIOTables,
-    TempFileUsage,
-    AutovacuumStats,
-    ConfigCheck,
-    BgWriterStats,
     CheckpointStats,
+    AutovacuumStats,
+
+    // Queries Tab - specialized analysis (dropdown modal)
+    TableBloat,
     IndexBloat,
     ToastUsage,
+    TempFileUsage,
+    ConfigCheck,
     SchemaBySize,
 }
 
 impl PredefinedQuery {
-    pub fn all() -> &'static [PredefinedQuery] {
+    // Only queries available in the dropdown modal (Queries tab)
+    pub fn modal_queries() -> &'static [PredefinedQuery] {
         &[
-            PredefinedQuery::LockInfo,
             PredefinedQuery::TableBloat,
-            PredefinedQuery::ActiveConnections,
-            PredefinedQuery::DatabaseSizes,
-            PredefinedQuery::LongRunningTransactions,
-            PredefinedQuery::IdleInTransaction,
-            PredefinedQuery::SlowQueries,
-            PredefinedQuery::HighIOTables,
-            PredefinedQuery::TempFileUsage,
-            PredefinedQuery::AutovacuumStats,
-            PredefinedQuery::ConfigCheck,
-            PredefinedQuery::BgWriterStats,
-            PredefinedQuery::CheckpointStats,
             PredefinedQuery::IndexBloat,
             PredefinedQuery::ToastUsage,
+            PredefinedQuery::TempFileUsage,
+            PredefinedQuery::ConfigCheck,
             PredefinedQuery::SchemaBySize,
         ]
     }
+
+    // Queries for each tab (3 queries per tab for 3-pane layout)
+    pub fn main_tab_queries() -> &'static [PredefinedQuery] {
+        &[
+            PredefinedQuery::ActiveConnections, // Top pane
+            PredefinedQuery::LockInfo,          // Bottom left
+            PredefinedQuery::DatabaseSizes,     // Bottom right
+        ]
+    }
+
+    pub fn activity_tab_queries() -> &'static [PredefinedQuery] {
+        &[
+            PredefinedQuery::SlowQueries,             // Top pane
+            PredefinedQuery::LongRunningTransactions, // Bottom left
+            PredefinedQuery::IdleInTransaction,       // Bottom right
+        ]
+    }
+
+    pub fn stats_tab_queries() -> &'static [PredefinedQuery] {
+        &[
+            PredefinedQuery::HighIOTables,    // Top pane
+            PredefinedQuery::CheckpointStats, // Bottom left
+            PredefinedQuery::AutovacuumStats, // Bottom right
+        ]
+    }
+
 }
 
 // Simplified approach using function pointers instead of complex traits

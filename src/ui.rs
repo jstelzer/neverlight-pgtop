@@ -1,4 +1,4 @@
-use crate::app::App;
+use crate::app::{App, PanePosition};
 use crate::query_system::PredefinedQuery;
 use pgtop_queries::types::FieldMetadata;
 use ratatui::{
@@ -16,7 +16,6 @@ pub enum ColumnKind {
     Number,
     Bytes,
     Duration,
-    Timestamp,
     Bool,
 }
 
@@ -27,7 +26,7 @@ pub struct ColumnSpec {
     pub min: u16,         // hard minimum (chars)
     pub max: Option<u16>, // hard maximum before eliding
     pub weight: u16,      // flex units for leftover space
-    pub align_right: bool,
+    pub _align_right: bool, // Reserved for future use
 }
 
 // Centralized cell formatting
@@ -75,15 +74,6 @@ impl CellFormatter {
                     raw.to_string()
                 }
             }
-            ColumnKind::Timestamp => {
-                // Truncate timestamps to reasonable length
-                if raw.len() > 19 {
-                    // "2024-01-01 12:34:56" is 19 chars
-                    raw.chars().take(19).collect()
-                } else {
-                    raw.to_string()
-                }
-            }
             ColumnKind::Bool => match raw.to_lowercase().as_str() {
                 "true" | "t" | "1" | "yes" | "y" => "✓".to_string(),
                 "false" | "f" | "0" | "no" | "n" => "·".to_string(),
@@ -122,8 +112,8 @@ impl CellFormatter {
     }
 }
 
-// Constraint calculation that "just works"
-pub fn calculate_constraints(specs: &[ColumnSpec], total_width: u16) -> Vec<Constraint> {
+// Constraint calculation for column layout
+fn calculate_constraints(specs: &[ColumnSpec], total_width: u16) -> Vec<Constraint> {
     if specs.is_empty() {
         return vec![];
     }
@@ -234,8 +224,8 @@ impl<'a> DataTable<'a> {
             let cells: Vec<Cell> = row
                 .iter()
                 .enumerate()
-                .map(|(col_idx, cell)| {
-                    let mut cell_widget = Cell::from(cell.as_str());
+                .map(|(_col_idx, cell)| {
+                    let cell_widget = Cell::from(cell.as_str());
                     // Apply right alignment for numbers (note: ratatui doesn't support cell-level alignment)
                     // We'll handle this in the CellFormatter instead
                     cell_widget
@@ -308,7 +298,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
                 min: 6,
                 max: Some(8),
                 weight: 1,
-                align_right: true,
+_align_right: true,
             },
             ColumnSpec {
                 name: "Age",
@@ -316,7 +306,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
                 min: 8,
                 max: Some(12),
                 weight: 2,
-                align_right: false,
+_align_right: false,
             },
             ColumnSpec {
                 name: "User",
@@ -324,7 +314,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
                 min: 8,
                 max: Some(16),
                 weight: 2,
-                align_right: false,
+_align_right: false,
             },
             ColumnSpec {
                 name: "Query",
@@ -332,7 +322,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
                 min: 20,
                 max: Some(60),
                 weight: 4,
-                align_right: false,
+_align_right: false,
             },
             ColumnSpec {
                 name: "Mode",
@@ -340,7 +330,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
                 min: 8,
                 max: Some(16),
                 weight: 2,
-                align_right: false,
+_align_right: false,
             },
             ColumnSpec {
                 name: "Lock Type",
@@ -348,7 +338,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
                 min: 10,
                 max: Some(16),
                 weight: 2,
-                align_right: false,
+_align_right: false,
             },
             ColumnSpec {
                 name: "Granted",
@@ -356,7 +346,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
                 min: 7,
                 max: Some(7),
                 weight: 1,
-                align_right: true,
+_align_right: true,
             },
         ]
     }
@@ -383,7 +373,7 @@ impl TableRenderable for crate::pgutils::SchemaBySize {
                 min: 12,
                 max: Some(20),
                 weight: 3,
-                align_right: false,
+_align_right: false,
             },
             ColumnSpec {
                 name: "Size",
@@ -391,7 +381,7 @@ impl TableRenderable for crate::pgutils::SchemaBySize {
                 min: 10,
                 max: Some(15),
                 weight: 2,
-                align_right: true,
+_align_right: true,
             },
             ColumnSpec {
                 name: "Bytes",
@@ -399,7 +389,7 @@ impl TableRenderable for crate::pgutils::SchemaBySize {
                 min: 10,
                 max: Some(15),
                 weight: 2,
-                align_right: true,
+_align_right: true,
             },
         ]
     }
@@ -421,6 +411,18 @@ impl TableRenderable for crate::pgutils::ActiveConnections {
     fn field_metadata() -> &'static [FieldMetadata] {
         pgtop_queries::queries::activity::ActiveConnections::field_metadata()
     }
+
+    fn column_specs() -> &'static [ColumnSpec] {
+        &[
+            ColumnSpec { name: "Database", kind: ColumnKind::Text, min: 8, max: Some(16), weight: 2, _align_right: false },
+            ColumnSpec { name: "User", kind: ColumnKind::Text, min: 8, max: Some(12), weight: 2, _align_right: false },
+            ColumnSpec { name: "Client IP", kind: ColumnKind::Text, min: 12, max: Some(16), weight: 2, _align_right: false },
+            ColumnSpec { name: "Application", kind: ColumnKind::Text, min: 10, max: Some(20), weight: 3, _align_right: false },
+            ColumnSpec { name: "State", kind: ColumnKind::Text, min: 8, max: Some(12), weight: 2, _align_right: false },
+            ColumnSpec { name: "Started", kind: ColumnKind::Text, min: 12, max: Some(20), weight: 3, _align_right: false },
+            ColumnSpec { name: "Query", kind: ColumnKind::Text, min: 20, max: Some(60), weight: 4, _align_right: false },
+        ]
+    }
 }
 
 impl TableRenderable for crate::pgutils::DatabaseSizes {
@@ -433,6 +435,13 @@ impl TableRenderable for crate::pgutils::DatabaseSizes {
 
     fn field_metadata() -> &'static [FieldMetadata] {
         pgtop_queries::queries::stats::DatabaseSizes::field_metadata()
+    }
+
+    fn column_specs() -> &'static [ColumnSpec] {
+        &[
+            ColumnSpec { name: "Database", kind: ColumnKind::Text, min: 12, max: Some(20), weight: 3, _align_right: false },
+            ColumnSpec { name: "Size", kind: ColumnKind::Bytes, min: 10, max: Some(15), weight: 2, _align_right: true },
+        ]
     }
 }
 
@@ -693,51 +702,163 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
 }
 
 fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
-    if let Some(result) = app.get_current_result() {
-        if let Some(error) = &result.error {
-            // Render error
-            let para = Paragraph::new(format!("Error: {}", error))
+    match app.tabs.index {
+        0..=2 => {
+            // Main, Activity, Stats tabs - 3-pane layout
+            render_three_pane_layout(f, app, area);
+        }
+        3 => {
+            // Queries tab - single pane modal query
+            render_single_query_view(f, app, area);
+        }
+        _ => {
+            // Fallback
+            let para = Paragraph::new("Invalid tab")
+                .block(Block::default().borders(Borders::ALL).title("Error"))
+                .alignment(Alignment::Center);
+            f.render_widget(para, area);
+        }
+    }
+}
+
+// Render the 3-pane layout for Main, Activity, Stats tabs
+fn render_three_pane_layout(f: &mut Frame<'_>, app: &App, area: Rect) {
+    // Split horizontally: top pane (60%) and bottom panes (40%)
+    let main_split = Layout::default()
+        .direction(ratatui::layout::Direction::Vertical)
+        .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+        .split(area);
+
+    // Top pane - high row count query
+    render_pane(f, app, main_split[0], PanePosition::Top);
+
+    // Split bottom section vertically: left (50%) and right (50%)
+    let bottom_split = Layout::default()
+        .direction(ratatui::layout::Direction::Horizontal)
+        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(main_split[1]);
+
+    // Bottom left pane
+    render_pane(f, app, bottom_split[0], PanePosition::BottomLeft);
+
+    // Bottom right pane
+    render_pane(f, app, bottom_split[1], PanePosition::BottomRight);
+}
+
+// Render a single pane with focus highlighting
+fn render_pane(f: &mut Frame<'_>, app: &App, area: Rect, pane: PanePosition) {
+    if let Some(query) = app.get_query_for_pane(pane) {
+        if let Some(result) = app.get_pane_result(pane) {
+            if let Some(error) = &result.error {
+                // Render error
+                let title = if app.focused_pane == pane {
+                    format!("🔍 {} (ERROR)", result.query_name)
+                } else {
+                    format!("{} (ERROR)", result.query_name)
+                };
+                let para = Paragraph::new(format!("Error: {}", error))
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(title)
+                            .border_style(if app.focused_pane == pane {
+                                Style::default().fg(Color::Yellow)
+                            } else {
+                                Style::default().fg(Color::Gray)
+                            }),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            } else {
+                // Render table with focus indicator
+                render_pane_table(f, app, area, result, query, pane);
+            }
+        } else {
+            // Render loading state
+            let loading_msg = app
+                .query_registry
+                .get_info(query)
+                .map(|info| info.loading_message)
+                .unwrap_or("Loading...");
+
+            let title = if app.focused_pane == pane {
+                format!("🔍 Loading...")
+            } else {
+                "Loading...".to_string()
+            };
+
+            let para = Paragraph::new(loading_msg)
                 .block(
                     Block::default()
                         .borders(Borders::ALL)
-                        .title(result.query_name.as_str()),
+                        .title(title)
+                        .border_style(if app.focused_pane == pane {
+                            Style::default().fg(Color::Yellow)
+                        } else {
+                            Style::default().fg(Color::Gray)
+                        }),
                 )
                 .alignment(Alignment::Left);
             f.render_widget(para, area);
-        } else if app.show_details {
-            // Split view: table + detail pane
-            let split = Layout::default()
-                .direction(ratatui::layout::Direction::Horizontal)
-                .constraints([Constraint::Percentage(65), Constraint::Percentage(35)])
-                .split(area);
-
-            render_modern_table(f, app, split[0], result, app.selected_query);
-
-            let details_pane = DetailsPane::new(result, Some(app.selected_row));
-            details_pane.render(f, split[1]);
-        } else {
-            // Full table view
-            render_modern_table(f, app, area, result, app.selected_query);
         }
     } else {
-        // Render loading state
-        let loading_msg = app
-            .query_registry
-            .get_info(app.selected_query)
-            .map(|info| info.loading_message)
-            .unwrap_or("Loading...");
+        // No query for this pane
+        let para = Paragraph::new("No query assigned")
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Empty")
+                    .border_style(Style::default().fg(Color::DarkGray)),
+            )
+            .alignment(Alignment::Center);
+        f.render_widget(para, area);
+    }
+}
 
-        let para = Paragraph::new(loading_msg)
-            .block(Block::default().borders(Borders::ALL).title("Loading"))
-            .alignment(Alignment::Left);
+// Render single query view for Queries tab
+fn render_single_query_view(f: &mut Frame<'_>, app: &App, area: Rect) {
+    if let Some(result) = app.get_modal_query_result() {
+        if let Some(query) = app.get_selected_modal_query() {
+            if let Some(error) = &result.error {
+                // Render error
+                let para = Paragraph::new(format!("Error: {}", error))
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(result.query_name.as_str()),
+                    )
+                    .alignment(Alignment::Left);
+                f.render_widget(para, area);
+            } else if app.show_details {
+                // Split view: table + detail pane
+                let split = Layout::default()
+                    .direction(ratatui::layout::Direction::Horizontal)
+                    .constraints([Constraint::Percentage(65), Constraint::Percentage(35)])
+                    .split(area);
+
+                render_modern_table(f, app, split[0], result, query);
+
+                let selected_row = *app.selected_row.get(&PanePosition::Top).unwrap_or(&0);
+                let details_pane = DetailsPane::new(result, Some(selected_row));
+                details_pane.render(f, split[1]);
+            } else {
+                // Full table view
+                render_modern_table(f, app, area, result, query);
+            }
+        }
+    } else {
+        // No query selected or loading
+        let para = Paragraph::new("Select a query with Q or wait for loading...")
+            .block(Block::default().borders(Borders::ALL).title("Queries"))
+            .alignment(Alignment::Center);
         f.render_widget(para, area);
     }
 }
 
 fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
     let area = centered_rect(60, 60, f.area());
-    let queries = PredefinedQuery::all();
-    let window_size = 14;
+    let queries = PredefinedQuery::modal_queries();
+    let window_size = 6;
     let total = queries.len();
     let sel = app.query_modal_index;
 
@@ -762,25 +883,34 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
     let items: Vec<Line> = (start..end)
         .map(|i| {
             let q = &queries[i];
+            let name = match q {
+                PredefinedQuery::TableBloat => "Table Bloat",
+                PredefinedQuery::IndexBloat => "Index Bloat",
+                PredefinedQuery::ToastUsage => "Toast Usage",
+                PredefinedQuery::TempFileUsage => "Temp File Usage",
+                PredefinedQuery::ConfigCheck => "Config Check",
+                PredefinedQuery::SchemaBySize => "Schema by Size",
+                _ => "Unknown",
+            };
             if i == sel {
                 Line::from(vec![Span::styled(
-                    format!("> {:?}", q),
+                    format!("> {}", name),
                     Style::default()
                         .fg(Color::Yellow)
                         .add_modifier(Modifier::BOLD),
                 )])
             } else {
-                Line::from(vec![Span::raw(format!("  {:?}", q))])
+                Line::from(vec![Span::raw(format!("  {}", name))])
             }
         })
         .collect();
 
     let title = format!(
-        "Select Query ({}/{}) - showing {}-{}",
+        "Select Specialized Query ({}/{}) - showing {}-{}",
         sel + 1,
         total,
-        start,
-        end.saturating_sub(1)
+        start + 1,
+        end
     );
     let para = Paragraph::new(items)
         .block(Block::default().borders(Borders::ALL).title(title))
@@ -820,12 +950,14 @@ fn draw_search_status(f: &mut Frame<'_>, app: &App) {
     f.render_widget(para, status_area);
 }
 
-fn render_generic_table(
+// Single-pane version for Queries tab
+fn render_generic_table_single(
     f: &mut Frame<'_>,
-    app: &App,
+    _app: &App,
     area: Rect,
     result: &crate::query_system::QueryResult,
     query_type: crate::query_system::PredefinedQuery,
+    selected_row: usize,
 ) {
     // Use field metadata from the query to generate headers dynamically
     let headers: Vec<Cell> = result
@@ -852,205 +984,433 @@ fn render_generic_table(
     // We need to dispatch to get the actual typed rows - this is the only type-specific part
     match query_type {
         crate::query_system::PredefinedQuery::LockInfo => {
-            render_typed_rows::<crate::pgutils::LockInfo>(
+            render_typed_rows_single::<crate::pgutils::LockInfo>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Lock Info",
             );
         }
         crate::query_system::PredefinedQuery::SchemaBySize => {
-            render_typed_rows::<crate::pgutils::SchemaBySize>(
+            render_typed_rows_single::<crate::pgutils::SchemaBySize>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Schema Sizes",
             );
         }
         crate::query_system::PredefinedQuery::ActiveConnections => {
-            render_typed_rows::<crate::pgutils::ActiveConnections>(
+            render_typed_rows_single::<crate::pgutils::ActiveConnections>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Active Connections",
             );
         }
         crate::query_system::PredefinedQuery::DatabaseSizes => {
-            render_typed_rows::<crate::pgutils::DatabaseSizes>(
+            render_typed_rows_single::<crate::pgutils::DatabaseSizes>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Database Sizes",
             );
         }
         crate::query_system::PredefinedQuery::TableBloat => {
-            render_typed_rows::<crate::pgutils::TableBloat>(
+            render_typed_rows_single::<crate::pgutils::TableBloat>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Table Bloat",
             );
         }
         crate::query_system::PredefinedQuery::LongRunningTransactions => {
-            render_typed_rows::<crate::pgutils::LongRunningTransactions>(
+            render_typed_rows_single::<crate::pgutils::LongRunningTransactions>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Long Running Transactions",
             );
         }
         crate::query_system::PredefinedQuery::IdleInTransaction => {
-            render_typed_rows::<crate::pgutils::IdleInTransaction>(
+            render_typed_rows_single::<crate::pgutils::IdleInTransaction>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Idle in Transaction",
             );
         }
         crate::query_system::PredefinedQuery::SlowQueries => {
-            render_typed_rows::<crate::pgutils::SlowQueries>(
+            render_typed_rows_single::<crate::pgutils::SlowQueries>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Slow Queries",
             );
         }
         crate::query_system::PredefinedQuery::HighIOTables => {
-            render_typed_rows::<crate::pgutils::HighIoTables>(
+            render_typed_rows_single::<crate::pgutils::HighIoTables>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "High IO Tables",
             );
         }
         crate::query_system::PredefinedQuery::TempFileUsage => {
-            render_typed_rows::<crate::pgutils::TempFileUsage>(
+            render_typed_rows_single::<crate::pgutils::TempFileUsage>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Temp File Usage",
             );
         }
         crate::query_system::PredefinedQuery::AutovacuumStats => {
-            render_typed_rows::<crate::pgutils::AutoVacuumStats>(
+            render_typed_rows_single::<crate::pgutils::AutoVacuumStats>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Autovacuum Stats",
             );
         }
         crate::query_system::PredefinedQuery::ConfigCheck => {
-            render_typed_rows::<crate::pgutils::ConfigCheck>(
+            render_typed_rows_single::<crate::pgutils::ConfigCheck>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Config Check",
             );
         }
-        crate::query_system::PredefinedQuery::BgWriterStats => {
-            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(
-                f,
-                app,
-                area,
-                result,
-                header,
-                visible_rows,
-                "BG Writer Stats",
-            );
-        }
+        // BgWriterStats removed
         crate::query_system::PredefinedQuery::CheckpointStats => {
-            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(
+            render_typed_rows_single::<crate::pgutils::CheckpointStatsPg17>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Checkpoint Stats",
             );
         }
         crate::query_system::PredefinedQuery::IndexBloat => {
-            render_typed_rows::<crate::pgutils::IndexBloat>(
+            render_typed_rows_single::<crate::pgutils::IndexBloat>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Index Bloat",
             );
         }
         crate::query_system::PredefinedQuery::ToastUsage => {
-            render_typed_rows::<crate::pgutils::ToastStats>(
+            render_typed_rows_single::<crate::pgutils::ToastStats>(
                 f,
-                app,
                 area,
                 result,
                 header,
                 visible_rows,
+                selected_row,
                 "Toast Usage",
             );
         }
     }
 }
 
-fn render_typed_rows<T: TableRenderable + Clone + 'static>(
+// Render table for a specific pane
+fn render_pane_table(
     f: &mut Frame<'_>,
     app: &App,
     area: Rect,
     result: &crate::query_system::QueryResult,
+    query_type: crate::query_system::PredefinedQuery,
+    pane: PanePosition,
+) {
+    // Get scroll and selection state for this pane
+    let table_scroll = *app.table_scroll.get(&pane).unwrap_or(&0);
+    let selected_row = *app.selected_row.get(&pane).unwrap_or(&0);
+    let is_focused = app.focused_pane == pane;
+
+    // Use field metadata from the query to generate headers dynamically
+    let headers: Vec<Cell> = result
+        .field_metadata
+        .iter()
+        .enumerate()
+        .map(|(i, field)| {
+            let mut header_text = field.name.to_string();
+            if is_focused && i == app.sort_col {
+                header_text.push_str(if app.sort_desc { " ▾" } else { " ▴" });
+            }
+            Cell::from(header_text).style(
+                Style::default()
+                    .fg(if is_focused {
+                        Color::Yellow
+                    } else {
+                        Color::White
+                    })
+                    .add_modifier(Modifier::BOLD),
+            )
+        })
+        .collect();
+
+    if headers.is_empty() {
+        // Fallback if no metadata available
+        let title = if is_focused {
+            format!("🔍 {}", result.query_name)
+        } else {
+            result.query_name.clone()
+        };
+        let para = Paragraph::new("No data available")
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title(title)
+                    .border_style(if is_focused {
+                        Style::default().fg(Color::Yellow)
+                    } else {
+                        Style::default().fg(Color::Gray)
+                    }),
+            )
+            .alignment(Alignment::Center);
+        f.render_widget(para, area);
+        return;
+    }
+
+    let header = Row::new(headers);
+
+    // Handle pagination
+    let header_and_borders = 3;
+    let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
+
+    // Dispatch to render typed rows
+    render_typed_rows_for_pane(
+        f,
+        app,
+        area,
+        result,
+        query_type,
+        header,
+        visible_rows,
+        table_scroll,
+        selected_row,
+        is_focused,
+    );
+}
+
+fn render_typed_rows_for_pane(
+    f: &mut Frame<'_>,
+    _app: &App,
+    area: Rect,
+    result: &crate::query_system::QueryResult,
+    query_type: crate::query_system::PredefinedQuery,
     header: Row,
     visible_rows: usize,
+    table_scroll: usize,
+    selected_row: usize,
+    is_focused: bool,
+) {
+    // Dispatch to get the actual typed rows
+    match query_type {
+        crate::query_system::PredefinedQuery::LockInfo => {
+            render_typed_rows::<crate::pgutils::LockInfo>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Lock Info",
+            );
+        }
+        crate::query_system::PredefinedQuery::ActiveConnections => {
+            render_typed_rows::<crate::pgutils::ActiveConnections>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Active Connections",
+            );
+        }
+        crate::query_system::PredefinedQuery::DatabaseSizes => {
+            render_typed_rows::<crate::pgutils::DatabaseSizes>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Database Sizes",
+            );
+        }
+        crate::query_system::PredefinedQuery::SlowQueries => {
+            render_typed_rows::<crate::pgutils::SlowQueries>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Slow Queries",
+            );
+        }
+        crate::query_system::PredefinedQuery::LongRunningTransactions => {
+            render_typed_rows::<crate::pgutils::LongRunningTransactions>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Long Running Transactions",
+            );
+        }
+        crate::query_system::PredefinedQuery::IdleInTransaction => {
+            render_typed_rows::<crate::pgutils::IdleInTransaction>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Idle in Transaction",
+            );
+        }
+        crate::query_system::PredefinedQuery::HighIOTables => {
+            render_typed_rows::<crate::pgutils::HighIoTables>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "High IO Tables",
+            );
+        }
+        crate::query_system::PredefinedQuery::CheckpointStats => {
+            render_typed_rows::<crate::pgutils::CheckpointStatsPg17>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Checkpoint Stats",
+            );
+        }
+        crate::query_system::PredefinedQuery::AutovacuumStats => {
+            render_typed_rows::<crate::pgutils::AutoVacuumStats>(
+                f,
+                area,
+                result,
+                header,
+                visible_rows,
+                table_scroll,
+                selected_row,
+                is_focused,
+                "Autovacuum Stats",
+            );
+        }
+        // Add other query types as needed
+        _ => {
+            // Fallback for unimplemented queries
+            let title = if is_focused {
+                format!("🔍 {} (not implemented)", result.query_name)
+            } else {
+                format!("{} (not implemented)", result.query_name)
+            };
+            let para = Paragraph::new("Query rendering not implemented")
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(title)
+                        .border_style(if is_focused {
+                            Style::default().fg(Color::Yellow)
+                        } else {
+                            Style::default().fg(Color::Gray)
+                        }),
+                )
+                .alignment(Alignment::Center);
+            f.render_widget(para, area);
+        }
+    }
+}
+
+fn render_typed_rows<T: TableRenderable + Clone + 'static>(
+    f: &mut Frame<'_>,
+    area: Rect,
+    result: &crate::query_system::QueryResult,
+    header: Row,
+    visible_rows: usize,
+    table_scroll: usize,
+    selected_row: usize,
+    is_focused: bool,
     title: &str,
 ) {
     if let Some(rows) = result.get_rows::<T>() {
-        let start = app
-            .table_scroll
-            .min(rows.len().saturating_sub(visible_rows));
+        let start = table_scroll.min(rows.len().saturating_sub(visible_rows));
         let end = (start + visible_rows).min(rows.len());
 
         let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
             let abs_index = start + i;
             let mut r = Row::new(row.to_cells());
 
-            if app.selected_row == abs_index {
+            if is_focused && selected_row == abs_index {
                 r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+            } else if selected_row == abs_index {
+                r = r.style(Style::default().fg(Color::Black).bg(Color::DarkGray));
             }
             r
         });
@@ -1065,15 +1425,32 @@ fn render_typed_rows<T: TableRenderable + Clone + 'static>(
             vec![Constraint::Length(10); field_count]
         };
 
+        let display_title = if is_focused {
+            format!("🔍 {}", title)
+        } else {
+            title.to_string()
+        };
+
         let table = Table::new(data_rows, constraints)
             .header(header)
             .block(
-                Block::default().title(Span::styled(
-                    title,
-                    Style::default()
-                        .fg(Color::Magenta)
-                        .add_modifier(Modifier::BOLD),
-                )),
+                Block::default()
+                    .title(Span::styled(
+                        display_title,
+                        Style::default()
+                            .fg(if is_focused {
+                                Color::Magenta
+                            } else {
+                                Color::White
+                            })
+                            .add_modifier(Modifier::BOLD),
+                    ))
+                    .borders(Borders::ALL)
+                    .border_style(if is_focused {
+                        Style::default().fg(Color::Yellow)
+                    } else {
+                        Style::default().fg(Color::Gray)
+                    }),
             )
             .column_spacing(1);
 
@@ -1175,11 +1552,22 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
 
     let help_text = vec![
         Line::from(vec![Span::styled(
-            "pgtop Help",
+            "pgtop Help - Multi-Pane Layout",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
         )]),
+        Line::from(""),
+        Line::from(vec![Span::styled(
+            "Tab Layout:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from("  Main        ActiveConns | Lock/DB Sizes"),
+        Line::from("  Activity    SlowQueries | LongTx/IdleTx"),
+        Line::from("  Stats       HighIO      | Checkpoint/Vacuum"),
+        Line::from("  Queries     Specialized queries (modal)"),
         Line::from(""),
         Line::from(vec![Span::styled(
             "Navigation:",
@@ -1187,10 +1575,12 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD),
         )]),
-        Line::from("  ↑↓         Move selection"),
-        Line::from("  PgUp/PgDn   Page up/down"),
-        Line::from("  Home/End    Go to start/end"),
-        Line::from("  Tab         Next tab"),
+        Line::from("  ←→          Switch tabs"),
+        Line::from("  Tab         Next pane (Main/Activity/Stats)"),
+        Line::from("  Shift+Tab   Previous pane"),
+        Line::from("  ↑↓          Move selection in focused pane"),
+        Line::from("  PgUp/PgDn   Page up/down in focused pane"),
+        Line::from("  Home/End    Go to start/end in focused pane"),
         Line::from(""),
         Line::from(vec![Span::styled(
             "Search & Filter:",
@@ -1198,7 +1588,7 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD),
         )]),
-        Line::from("  /           Start search"),
+        Line::from("  /           Start search in focused pane"),
         Line::from("  Enter       Commit search"),
         Line::from("  Esc         Clear search"),
         Line::from(""),
@@ -1208,8 +1598,8 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD),
         )]),
-        Line::from("  s           Next column"),
-        Line::from("  S           Toggle asc/desc"),
+        Line::from("  s           Next column in focused pane"),
+        Line::from("  S           Toggle asc/desc in focused pane"),
         Line::from(""),
         Line::from(vec![Span::styled(
             "Views:",
@@ -1217,8 +1607,8 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD),
         )]),
-        Line::from("  Enter       Toggle detail pane"),
-        Line::from("  Q           Query selector"),
+        Line::from("  Enter       Toggle detail pane (Queries tab)"),
+        Line::from("  Q           Specialized query selector"),
         Line::from(""),
         Line::from(vec![Span::styled(
             "Timing:",
@@ -1316,9 +1706,10 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
 
     // Add timing information
     spans.push(Span::styled(
-        format!(" | Q:{}s S:{}s", 
-                app.timing_config.query_refresh_seconds,
-                app.timing_config.stats_refresh_seconds),
+        format!(
+            " | Q:{}s S:{}s",
+            app.timing_config.query_refresh_seconds, app.timing_config.stats_refresh_seconds
+        ),
         Style::default().fg(Color::Gray),
     ));
 
@@ -1337,17 +1728,19 @@ fn render_modern_table(
     result: &crate::query_system::QueryResult,
     query_type: crate::query_system::PredefinedQuery,
 ) {
+    // This is used for the Queries tab single-pane view
+    let selected_row = *app.selected_row.get(&PanePosition::Top).unwrap_or(&0);
+
     // Dispatch to get column specs for this query type
     let specs = get_column_specs_for_query(query_type);
 
     if specs.is_empty() {
         // Fallback to old rendering if no specs available
-        render_generic_table(f, app, area, result, query_type);
+        render_generic_table_single(f, app, area, result, query_type, selected_row);
         return;
     }
 
     // Convert rows to formatted strings using CellFormatter
-    // Since we can't access Cell.content, we need to work with raw data
     let formatted_rows = match query_type {
         crate::query_system::PredefinedQuery::LockInfo => {
             if let Some(rows) = result.get_rows::<crate::pgutils::LockInfo>() {
@@ -1383,16 +1776,49 @@ fn render_modern_table(
                 vec![]
             }
         }
+        crate::query_system::PredefinedQuery::ActiveConnections => {
+            if let Some(rows) = result.get_rows::<crate::pgutils::ActiveConnections>() {
+                rows.iter()
+                    .map(|row| {
+                        vec![
+                            CellFormatter::fmt(&specs[0].kind, &row.datname),
+                            CellFormatter::fmt(&specs[1].kind, &row.usename),
+                            CellFormatter::fmt(&specs[2].kind, &row.client_addr),
+                            CellFormatter::fmt(&specs[3].kind, &row.application_name),
+                            CellFormatter::fmt(&specs[4].kind, &row.state),
+                            CellFormatter::fmt(&specs[5].kind, &row.query_start),
+                            CellFormatter::fmt(&specs[6].kind, &row.query),
+                        ]
+                    })
+                    .collect::<Vec<Vec<String>>>()
+            } else {
+                vec![]
+            }
+        }
+        crate::query_system::PredefinedQuery::DatabaseSizes => {
+            if let Some(rows) = result.get_rows::<crate::pgutils::DatabaseSizes>() {
+                rows.iter()
+                    .map(|row| {
+                        vec![
+                            CellFormatter::fmt(&specs[0].kind, &row.datname),
+                            CellFormatter::fmt(&specs[1].kind, &row.size_bytes.to_string()),
+                        ]
+                    })
+                    .collect::<Vec<Vec<String>>>()
+            } else {
+                vec![]
+            }
+        }
         // For other queries, fallback to old rendering for now
         _ => {
-            render_generic_table(f, app, area, result, query_type);
+            render_generic_table_single(f, app, area, result, query_type, selected_row);
             return;
         }
     };
 
     // Create and render DataTable
     let data_table = DataTable::new(&result.query_name, specs, formatted_rows)
-        .with_selection(Some(app.selected_row))
+        .with_selection(Some(selected_row))
         .with_sort(app.sort_col, app.sort_desc);
 
     data_table.render(f, area);
@@ -1404,10 +1830,64 @@ fn get_column_specs_for_query(
 ) -> &'static [ColumnSpec] {
     match query_type {
         crate::query_system::PredefinedQuery::LockInfo => crate::pgutils::LockInfo::column_specs(),
-        crate::query_system::PredefinedQuery::SchemaBySize => {
-            crate::pgutils::SchemaBySize::column_specs()
-        }
-        // Add more as we implement column specs for other types
+        crate::query_system::PredefinedQuery::SchemaBySize => crate::pgutils::SchemaBySize::column_specs(),
+        crate::query_system::PredefinedQuery::ActiveConnections => crate::pgutils::ActiveConnections::column_specs(),
+        crate::query_system::PredefinedQuery::DatabaseSizes => crate::pgutils::DatabaseSizes::column_specs(),
+        // For other queries without column specs, use simplified rendering
         _ => &[],
+    }
+}
+
+// Single-pane version of render_typed_rows for Queries tab
+fn render_typed_rows_single<T: TableRenderable + Clone + 'static>(
+    f: &mut Frame<'_>,
+    area: Rect,
+    result: &crate::query_system::QueryResult,
+    header: Row,
+    visible_rows: usize,
+    selected_row: usize,
+    title: &str,
+) {
+    if let Some(rows) = result.get_rows::<T>() {
+        let start = selected_row
+            .saturating_sub(visible_rows / 2)
+            .min(rows.len().saturating_sub(visible_rows.min(rows.len())));
+        let end = (start + visible_rows).min(rows.len());
+
+        let data_rows = rows[start..end].iter().enumerate().map(|(i, row)| {
+            let abs_index = start + i;
+            let mut r = Row::new(row.to_cells());
+
+            if selected_row == abs_index {
+                r = r.style(Style::default().fg(Color::Black).bg(Color::Cyan));
+            }
+            r
+        });
+
+        // Generate constraints based on field count
+        let field_count = result.field_metadata.len();
+        let constraints = if field_count <= 3 {
+            vec![Constraint::Min(20); field_count]
+        } else if field_count <= 6 {
+            vec![Constraint::Length(15); field_count]
+        } else {
+            vec![Constraint::Length(10); field_count]
+        };
+
+        let table = Table::new(data_rows, constraints)
+            .header(header)
+            .block(
+                Block::default()
+                    .title(Span::styled(
+                        title,
+                        Style::default()
+                            .fg(Color::Magenta)
+                            .add_modifier(Modifier::BOLD),
+                    ))
+                    .borders(Borders::ALL),
+            )
+            .column_spacing(1);
+
+        f.render_widget(table, area);
     }
 }

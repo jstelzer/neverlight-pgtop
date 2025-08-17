@@ -104,12 +104,12 @@ async fn run_monitor_command(
     app.update_connection_info().await;
 
     crossterm::run(&mut app, tick_rate).await?;
-    
+
     // Save timing settings before exiting
     if let Err(e) = app.save_timing_settings(&remote) {
         eprintln!("Warning: Failed to save timing settings: {}", e);
     }
-    
+
     Ok(())
 }
 
