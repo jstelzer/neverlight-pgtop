@@ -1221,6 +1221,15 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
         Line::from("  Q           Query selector"),
         Line::from(""),
         Line::from(vec![Span::styled(
+            "Timing:",
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        )]),
+        Line::from("  +/-         Query refresh ±1s"),
+        Line::from("  =/_         Stats refresh ±1s"),
+        Line::from(""),
+        Line::from(vec![Span::styled(
             "Other:",
             Style::default()
                 .fg(Color::Green)
@@ -1304,6 +1313,14 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
             Style::default().fg(Color::Magenta),
         ));
     }
+
+    // Add timing information
+    spans.push(Span::styled(
+        format!(" | Q:{}s S:{}s", 
+                app.timing_config.query_refresh_seconds,
+                app.timing_config.stats_refresh_seconds),
+        Style::default().fg(Color::Gray),
+    ));
 
     let status_line = Paragraph::new(Line::from(spans))
         .style(Style::default().bg(Color::DarkGray))

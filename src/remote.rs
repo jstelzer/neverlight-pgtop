@@ -22,6 +22,25 @@ pub struct RemoteConfig {
     pub user: String,
     pub password: PasswordConfig,
     pub database: String,
+    #[serde(default)]
+    pub timing: TimingConfig,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct TimingConfig {
+    /// Query refresh interval in seconds
+    pub query_refresh_seconds: u32,
+    /// Stats refresh interval in seconds  
+    pub stats_refresh_seconds: u32,
+}
+
+impl Default for TimingConfig {
+    fn default() -> Self {
+        Self {
+            query_refresh_seconds: 5,
+            stats_refresh_seconds: 15,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

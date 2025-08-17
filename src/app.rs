@@ -123,6 +123,8 @@ pub struct App<'a> {
     tick_counter: u32,
     // Track ticks for periodic query refresh
     query_refresh_counter: u32,
+    // Configurable timing settings
+    pub timing_config: crate::remote::TimingConfig,
 }
 
 impl<'a> App<'a> {
@@ -179,6 +181,7 @@ impl<'a> App<'a> {
             current_query_task: None,
             tick_counter: 0,
             query_refresh_counter: 0,
+            timing_config: remote_config.timing.clone(),
         }
     }
 
@@ -689,6 +692,23 @@ impl<'a> App<'a> {
                 self.help_modal_open = false;
                 self.show_details = false;
             }
+            // Timing adjustment hotkeys
+            KeyCode::Char('+') => {
+                // Increase query refresh interval
+                self.increase_query_refresh_interval();
+            }
+            KeyCode::Char('-') => {
+                // Decrease query refresh interval
+                self.decrease_query_refresh_interval();
+            }
+            KeyCode::Char('=') => {
+                // Increase stats refresh interval
+                self.increase_stats_refresh_interval();
+            }
+            KeyCode::Char('_') => {
+                // Decrease stats refresh interval
+                self.decrease_stats_refresh_interval();
+            }
             _ => {}
         }
     }
@@ -703,18 +723,56 @@ impl<'a> App<'a> {
         self.tick_counter += 1;
         self.query_refresh_counter += 1;
 
-        // Refresh current query every 5 seconds (5 ticks at 1000ms tick rate)
-        if self.query_refresh_counter >= 5 {
+        // Refresh current query based on configured interval
+        if self.query_refresh_counter >= self.timing_config.query_refresh_seconds {
             self.query_refresh_counter = 0;
             // Refresh the currently selected query
             self.fetch_query(self.selected_query);
         }
 
-        // Refresh live stats every 15 seconds (15 ticks at 1000ms tick rate)
-        if self.tick_counter >= 15 {
+        // Refresh live stats based on configured interval
+        if self.tick_counter >= self.timing_config.stats_refresh_seconds {
             self.tick_counter = 0;
             self.schedule_stats_refresh();
         }
+    }
+
+    // Save timing settings to config when app quits
+    pub fn save_timing_settings(&self, remote_name: &str) -> Result<(), Box<dyn std::error::Error>> {
+        let mut config = crate::remote::load_config()?;
+        
+        // Find and update the remote with the current timing settings
+        if let Some(remote) = config.remotes.iter_mut().find(|r| r.name == remote_name) {
+            remote.timing = self.timing_config.clone();
+            crate::remote::save_config(&config)?;
+        }
+        
+        Ok(())
+    }
+
+    // Methods to adjust timing settings
+    pub fn increase_query_refresh_interval(&mut self) {
+        self.timing_config.query_refresh_seconds = (self.timing_config.query_refresh_seconds + 1).min(60);
+        // Reset counter to apply new timing immediately
+        self.query_refresh_counter = 0;
+    }
+    
+    pub fn decrease_query_refresh_interval(&mut self) {
+        self.timing_config.query_refresh_seconds = (self.timing_config.query_refresh_seconds.saturating_sub(1)).max(1);
+        // Reset counter to apply new timing immediately
+        self.query_refresh_counter = 0;
+    }
+    
+    pub fn increase_stats_refresh_interval(&mut self) {
+        self.timing_config.stats_refresh_seconds = (self.timing_config.stats_refresh_seconds + 1).min(120);
+        // Reset counter to apply new timing immediately
+        self.tick_counter = 0;
+    }
+    
+    pub fn decrease_stats_refresh_interval(&mut self) {
+        self.timing_config.stats_refresh_seconds = (self.timing_config.stats_refresh_seconds.saturating_sub(1)).max(1);
+        // Reset counter to apply new timing immediately
+        self.tick_counter = 0;
     }
 
     // Schedule background stats refresh
