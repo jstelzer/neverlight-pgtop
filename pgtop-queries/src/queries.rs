@@ -3,3 +3,4 @@
 pub mod activity;
 pub mod main;
 pub mod stats;
+pub mod top_bar_query;

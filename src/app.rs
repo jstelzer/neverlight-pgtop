@@ -1,6 +1,7 @@
 use crate::pgutils::DbClient;
 use crate::query_system::{PredefinedQuery, QueryInfo, QueryRegistry, QueryResult, QueryUpdate};
 use crossterm::event::KeyCode;
+use rust_decimal::prelude::*;
 use std::collections::HashMap;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
@@ -117,6 +118,11 @@ pub struct App<'a> {
 
     // Track current running query to avoid duplicates
     current_query_task: Option<PredefinedQuery>,
+
+    // Track ticks for periodic stats refresh
+    tick_counter: u32,
+    // Track ticks for periodic query refresh
+    query_refresh_counter: u32,
 }
 
 impl<'a> App<'a> {
@@ -171,6 +177,8 @@ impl<'a> App<'a> {
             update_tx: tx,
             update_rx: rx,
             current_query_task: None,
+            tick_counter: 0,
+            query_refresh_counter: 0,
         }
     }
 
@@ -500,6 +508,9 @@ impl<'a> App<'a> {
                         self.current_query_task = None;
                     }
                 }
+                QueryUpdate::ConnectionInfo(connection_info) => {
+                    self.connection_info = connection_info;
+                }
             }
         }
     }
@@ -529,6 +540,8 @@ impl<'a> App<'a> {
         self.table_scroll = 0;
         self.selected_row = 0;
         self.search_state.clear();
+        // Reset query refresh counter when switching tabs
+        self.query_refresh_counter = 0;
     }
 
     pub fn on_left(&mut self) {
@@ -539,6 +552,8 @@ impl<'a> App<'a> {
         self.table_scroll = 0;
         self.selected_row = 0;
         self.search_state.clear();
+        // Reset query refresh counter when switching tabs
+        self.query_refresh_counter = 0;
     }
 
     // Simplified key handling
@@ -568,6 +583,8 @@ impl<'a> App<'a> {
                     // Clear any existing results to show loading state
                     self.query_results.remove(&self.selected_query);
                     self.current_query_task = None;
+                    // Reset query refresh counter when manually selecting a query
+                    self.query_refresh_counter = 0;
                     self.fetch_query(self.selected_query);
                 }
                 KeyCode::Esc => {
@@ -681,6 +698,90 @@ impl<'a> App<'a> {
         if !self.query_results.contains_key(&self.selected_query) {
             self.fetch_query(self.selected_query);
         }
+
+        // Increment tick counters
+        self.tick_counter += 1;
+        self.query_refresh_counter += 1;
+
+        // Refresh current query every 5 seconds (5 ticks at 1000ms tick rate)
+        if self.query_refresh_counter >= 5 {
+            self.query_refresh_counter = 0;
+            // Refresh the currently selected query
+            self.fetch_query(self.selected_query);
+        }
+
+        // Refresh live stats every 15 seconds (15 ticks at 1000ms tick rate)
+        if self.tick_counter >= 15 {
+            self.tick_counter = 0;
+            self.schedule_stats_refresh();
+        }
+    }
+
+    // Schedule background stats refresh
+    fn schedule_stats_refresh(&self) {
+        let dbclient = self.dbclient.clone();
+        let tx = self.update_tx.clone();
+        let mut connection_info = self.connection_info.clone();
+
+        tokio::spawn(async move {
+            // Fetch updated stats from database
+            match dbclient.top_bar_info().await {
+                Ok(rows) => {
+                    if let Some(stats) = rows.first() {
+                        // Update PostgreSQL version (extract just version number)
+                        if let Some(version_part) = stats.pg_version.split_whitespace().nth(1) {
+                            connection_info.version = Some(version_part.to_string());
+                        }
+
+                        // Update cache hit ratio (convert Decimal to f64)
+                        connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
+
+                        // Calculate TPS (Transactions Per Second)
+                        if let (Some(current_epoch), Some(stats_reset_epoch)) = (
+                            stats.current_epoch.to_f64(),
+                            stats.stats_reset_epoch.to_f64(),
+                        ) {
+                            let uptime = current_epoch - stats_reset_epoch;
+                            // If stats_reset is 0 (never reset), use a more reasonable time window
+                            let effective_uptime = if stats_reset_epoch == 0.0 {
+                                // Use last 24 hours for more meaningful rates when stats are never reset
+                                86400.0
+                            } else {
+                                uptime
+                            };
+
+                            if effective_uptime > 0.0 {
+                                let tps = stats.total_transactions as f64 / effective_uptime;
+                                let qps = stats.total_tuples_returned as f64 / effective_uptime;
+
+                                connection_info.tps = Some(tps);
+                                connection_info.qps = Some(qps);
+                            }
+                        }
+
+                        // Calculate WAL rate (MB/s) if available
+                        if let (Some(current_epoch), Some(wal_reset_epoch), Some(wal_bytes)) = (
+                            stats.current_epoch.to_f64(),
+                            stats.wal_stats_reset_epoch.to_f64(),
+                            stats.wal_bytes.to_f64(),
+                        ) {
+                            let wal_uptime = current_epoch - wal_reset_epoch;
+                            if wal_uptime > 0.0 && wal_bytes > 0.0 {
+                                let wal_mb = wal_bytes / (1024.0 * 1024.0);
+                                let wal_rate = wal_mb / wal_uptime;
+                                connection_info.wal_mb_per_sec = Some(wal_rate);
+                            }
+                        }
+
+                        // Send updated connection info back to the main thread
+                        let _ = tx.send(QueryUpdate::ConnectionInfo(connection_info));
+                    }
+                }
+                Err(_e) => {
+                    // Silently handle database errors during background refresh
+                }
+            }
+        });
     }
 
     // Compatibility methods for crossterm integration
@@ -704,8 +805,66 @@ impl<'a> App<'a> {
             }
         }
 
-        // TODO: Add queries for live stats (TPS, QPS, cache hit ratio, WAL rate)
-        // These would require more complex queries and possibly tracking over time
+        // Get live statistics for the top bar
+        self.update_live_stats().await;
+    }
+
+    // Method to update live statistics for the top bar using clorinde-generated query
+    pub async fn update_live_stats(&mut self) {
+        // Use the new top_bar_info query via DbClient
+        match self.dbclient.top_bar_info().await {
+            Ok(rows) => {
+                if let Some(stats) = rows.first() {
+                    // Update PostgreSQL version (extract just version number)
+                    if let Some(version_part) = stats.pg_version.split_whitespace().nth(1) {
+                        self.connection_info.version = Some(version_part.to_string());
+                    }
+
+                    // Update cache hit ratio (convert Decimal to f64)
+                    self.connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
+
+                    // Calculate TPS (Transactions Per Second)
+                    if let (Some(current_epoch), Some(stats_reset_epoch)) = (
+                        stats.current_epoch.to_f64(),
+                        stats.stats_reset_epoch.to_f64(),
+                    ) {
+                        let uptime = current_epoch - stats_reset_epoch;
+                        // If stats_reset is 0 (never reset), use a more reasonable time window
+                        let effective_uptime = if stats_reset_epoch == 0.0 {
+                            // Use last 24 hours for more meaningful rates when stats are never reset
+                            86400.0
+                        } else {
+                            uptime
+                        };
+
+                        if effective_uptime > 0.0 {
+                            let tps = stats.total_transactions as f64 / effective_uptime;
+                            let qps = stats.total_tuples_returned as f64 / effective_uptime;
+
+                            self.connection_info.tps = Some(tps);
+                            self.connection_info.qps = Some(qps);
+                        }
+                    }
+
+                    // Calculate WAL rate (MB/s) if available
+                    if let (Some(current_epoch), Some(wal_reset_epoch), Some(wal_bytes)) = (
+                        stats.current_epoch.to_f64(),
+                        stats.wal_stats_reset_epoch.to_f64(),
+                        stats.wal_bytes.to_f64(),
+                    ) {
+                        let wal_uptime = current_epoch - wal_reset_epoch;
+                        if wal_uptime > 0.0 && wal_bytes > 0.0 {
+                            let wal_mb = wal_bytes / (1024.0 * 1024.0);
+                            let wal_rate = wal_mb / wal_uptime;
+                            self.connection_info.wal_mb_per_sec = Some(wal_rate);
+                        }
+                    }
+                }
+            }
+            Err(_e) => {
+                // Silently handle database errors to avoid cluttering output
+            }
+        }
     }
 }
 

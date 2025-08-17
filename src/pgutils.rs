@@ -22,6 +22,7 @@ pub use pgtop_queries::queries::stats::IndexBloat;
 pub use pgtop_queries::queries::stats::SchemaBySize;
 pub use pgtop_queries::queries::stats::TableBloat;
 pub use pgtop_queries::queries::stats::ToastStats;
+pub use pgtop_queries::queries::top_bar_query::TopBarInfo;
 
 // Macro to generate repetitive query methods
 macro_rules! define_query_method {
@@ -115,6 +116,11 @@ impl DbClient {
         toast_stats,
         ToastStats,
         pgtop_queries::queries::stats::toast_stats
+    );
+    define_query_method!(
+        top_bar_info,
+        TopBarInfo,
+        pgtop_queries::queries::top_bar_query::top_bar_info
     );
     define_query_method!(
         config_check,

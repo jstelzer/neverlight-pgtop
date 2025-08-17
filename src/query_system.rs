@@ -74,6 +74,7 @@ impl QueryResult {
 pub enum QueryUpdate {
     Success(PredefinedQuery, QueryResult),
     Error(PredefinedQuery, String),
+    ConnectionInfo(crate::app::ConnectionInfo),
 }
 
 // Copy the enum from app.rs for now - we'll eventually replace the original
