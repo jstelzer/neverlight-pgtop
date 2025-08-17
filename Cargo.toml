@@ -15,6 +15,10 @@ members = [
     "pgtop-queries"
 ]
 
+[[bin]]
+name = "pgtop"
+path = "src/main.rs"
+
 [dependencies]
 
 ## Core dependencies
