@@ -4,13 +4,13 @@ A terminal-based PostgreSQL monitoring tool with a multi-pane interface for comp
 
 ## Features
 
-### 🎯 Multi-Pane Dashboard
+### Multi-Pane Dashboard
 - **Main Tab**: Active Connections | Lock Info + Database Sizes
 - **Activity Tab**: Slow Queries | Long Transactions + Idle Transactions  
 - **Stats Tab**: High I/O Tables | Checkpoint Stats + Autovacuum Stats
 - **Queries Tab**: Specialized analysis queries (Table Bloat, Index Bloat, etc.)
 
-### 📊 Real-Time Summary Bar
+### Real-Time Summary Bar
 
 The top summary bar provides live database metrics updated every 15 seconds:
 
@@ -148,6 +148,11 @@ Built with:
 - **Ratatui** - Terminal UI framework
 - **Tokio** - Async runtime
 - **Clorinde** - SQL query code generation
+
+## Shout outs
+
+- SQLC for teaching me this technique. [sqlc](https://sqlc.dev)
+- The old [pg_top](https://pg_top.gitlab.io) project. I had no idea it was a thing, and this isn't an attempt at a rewrite.
 
 ---
 
