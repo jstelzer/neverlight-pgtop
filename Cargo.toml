@@ -54,6 +54,6 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 dirs-next = "2.0"
 rpassword = "7.4.0"
-keyring = "2.3.3"
+keyring = { version = "3.6.3", features = ["apple-native", "sync-secret-service"] }
 rust_decimal = "1.37"
 pgtop-queries = { path = "pgtop-queries" }

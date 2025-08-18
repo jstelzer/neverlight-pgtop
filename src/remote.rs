@@ -105,11 +105,11 @@ pub fn remove_remote(name: &str) -> io::Result<()> {
             // Delete namespaced entry first
             let ns_name = format!("{}{}", KEYRING_PREFIX, keyring_name);
             if let Ok(entry) = Entry::new(keyring_service, &ns_name) {
-                let _ = entry.delete_password();
+                let _ = entry.delete_credential();
             }
             // Then legacy entry for backward compatibility
             if let Ok(entry) = Entry::new(keyring_service, keyring_name) {
-                let _ = entry.delete_password();
+                let _ = entry.delete_credential();
             }
         }
     }
