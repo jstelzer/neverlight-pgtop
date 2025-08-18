@@ -1365,11 +1365,11 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
 
     if let Some(qps) = conn.qps {
         let formatted_qps = if qps < 1.0 {
-            format!(" | QPS: {:.3}", qps)
+            format!(" | RPS: {:.3}", qps)
         } else if qps < 10.0 {
-            format!(" | QPS: {:.2}", qps)
+            format!(" | RPS: {:.2}", qps)
         } else {
-            format!(" | QPS: {:.1}", qps)
+            format!(" | RPS: {:.1}", qps)
         };
         spans.push(Span::styled(
             formatted_qps,

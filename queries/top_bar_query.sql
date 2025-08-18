@@ -15,7 +15,7 @@ SELECT
     -- Database Stats for TPS calculation
     xact_commit + xact_rollback as total_transactions,
     
-    -- Use tup_returned as a proxy for query activity (QPS)
+    -- Use tup_returned for rows per second (RPS)
     tup_returned as total_tuples_returned,
     
     -- Timestamps for rate calculations

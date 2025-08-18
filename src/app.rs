@@ -87,7 +87,7 @@ pub struct ConnectionInfo {
     pub user: String,
     pub version: Option<String>,
     pub tps: Option<f64>,             // Transactions per second
-    pub qps: Option<f64>,             // Queries per second
+    pub qps: Option<f64>,             // Rows per second (from tup_returned)
     pub cache_hit_ratio: Option<f64>, // Cache hit percentage
     pub wal_mb_per_sec: Option<f64>,  // WAL MB/s
 }

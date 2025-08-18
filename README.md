@@ -15,7 +15,7 @@ A terminal-based PostgreSQL monitoring tool with a multi-pane interface for comp
 The top summary bar provides live database metrics updated every 15 seconds:
 
 ```
-postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | QPS: 150.2 | Cache: 99.2% | Q:5s S:15s ⟳2s
+postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | Q:5s S:15s ⟳2s
 ```
 
 #### Key Metrics Explained:
@@ -26,11 +26,11 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | QPS: 150.2 | Cache: 99.2% | 
 - **Use**: Indicates overall transactional load and write activity
 - **Example**: `TPS: 2.5` = 2.5 transactions/second
 
-**QPS (Queries Per Second)**  
+**RPS (Rows Per Second)**  
 - **Source**: `tup_returned` from `pg_stat_database`
-- **Meaning**: Rows returned per second from SELECT queries (not literal queries)
+- **Meaning**: Rows/tuples returned per second from SELECT queries
 - **Use**: Indicates read activity and data retrieval volume
-- **Example**: `QPS: 150.2` = 150 rows/second returned
+- **Example**: `RPS: 150.2` = 150 rows/second returned
 
 **Cache Hit Ratio**
 - **Source**: `blks_hit / (blks_hit + blks_read)` from `pg_stat_database`
@@ -43,7 +43,7 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | QPS: 150.2 | Cache: 99.2% | 
 - **S:15s** = Stats refresh interval (15 seconds) 
 - **⟳2s** = Countdown to next stats refresh
 
-> **Note**: TPS and QPS represent averaged rates over the last hour (or since stats reset), not instantaneous values.
+> **Note**: TPS and RPS represent averaged rates over the last hour (or since stats reset), not instantaneous values.
 
 ## Navigation
 
