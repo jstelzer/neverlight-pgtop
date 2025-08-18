@@ -165,6 +165,6 @@ FROM pg_namespace AS n
 JOIN pg_class AS c ON c.relnamespace = n.oid
 WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
   AND n.nspname NOT LIKE 'pg_toast%'
-  AND c.relkind IN ('r','m','p','v','i','s','t','f') 
+  AND c.relkind IN ('r','m','p','t','f')
 GROUP BY n.nspname
 ORDER BY total_size_bytes DESC;

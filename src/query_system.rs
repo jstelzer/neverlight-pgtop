@@ -102,6 +102,9 @@ pub enum PredefinedQuery {
     TempFileUsage,
     ConfigCheck,
     SchemaBySize,
+    BlockingChains,
+    LargestTables,
+    LargestIndexes,
 }
 
 impl PredefinedQuery {
@@ -114,6 +117,9 @@ impl PredefinedQuery {
             PredefinedQuery::TempFileUsage,
             PredefinedQuery::ConfigCheck,
             PredefinedQuery::SchemaBySize,
+            PredefinedQuery::BlockingChains,
+            PredefinedQuery::LargestTables,
+            PredefinedQuery::LargestIndexes,
         ]
     }
 

@@ -13,6 +13,8 @@ pub use pgtop_queries::queries::activity::IdleInTransaction;
 pub use pgtop_queries::queries::activity::LongRunningTransactions;
 pub use pgtop_queries::queries::activity::SlowQueries;
 pub use pgtop_queries::queries::activity::TempFileUsage;
+pub use pgtop_queries::queries::blockers::BlockingChains;
+pub use pgtop_queries::queries::largest_things::{LargestIndexes, LargestTables};
 pub use pgtop_queries::queries::main::LockInfo;
 pub use pgtop_queries::queries::stats::AutoVacuumStats;
 pub use pgtop_queries::queries::stats::CheckpointStatsPg17;
@@ -131,5 +133,20 @@ impl DbClient {
         schema_by_size,
         SchemaBySize,
         pgtop_queries::queries::stats::schema_by_size
+    );
+    define_query_method!(
+        blocking_chains,
+        BlockingChains,
+        pgtop_queries::queries::blockers::blocking_chains
+    );
+    define_query_method!(
+        largest_tables,
+        LargestTables,
+        pgtop_queries::queries::largest_things::largest_tables
+    );
+    define_query_method!(
+        largest_indexes,
+        LargestIndexes,
+        pgtop_queries::queries::largest_things::largest_indexes
     );
 }

@@ -290,23 +290,173 @@ impl<'a> App<'a> {
     }
 
     fn register_queries(registry: &mut QueryRegistry) {
-        register_queries!(registry, [
-            (LockInfo, "Lock Info", "Loading lock info...", false, true, vec![16; 7], lock_info),
-            (SchemaBySize, "Schema Sizes", "Loading schema sizes...", false, true, vec![20, 15, 20], schema_by_size),
-            (ActiveConnections, "Active Connections", "Loading active connections...", true, true, vec![16; 7], active_connections),
-            (DatabaseSizes, "Database Sizes", "Loading database sizes...", false, false, vec![20, 15], database_sizes),
-            (TableBloat, "Table Bloat", "Loading table bloat...", false, true, vec![15, 20, 15, 15, 12], table_bloat),
-            (LongRunningTransactions, "Long Running Transactions", "Loading long running transactions...", false, true, vec![12, 8, 12, 10, 12, 20], long_running_transactions),
-            (IdleInTransaction, "Idle in Transaction", "Loading idle in transaction...", false, true, vec![12, 8, 12, 15, 15, 10, 20, 30], idle_in_transaction),
-            (SlowQueries, "Slow Queries", "Loading slow queries...", true, true, vec![8, 12, 12, 10, 20, 15, 30], slow_queries),
-            (HighIOTables, "High IO Tables", "Loading high IO tables...", false, true, vec![15, 20, 12, 12, 12, 12], high_io_tables),
-            (TempFileUsage, "Temp File Usage", "Loading temp file usage...", false, true, vec![15, 20, 12, 12, 12], temp_file_usage),
-            (AutovacuumStats, "Autovacuum Stats", "Loading autovacuum stats...", false, true, vec![15, 20, 12, 15, 15, 15], auto_vacuum_stats),
-            (ConfigCheck, "Config Check", "Loading config check...", false, true, vec![25, 15, 30], config_check),
-            (CheckpointStats, "Checkpoint Stats", "Loading checkpoint stats...", false, false, vec![15, 15, 15, 15, 15, 15], checkpoint_stats_pg17),
-            (IndexBloat, "Index Bloat", "Loading index bloat...", false, true, vec![15, 20, 20, 12, 12, 12], index_bloat),
-            (ToastUsage, "Toast Usage", "Loading toast usage...", false, true, vec![15, 20, 12, 12, 12, 15], toast_stats)
-        ]);
+        register_queries!(
+            registry,
+            [
+                (
+                    LockInfo,
+                    "Lock Info",
+                    "Loading lock info...",
+                    false,
+                    true,
+                    vec![16; 7],
+                    lock_info
+                ),
+                (
+                    SchemaBySize,
+                    "Schema Sizes",
+                    "Loading schema sizes...",
+                    false,
+                    true,
+                    vec![20, 15, 20],
+                    schema_by_size
+                ),
+                (
+                    ActiveConnections,
+                    "Active Connections",
+                    "Loading active connections...",
+                    true,
+                    true,
+                    vec![16; 7],
+                    active_connections
+                ),
+                (
+                    DatabaseSizes,
+                    "Database Sizes",
+                    "Loading database sizes...",
+                    false,
+                    false,
+                    vec![20, 15],
+                    database_sizes
+                ),
+                (
+                    TableBloat,
+                    "Table Bloat",
+                    "Loading table bloat...",
+                    false,
+                    true,
+                    vec![15, 20, 15, 15, 12],
+                    table_bloat
+                ),
+                (
+                    LongRunningTransactions,
+                    "Long Running Transactions",
+                    "Loading long running transactions...",
+                    false,
+                    true,
+                    vec![12, 8, 12, 10, 12, 20],
+                    long_running_transactions
+                ),
+                (
+                    IdleInTransaction,
+                    "Idle in Transaction",
+                    "Loading idle in transaction...",
+                    false,
+                    true,
+                    vec![12, 8, 12, 15, 15, 10, 20, 30],
+                    idle_in_transaction
+                ),
+                (
+                    SlowQueries,
+                    "Slow Queries",
+                    "Loading slow queries...",
+                    true,
+                    true,
+                    vec![8, 12, 12, 10, 20, 15, 30],
+                    slow_queries
+                ),
+                (
+                    HighIOTables,
+                    "High IO Tables",
+                    "Loading high IO tables...",
+                    false,
+                    true,
+                    vec![15, 20, 12, 12, 12, 12],
+                    high_io_tables
+                ),
+                (
+                    TempFileUsage,
+                    "Temp File Usage",
+                    "Loading temp file usage...",
+                    false,
+                    true,
+                    vec![15, 20, 12, 12, 12],
+                    temp_file_usage
+                ),
+                (
+                    AutovacuumStats,
+                    "Autovacuum Stats",
+                    "Loading autovacuum stats...",
+                    false,
+                    true,
+                    vec![15, 20, 12, 15, 15, 15],
+                    auto_vacuum_stats
+                ),
+                (
+                    ConfigCheck,
+                    "Config Check",
+                    "Loading config check...",
+                    false,
+                    true,
+                    vec![25, 15, 30],
+                    config_check
+                ),
+                (
+                    CheckpointStats,
+                    "Checkpoint Stats",
+                    "Loading checkpoint stats...",
+                    false,
+                    false,
+                    vec![15, 15, 15, 15, 15, 15],
+                    checkpoint_stats_pg17
+                ),
+                (
+                    IndexBloat,
+                    "Index Bloat",
+                    "Loading index bloat...",
+                    false,
+                    true,
+                    vec![15, 20, 20, 12, 12, 12],
+                    index_bloat
+                ),
+                (
+                    ToastUsage,
+                    "Toast Usage",
+                    "Loading toast usage...",
+                    false,
+                    true,
+                    vec![15, 20, 12, 12, 12, 15],
+                    toast_stats
+                ),
+                (
+                    BlockingChains,
+                    "Blocking Chains",
+                    "Loading blocking chains...",
+                    false,
+                    true,
+                    vec![12, 15, 15, 15, 12, 15, 15, 30],
+                    blocking_chains
+                ),
+                (
+                    LargestTables,
+                    "Largest Tables",
+                    "Loading largest tables...",
+                    false,
+                    true,
+                    vec![15, 20, 15, 15, 15, 15],
+                    largest_tables
+                ),
+                (
+                    LargestIndexes,
+                    "Largest Indexes",
+                    "Loading largest indexes...",
+                    false,
+                    true,
+                    vec![15, 20, 15, 20],
+                    largest_indexes
+                )
+            ]
+        );
     }
 
     // Get the query for a specific pane in the current tab
@@ -534,7 +684,11 @@ impl<'a> App<'a> {
             }
             KeyCode::Down => {
                 handle_navigation!(self, |current: usize, len: usize| {
-                    if current + 1 < len { current + 1 } else { current }
+                    if current + 1 < len {
+                        current + 1
+                    } else {
+                        current
+                    }
                 });
             }
             KeyCode::Up => {
@@ -557,7 +711,11 @@ impl<'a> App<'a> {
             }
             KeyCode::End => {
                 handle_navigation!(self, |_current: usize, len: usize| {
-                    if len > 0 { len - 1 } else { 0 }
+                    if len > 0 {
+                        len - 1
+                    } else {
+                        0
+                    }
                 });
             }
             // Pane navigation
@@ -666,10 +824,38 @@ impl<'a> App<'a> {
 
     // Generate all timing adjustment methods using the macro
     timing_adjusters!(
-        (increase_query_refresh_interval, query_refresh_seconds, 1, 60, query_refresh_counter, 1),
-        (decrease_query_refresh_interval, query_refresh_seconds, 1, 60, query_refresh_counter, -1),
-        (increase_stats_refresh_interval, stats_refresh_seconds, 1, 120, tick_counter, 1),
-        (decrease_stats_refresh_interval, stats_refresh_seconds, 1, 120, tick_counter, -1)
+        (
+            increase_query_refresh_interval,
+            query_refresh_seconds,
+            1,
+            60,
+            query_refresh_counter,
+            1
+        ),
+        (
+            decrease_query_refresh_interval,
+            query_refresh_seconds,
+            1,
+            60,
+            query_refresh_counter,
+            -1
+        ),
+        (
+            increase_stats_refresh_interval,
+            stats_refresh_seconds,
+            1,
+            120,
+            tick_counter,
+            1
+        ),
+        (
+            decrease_stats_refresh_interval,
+            stats_refresh_seconds,
+            1,
+            120,
+            tick_counter,
+            -1
+        )
     );
 
     // Schedule background stats refresh
@@ -865,5 +1051,8 @@ impl_query_names!(
     (ToastUsage, "Toast Usage"),
     (TempFileUsage, "Temp File Usage"),
     (ConfigCheck, "Config Check"),
-    (SchemaBySize, "Schema By Size")
+    (SchemaBySize, "Schema By Size"),
+    (BlockingChains, "Blocking Chains"),
+    (LargestTables, "Largest Tables"),
+    (LargestIndexes, "Largest Indexes")
 );

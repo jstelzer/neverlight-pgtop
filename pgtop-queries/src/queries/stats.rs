@@ -1412,7 +1412,7 @@ impl ConfigCheckStmt {
 pub struct SchemaBySizeStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn schema_by_size() -> SchemaBySizeStmt {
     SchemaBySizeStmt(
-        "SELECT n.nspname::text AS schema_name, pg_size_pretty(SUM(pg_total_relation_size(c.oid))::bigint) AS total_size, SUM(pg_total_relation_size(c.oid))::bigint AS total_size_bytes FROM pg_namespace AS n JOIN pg_class AS c ON c.relnamespace = n.oid WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','m','p','v','i','s','t','f') GROUP BY n.nspname ORDER BY total_size_bytes DESC",
+        "SELECT n.nspname::text AS schema_name, pg_size_pretty(SUM(pg_total_relation_size(c.oid))::bigint) AS total_size, SUM(pg_total_relation_size(c.oid))::bigint AS total_size_bytes FROM pg_namespace AS n JOIN pg_class AS c ON c.relnamespace = n.oid WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','m','p','t','f') GROUP BY n.nspname ORDER BY total_size_bytes DESC",
         None,
     )
 }

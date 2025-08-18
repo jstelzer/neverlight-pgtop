@@ -688,6 +688,57 @@ impl TableRenderable for crate::pgutils::ToastStats {
     }
 }
 
+impl TableRenderable for crate::pgutils::BlockingChains {
+    fn to_cells(&self) -> Vec<Cell<'_>> {
+        vec![
+            Cell::from(self.waiting_pid.to_string()),
+            Cell::from(self.waiting_user.as_str()),
+            Cell::from(self.waiting_db.as_str()),
+            Cell::from(self.waiting_mode.as_str()),
+            Cell::from(self.blocking_pid.to_string()),
+            Cell::from(self.blocking_user.as_str()),
+            Cell::from(self.blocking_mode.as_str()),
+            Cell::from(self.blocking_query.as_str()),
+        ]
+    }
+
+    fn field_metadata() -> &'static [FieldMetadata] {
+        pgtop_queries::queries::blockers::BlockingChains::field_metadata()
+    }
+}
+
+impl TableRenderable for crate::pgutils::LargestTables {
+    fn to_cells(&self) -> Vec<Cell<'_>> {
+        vec![
+            Cell::from(self.schema.as_str()),
+            Cell::from(self.table.as_str()),
+            Cell::from(self.total_bytes.to_string()),
+            Cell::from(self.table_bytes.to_string()),
+            Cell::from(self.index_bytes.to_string()),
+            Cell::from(self.toast_bytes.to_string()),
+        ]
+    }
+
+    fn field_metadata() -> &'static [FieldMetadata] {
+        pgtop_queries::queries::largest_things::LargestTables::field_metadata()
+    }
+}
+
+impl TableRenderable for crate::pgutils::LargestIndexes {
+    fn to_cells(&self) -> Vec<Cell<'_>> {
+        vec![
+            Cell::from(self.schema.as_str()),
+            Cell::from(self.index_name.as_str()),
+            Cell::from(self.index_bytes.to_string()),
+            Cell::from(self.on_relation.as_str()),
+        ]
+    }
+
+    fn field_metadata() -> &'static [FieldMetadata] {
+        pgtop_queries::queries::largest_things::LargestIndexes::field_metadata()
+    }
+}
+
 // Much simpler rendering - no massive match statements!
 pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     let main_chunks = Layout::default()
@@ -921,6 +972,9 @@ fn draw_query_modal(f: &mut Frame<'_>, app: &mut App) {
                 PredefinedQuery::TempFileUsage => "Temp File Usage",
                 PredefinedQuery::ConfigCheck => "Config Check",
                 PredefinedQuery::SchemaBySize => "Schema by Size",
+                PredefinedQuery::BlockingChains => "Blocking Chains",
+                PredefinedQuery::LargestTables => "Largest Tables",
+                PredefinedQuery::LargestIndexes => "Largest Indexes",
                 _ => "Unknown",
             };
             if i == sel {
@@ -1027,7 +1081,10 @@ fn render_generic_table_single(
         crate::query_system::PredefinedQuery::ConfigCheck => (crate::pgutils::ConfigCheck, "Config Check"),
         crate::query_system::PredefinedQuery::CheckpointStats => (crate::pgutils::CheckpointStatsPg17, "Checkpoint Stats"),
         crate::query_system::PredefinedQuery::IndexBloat => (crate::pgutils::IndexBloat, "Index Bloat"),
-        crate::query_system::PredefinedQuery::ToastUsage => (crate::pgutils::ToastStats, "Toast Usage")
+        crate::query_system::PredefinedQuery::ToastUsage => (crate::pgutils::ToastStats, "Toast Usage"),
+        crate::query_system::PredefinedQuery::BlockingChains => (crate::pgutils::BlockingChains, "Blocking Chains"),
+        crate::query_system::PredefinedQuery::LargestTables => (crate::pgutils::LargestTables, "Largest Tables"),
+        crate::query_system::PredefinedQuery::LargestIndexes => (crate::pgutils::LargestIndexes, "Largest Indexes")
     });
 }
 
@@ -1132,7 +1189,10 @@ fn render_typed_rows_for_pane(
         crate::query_system::PredefinedQuery::IdleInTransaction => (crate::pgutils::IdleInTransaction, "Idle in Transaction"),
         crate::query_system::PredefinedQuery::HighIOTables => (crate::pgutils::HighIoTables, "High IO Tables"),
         crate::query_system::PredefinedQuery::CheckpointStats => (crate::pgutils::CheckpointStatsPg17, "Checkpoint Stats"),
-        crate::query_system::PredefinedQuery::AutovacuumStats => (crate::pgutils::AutoVacuumStats, "Autovacuum Stats")
+        crate::query_system::PredefinedQuery::AutovacuumStats => (crate::pgutils::AutoVacuumStats, "Autovacuum Stats"),
+        crate::query_system::PredefinedQuery::BlockingChains => (crate::pgutils::BlockingChains, "Blocking Chains"),
+        crate::query_system::PredefinedQuery::LargestTables => (crate::pgutils::LargestTables, "Largest Tables"),
+        crate::query_system::PredefinedQuery::LargestIndexes => (crate::pgutils::LargestIndexes, "Largest Indexes")
     });
 }
 
