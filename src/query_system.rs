@@ -141,7 +141,6 @@ impl PredefinedQuery {
             PredefinedQuery::AutovacuumStats, // Bottom right
         ]
     }
-
 }
 
 // Simplified approach using function pointers instead of complex traits

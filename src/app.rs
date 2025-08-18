@@ -821,7 +821,7 @@ impl<'a> App<'a> {
                     // Multi-pane tabs
                     self.get_focused_pane_result()
                 };
-                
+
                 if let Some(result) = result {
                     let max_cols = result.field_metadata.len();
                     if max_cols > 0 {
