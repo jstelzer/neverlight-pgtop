@@ -5,6 +5,79 @@ use rust_decimal::prelude::*;
 use std::collections::HashMap;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
+// Macro to reduce query registration boilerplate
+macro_rules! register_queries {
+    ($registry:expr, [$(($variant:ident, $name:literal, $loading:literal, $search:expr, $select:expr, $widths:expr, $method:ident)),*]) => {
+        $(
+            $registry.register(
+                PredefinedQuery::$variant,
+                QueryInfo {
+                    name: $name,
+                    loading_message: $loading,
+                    supports_search: $search,
+                    supports_selection: $select,
+                    column_widths: $widths,
+                },
+                |client| async move {
+                    client.$method().await.map_err(|e| format!("Query error: {}", e).into())
+                },
+            );
+        )*
+    };
+}
+
+// Macro for updating pane state
+macro_rules! update_pane_state {
+    ($self:expr, $pane:expr, $row:expr) => {
+        $self.selected_row.insert($pane, $row);
+        $self.table_scroll.insert($pane, $row);
+    };
+}
+
+// Macro for navigation logic
+macro_rules! handle_navigation {
+    ($self:expr, $delta_fn:expr) => {
+        if $self.tabs.index == 3 {
+            // Queries tab - use Top pane for navigation
+            let len = $self.get_modal_query_result().map(|r| r.len()).unwrap_or(0);
+            let current_row = *$self.selected_row.get(&PanePosition::Top).unwrap_or(&0);
+            let new_row = $delta_fn(current_row, len);
+            update_pane_state!($self, PanePosition::Top, new_row);
+        } else {
+            // Multi-pane tabs
+            let len = $self.focused_pane_rows_len();
+            let current_row = *$self.selected_row.get(&$self.focused_pane).unwrap_or(&0);
+            let new_row = $delta_fn(current_row, len);
+            update_pane_state!($self, $self.focused_pane, new_row);
+        }
+    };
+}
+
+// Macro to generate timing adjustment methods
+macro_rules! timing_adjusters {
+    ($(($fn_name:ident, $field:ident, $min:expr, $max:expr, $counter:ident, $delta:expr)),*) => {
+        $(
+            pub fn $fn_name(&mut self) {
+                self.timing_config.$field = (self.timing_config.$field as i32 + $delta).clamp($min, $max) as u32;
+                self.$counter = 0;
+            }
+        )*
+    };
+}
+
+// Macro to implement query name mapping
+macro_rules! impl_query_names {
+    ($(($variant:ident, $name:literal)),*) => {
+        impl PredefinedQueryExt for PredefinedQuery {
+            fn name(&self) -> &'static str {
+                match self {
+                    $(PredefinedQuery::$variant => $name),*
+                }
+            }
+        }
+    };
+}
+
 // Connection info for the top bar
 #[derive(Debug, Clone)]
 pub struct ConnectionInfo {
@@ -217,269 +290,23 @@ impl<'a> App<'a> {
     }
 
     fn register_queries(registry: &mut QueryRegistry) {
-        // Register LockInfo query
-        registry.register(
-            PredefinedQuery::LockInfo,
-            QueryInfo {
-                name: "Lock Info",
-                loading_message: "Loading lock info...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![16; 7],
-            },
-            |client| async move {
-                client
-                    .lock_info()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        // Register Schema By Size query
-        registry.register(
-            PredefinedQuery::SchemaBySize,
-            QueryInfo {
-                name: "Schema Sizes",
-                loading_message: "Loading schema sizes...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![20, 15, 20],
-            },
-            |client| async move {
-                client
-                    .schema_by_size()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        // Register ActiveConnections query
-        registry.register(
-            PredefinedQuery::ActiveConnections,
-            QueryInfo {
-                name: "Active Connections",
-                loading_message: "Loading active connections...",
-                supports_search: true,
-                supports_selection: true,
-                column_widths: vec![16; 7],
-            },
-            |client| async move {
-                client
-                    .active_connections()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        // Register DatabaseSizes query
-        registry.register(
-            PredefinedQuery::DatabaseSizes,
-            QueryInfo {
-                name: "Database Sizes",
-                loading_message: "Loading database sizes...",
-                supports_search: false,
-                supports_selection: false,
-                column_widths: vec![20, 15],
-            },
-            |client| async move {
-                client
-                    .database_sizes()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        // Register remaining modal queries
-        registry.register(
-            PredefinedQuery::TableBloat,
-            QueryInfo {
-                name: "Table Bloat",
-                loading_message: "Loading table bloat...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![15, 20, 15, 15, 12],
-            },
-            |client| async move {
-                client
-                    .table_bloat()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::LongRunningTransactions,
-            QueryInfo {
-                name: "Long Running Transactions",
-                loading_message: "Loading long running transactions...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![12, 8, 12, 10, 12, 20],
-            },
-            |client| async move {
-                client
-                    .long_running_transactions()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::IdleInTransaction,
-            QueryInfo {
-                name: "Idle in Transaction",
-                loading_message: "Loading idle in transaction...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![12, 8, 12, 15, 15, 10, 20, 30],
-            },
-            |client| async move {
-                client
-                    .idle_in_transaction()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::SlowQueries,
-            QueryInfo {
-                name: "Slow Queries",
-                loading_message: "Loading slow queries...",
-                supports_search: true,
-                supports_selection: true,
-                column_widths: vec![8, 12, 12, 10, 20, 15, 30],
-            },
-            |client| async move {
-                client
-                    .slow_queries()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        // Register HighIOTables (Stats tab - top pane)
-        registry.register(
-            PredefinedQuery::HighIOTables,
-            QueryInfo {
-                name: "High IO Tables",
-                loading_message: "Loading high IO tables...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![15, 20, 12, 12, 12, 12],
-            },
-            |client| async move {
-                client
-                    .high_io_tables()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::TempFileUsage,
-            QueryInfo {
-                name: "Temp File Usage",
-                loading_message: "Loading temp file usage...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![15, 20, 12, 12, 12],
-            },
-            |client| async move {
-                client
-                    .temp_file_usage()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::AutovacuumStats,
-            QueryInfo {
-                name: "Autovacuum Stats",
-                loading_message: "Loading autovacuum stats...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![15, 20, 12, 15, 15, 15],
-            },
-            |client| async move {
-                client
-                    .auto_vacuum_stats()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::ConfigCheck,
-            QueryInfo {
-                name: "Config Check",
-                loading_message: "Loading config check...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![25, 15, 30],
-            },
-            |client| async move {
-                client
-                    .config_check()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        // Note: BgWriterStats removed - CheckpointStats handles this functionality
-
-        // Register CheckpointStats (Stats tab - bottom left pane)
-        registry.register(
-            PredefinedQuery::CheckpointStats,
-            QueryInfo {
-                name: "Checkpoint Stats",
-                loading_message: "Loading checkpoint stats...",
-                supports_search: false,
-                supports_selection: false,
-                column_widths: vec![15, 15, 15, 15, 15, 15],
-            },
-            |client| async move {
-                client
-                    .checkpoint_stats_pg17()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::IndexBloat,
-            QueryInfo {
-                name: "Index Bloat",
-                loading_message: "Loading index bloat...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![15, 20, 20, 12, 12, 12],
-            },
-            |client| async move {
-                client
-                    .index_bloat()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
-
-        registry.register(
-            PredefinedQuery::ToastUsage,
-            QueryInfo {
-                name: "Toast Usage",
-                loading_message: "Loading toast usage...",
-                supports_search: false,
-                supports_selection: true,
-                column_widths: vec![15, 20, 12, 12, 12, 15],
-            },
-            |client| async move {
-                client
-                    .toast_stats()
-                    .await
-                    .map_err(|e| format!("Query error: {}", e).into())
-            },
-        );
+        register_queries!(registry, [
+            (LockInfo, "Lock Info", "Loading lock info...", false, true, vec![16; 7], lock_info),
+            (SchemaBySize, "Schema Sizes", "Loading schema sizes...", false, true, vec![20, 15, 20], schema_by_size),
+            (ActiveConnections, "Active Connections", "Loading active connections...", true, true, vec![16; 7], active_connections),
+            (DatabaseSizes, "Database Sizes", "Loading database sizes...", false, false, vec![20, 15], database_sizes),
+            (TableBloat, "Table Bloat", "Loading table bloat...", false, true, vec![15, 20, 15, 15, 12], table_bloat),
+            (LongRunningTransactions, "Long Running Transactions", "Loading long running transactions...", false, true, vec![12, 8, 12, 10, 12, 20], long_running_transactions),
+            (IdleInTransaction, "Idle in Transaction", "Loading idle in transaction...", false, true, vec![12, 8, 12, 15, 15, 10, 20, 30], idle_in_transaction),
+            (SlowQueries, "Slow Queries", "Loading slow queries...", true, true, vec![8, 12, 12, 10, 20, 15, 30], slow_queries),
+            (HighIOTables, "High IO Tables", "Loading high IO tables...", false, true, vec![15, 20, 12, 12, 12, 12], high_io_tables),
+            (TempFileUsage, "Temp File Usage", "Loading temp file usage...", false, true, vec![15, 20, 12, 12, 12], temp_file_usage),
+            (AutovacuumStats, "Autovacuum Stats", "Loading autovacuum stats...", false, true, vec![15, 20, 12, 15, 15, 15], auto_vacuum_stats),
+            (ConfigCheck, "Config Check", "Loading config check...", false, true, vec![25, 15, 30], config_check),
+            (CheckpointStats, "Checkpoint Stats", "Loading checkpoint stats...", false, false, vec![15, 15, 15, 15, 15, 15], checkpoint_stats_pg17),
+            (IndexBloat, "Index Bloat", "Loading index bloat...", false, true, vec![15, 20, 20, 12, 12, 12], index_bloat),
+            (ToastUsage, "Toast Usage", "Loading toast usage...", false, true, vec![15, 20, 12, 12, 12, 15], toast_stats)
+        ]);
     }
 
     // Get the query for a specific pane in the current tab
@@ -546,7 +373,10 @@ impl<'a> App<'a> {
                     }
                 }
                 QueryUpdate::Error(query_type, error) => {
-                    let result = QueryResult::error(error, query_type.name().to_string());
+                    let result = QueryResult::error(error, {
+                        use PredefinedQueryExt;
+                        query_type.name().to_string()
+                    });
                     self.query_results.insert(query_type, result);
                     // Clear the running task if it matches
                     if self.current_query_task == Some(query_type) {
@@ -703,106 +533,32 @@ impl<'a> App<'a> {
                 self.search_state.input.clear();
             }
             KeyCode::Down => {
-                if self.tabs.index == 3 {
-                    // Queries tab - use Top pane for navigation
-                    let len = self.get_modal_query_result().map(|r| r.len()).unwrap_or(0);
-                    let current_row = *self.selected_row.get(&PanePosition::Top).unwrap_or(&0);
-                    if current_row + 1 < len {
-                        let new_row = current_row + 1;
-                        self.selected_row.insert(PanePosition::Top, new_row);
-                        self.table_scroll.insert(PanePosition::Top, new_row);
-                    }
-                } else {
-                    // Multi-pane tabs
-                    let len = self.focused_pane_rows_len();
-                    let current_row = *self.selected_row.get(&self.focused_pane).unwrap_or(&0);
-                    if current_row + 1 < len {
-                        let new_row = current_row + 1;
-                        self.selected_row.insert(self.focused_pane, new_row);
-                        self.table_scroll.insert(self.focused_pane, new_row);
-                    }
-                }
+                handle_navigation!(self, |current: usize, len: usize| {
+                    if current + 1 < len { current + 1 } else { current }
+                });
             }
             KeyCode::Up => {
-                if self.tabs.index == 3 {
-                    // Queries tab - use Top pane for navigation
-                    let current_row = *self.selected_row.get(&PanePosition::Top).unwrap_or(&0);
-                    if current_row > 0 {
-                        let new_row = current_row - 1;
-                        self.selected_row.insert(PanePosition::Top, new_row);
-                        self.table_scroll.insert(PanePosition::Top, new_row);
-                    }
-                } else {
-                    // Multi-pane tabs
-                    let current_row = *self.selected_row.get(&self.focused_pane).unwrap_or(&0);
-                    if current_row > 0 {
-                        let new_row = current_row - 1;
-                        self.selected_row.insert(self.focused_pane, new_row);
-                        self.table_scroll.insert(self.focused_pane, new_row);
-                    }
-                }
+                handle_navigation!(self, |current: usize, _len: usize| {
+                    current.saturating_sub(1)
+                });
             }
             KeyCode::PageDown => {
-                if self.tabs.index == 3 {
-                    // Queries tab - use Top pane for navigation
-                    let len = self.get_modal_query_result().map(|r| r.len()).unwrap_or(0);
-                    let current_row = *self.selected_row.get(&PanePosition::Top).unwrap_or(&0);
-                    let new_row = (current_row.saturating_add(10)).min(len.saturating_sub(1));
-                    self.selected_row.insert(PanePosition::Top, new_row);
-                    self.table_scroll.insert(PanePosition::Top, new_row);
-                } else {
-                    // Multi-pane tabs
-                    let len = self.focused_pane_rows_len();
-                    let current_row = *self.selected_row.get(&self.focused_pane).unwrap_or(&0);
-                    let new_row = (current_row.saturating_add(10)).min(len.saturating_sub(1));
-                    self.selected_row.insert(self.focused_pane, new_row);
-                    self.table_scroll.insert(self.focused_pane, new_row);
-                }
+                handle_navigation!(self, |current: usize, len: usize| {
+                    (current.saturating_add(10)).min(len.saturating_sub(1))
+                });
             }
             KeyCode::PageUp => {
-                if self.tabs.index == 3 {
-                    // Queries tab - use Top pane for navigation
-                    let current_row = *self.selected_row.get(&PanePosition::Top).unwrap_or(&0);
-                    let new_row = current_row.saturating_sub(10);
-                    self.selected_row.insert(PanePosition::Top, new_row);
-                    self.table_scroll.insert(PanePosition::Top, new_row);
-                } else {
-                    // Multi-pane tabs
-                    let current_row = *self.selected_row.get(&self.focused_pane).unwrap_or(&0);
-                    let new_row = current_row.saturating_sub(10);
-                    self.selected_row.insert(self.focused_pane, new_row);
-                    self.table_scroll.insert(self.focused_pane, new_row);
-                }
+                handle_navigation!(self, |current: usize, _len: usize| {
+                    current.saturating_sub(10)
+                });
             }
             KeyCode::Home => {
-                if self.tabs.index == 3 {
-                    // Queries tab - use Top pane for navigation
-                    self.selected_row.insert(PanePosition::Top, 0);
-                    self.table_scroll.insert(PanePosition::Top, 0);
-                } else {
-                    // Multi-pane tabs
-                    self.selected_row.insert(self.focused_pane, 0);
-                    self.table_scroll.insert(self.focused_pane, 0);
-                }
+                handle_navigation!(self, |_current: usize, _len: usize| 0);
             }
             KeyCode::End => {
-                if self.tabs.index == 3 {
-                    // Queries tab - use Top pane for navigation
-                    let len = self.get_modal_query_result().map(|r| r.len()).unwrap_or(0);
-                    if len > 0 {
-                        let new_row = len - 1;
-                        self.selected_row.insert(PanePosition::Top, new_row);
-                        self.table_scroll.insert(PanePosition::Top, new_row);
-                    }
-                } else {
-                    // Multi-pane tabs
-                    let len = self.focused_pane_rows_len();
-                    if len > 0 {
-                        let new_row = len - 1;
-                        self.selected_row.insert(self.focused_pane, new_row);
-                        self.table_scroll.insert(self.focused_pane, new_row);
-                    }
-                }
+                handle_navigation!(self, |_current: usize, len: usize| {
+                    if len > 0 { len - 1 } else { 0 }
+                });
             }
             // Pane navigation
             KeyCode::Tab => {
@@ -908,34 +664,13 @@ impl<'a> App<'a> {
         Ok(())
     }
 
-    // Methods to adjust timing settings
-    pub fn increase_query_refresh_interval(&mut self) {
-        self.timing_config.query_refresh_seconds =
-            (self.timing_config.query_refresh_seconds + 1).min(60);
-        // Reset counter to apply new timing immediately
-        self.query_refresh_counter = 0;
-    }
-
-    pub fn decrease_query_refresh_interval(&mut self) {
-        self.timing_config.query_refresh_seconds =
-            (self.timing_config.query_refresh_seconds.saturating_sub(1)).max(1);
-        // Reset counter to apply new timing immediately
-        self.query_refresh_counter = 0;
-    }
-
-    pub fn increase_stats_refresh_interval(&mut self) {
-        self.timing_config.stats_refresh_seconds =
-            (self.timing_config.stats_refresh_seconds + 1).min(120);
-        // Reset counter to apply new timing immediately
-        self.tick_counter = 0;
-    }
-
-    pub fn decrease_stats_refresh_interval(&mut self) {
-        self.timing_config.stats_refresh_seconds =
-            (self.timing_config.stats_refresh_seconds.saturating_sub(1)).max(1);
-        // Reset counter to apply new timing immediately
-        self.tick_counter = 0;
-    }
+    // Generate all timing adjustment methods using the macro
+    timing_adjusters!(
+        (increase_query_refresh_interval, query_refresh_seconds, 1, 60, query_refresh_counter, 1),
+        (decrease_query_refresh_interval, query_refresh_seconds, 1, 60, query_refresh_counter, -1),
+        (increase_stats_refresh_interval, stats_refresh_seconds, 1, 120, tick_counter, 1),
+        (decrease_stats_refresh_interval, stats_refresh_seconds, 1, 120, tick_counter, -1)
+    );
 
     // Schedule background stats refresh
     fn schedule_stats_refresh(&self) {
@@ -1115,24 +850,20 @@ trait PredefinedQueryExt {
     fn name(&self) -> &'static str;
 }
 
-impl PredefinedQueryExt for PredefinedQuery {
-    fn name(&self) -> &'static str {
-        match self {
-            PredefinedQuery::ActiveConnections => "Active Connections",
-            PredefinedQuery::LockInfo => "Lock Info",
-            PredefinedQuery::DatabaseSizes => "Database Sizes",
-            PredefinedQuery::SlowQueries => "Slow Queries",
-            PredefinedQuery::LongRunningTransactions => "Long Running Transactions",
-            PredefinedQuery::IdleInTransaction => "Idle in Transaction",
-            PredefinedQuery::HighIOTables => "High IO Tables",
-            PredefinedQuery::CheckpointStats => "Checkpoint Stats",
-            PredefinedQuery::AutovacuumStats => "Autovacuum Stats",
-            PredefinedQuery::TableBloat => "Table Bloat",
-            PredefinedQuery::IndexBloat => "Index Bloat",
-            PredefinedQuery::ToastUsage => "Toast Usage",
-            PredefinedQuery::TempFileUsage => "Temp File Usage",
-            PredefinedQuery::ConfigCheck => "Config Check",
-            PredefinedQuery::SchemaBySize => "Schema By Size",
-        }
-    }
-}
+impl_query_names!(
+    (ActiveConnections, "Active Connections"),
+    (LockInfo, "Lock Info"),
+    (DatabaseSizes, "Database Sizes"),
+    (SlowQueries, "Slow Queries"),
+    (LongRunningTransactions, "Long Running Transactions"),
+    (IdleInTransaction, "Idle in Transaction"),
+    (HighIOTables, "High IO Tables"),
+    (CheckpointStats, "Checkpoint Stats"),
+    (AutovacuumStats, "Autovacuum Stats"),
+    (TableBloat, "Table Bloat"),
+    (IndexBloat, "Index Bloat"),
+    (ToastUsage, "Toast Usage"),
+    (TempFileUsage, "Temp File Usage"),
+    (ConfigCheck, "Config Check"),
+    (SchemaBySize, "Schema By Size")
+);
