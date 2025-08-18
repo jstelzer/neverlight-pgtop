@@ -30,7 +30,7 @@ ORDER BY duration DESC
 LIMIT 10;
 
 --! high_io_tables
-SELECT relname::text AS table, seq_scan, idx_scan, n_tup_ins, n_tup_upd, n_tup_del
+SELECT relname::text AS table, COALESCE(seq_scan, 0) AS seq_scan, COALESCE(idx_scan, 0) AS idx_scan, COALESCE(n_tup_ins, 0) AS n_tup_ins, COALESCE(n_tup_upd, 0) AS n_tup_upd, COALESCE(n_tup_del, 0) AS n_tup_del
 FROM pg_stat_user_tables
 ORDER BY seq_scan DESC
 LIMIT 10;
