@@ -5,65 +5,57 @@ use crate::types::FieldMetadata;
 pub struct TopBarInfo {
     pub pg_version: String,
     pub cache_hit_ratio: rust_decimal::Decimal,
+    pub active_connections: i32,
+    pub db_size_mb: rust_decimal::Decimal,
+    pub total_sessions: i64,
+    pub total_deadlocks: i64,
     pub total_transactions: i64,
     pub total_tuples_returned: i64,
     pub stats_reset_epoch: rust_decimal::Decimal,
     pub current_epoch: rust_decimal::Decimal,
-    pub active_connections: i32,
-    pub total_sessions: i64,
-    pub total_deadlocks: i64,
-    pub temp_files_count: i64,
-    pub temp_bytes_total: i64,
-    pub wal_bytes: rust_decimal::Decimal,
-    pub wal_stats_reset_epoch: rust_decimal::Decimal,
+    pub replication_lag_seconds: i32,
 }
 pub struct TopBarInfoBorrowed<'a> {
     pub pg_version: &'a str,
     pub cache_hit_ratio: rust_decimal::Decimal,
+    pub active_connections: i32,
+    pub db_size_mb: rust_decimal::Decimal,
+    pub total_sessions: i64,
+    pub total_deadlocks: i64,
     pub total_transactions: i64,
     pub total_tuples_returned: i64,
     pub stats_reset_epoch: rust_decimal::Decimal,
     pub current_epoch: rust_decimal::Decimal,
-    pub active_connections: i32,
-    pub total_sessions: i64,
-    pub total_deadlocks: i64,
-    pub temp_files_count: i64,
-    pub temp_bytes_total: i64,
-    pub wal_bytes: rust_decimal::Decimal,
-    pub wal_stats_reset_epoch: rust_decimal::Decimal,
+    pub replication_lag_seconds: i32,
 }
 impl<'a> From<TopBarInfoBorrowed<'a>> for TopBarInfo {
     fn from(
         TopBarInfoBorrowed {
             pg_version,
             cache_hit_ratio,
+            active_connections,
+            db_size_mb,
+            total_sessions,
+            total_deadlocks,
             total_transactions,
             total_tuples_returned,
             stats_reset_epoch,
             current_epoch,
-            active_connections,
-            total_sessions,
-            total_deadlocks,
-            temp_files_count,
-            temp_bytes_total,
-            wal_bytes,
-            wal_stats_reset_epoch,
+            replication_lag_seconds,
         }: TopBarInfoBorrowed<'a>,
     ) -> Self {
         Self {
             pg_version: pg_version.into(),
             cache_hit_ratio,
+            active_connections,
+            db_size_mb,
+            total_sessions,
+            total_deadlocks,
             total_transactions,
             total_tuples_returned,
             stats_reset_epoch,
             current_epoch,
-            active_connections,
-            total_sessions,
-            total_deadlocks,
-            temp_files_count,
-            temp_bytes_total,
-            wal_bytes,
-            wal_stats_reset_epoch,
+            replication_lag_seconds,
         }
     }
 }
@@ -79,6 +71,26 @@ impl TopBarInfo {
                 name: "cache_hit_ratio",
                 rust_type: "rust_decimal::Decimal",
                 pg_type: "pg_catalog.numeric",
+            },
+            FieldMetadata {
+                name: "active_connections",
+                rust_type: "i32",
+                pg_type: "pg_catalog.int4",
+            },
+            FieldMetadata {
+                name: "db_size_mb",
+                rust_type: "rust_decimal::Decimal",
+                pg_type: "pg_catalog.numeric",
+            },
+            FieldMetadata {
+                name: "total_sessions",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "total_deadlocks",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
             },
             FieldMetadata {
                 name: "total_transactions",
@@ -101,39 +113,9 @@ impl TopBarInfo {
                 pg_type: "pg_catalog.numeric",
             },
             FieldMetadata {
-                name: "active_connections",
+                name: "replication_lag_seconds",
                 rust_type: "i32",
                 pg_type: "pg_catalog.int4",
-            },
-            FieldMetadata {
-                name: "total_sessions",
-                rust_type: "i64",
-                pg_type: "pg_catalog.int8",
-            },
-            FieldMetadata {
-                name: "total_deadlocks",
-                rust_type: "i64",
-                pg_type: "pg_catalog.int8",
-            },
-            FieldMetadata {
-                name: "temp_files_count",
-                rust_type: "i64",
-                pg_type: "pg_catalog.int8",
-            },
-            FieldMetadata {
-                name: "temp_bytes_total",
-                rust_type: "i64",
-                pg_type: "pg_catalog.int8",
-            },
-            FieldMetadata {
-                name: "wal_bytes",
-                rust_type: "rust_decimal::Decimal",
-                pg_type: "pg_catalog.numeric",
-            },
-            FieldMetadata {
-                name: "wal_stats_reset_epoch",
-                rust_type: "rust_decimal::Decimal",
-                pg_type: "pg_catalog.numeric",
             },
         ]
     }
@@ -210,7 +192,7 @@ where
 pub struct TopBarInfoStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn top_bar_info() -> TopBarInfoStmt {
     TopBarInfoStmt(
-        "SELECT version() as pg_version, ROUND( CASE WHEN (blks_hit + blks_read) > 0 THEN (blks_hit * 100.0 / (blks_hit + blks_read)) ELSE 0 END, 2 ) as cache_hit_ratio, xact_commit + xact_rollback as total_transactions, tup_returned as total_tuples_returned, COALESCE(EXTRACT(EPOCH FROM stats_reset), 0) as stats_reset_epoch, EXTRACT(EPOCH FROM now()) as current_epoch, numbackends as active_connections, sessions as total_sessions, deadlocks as total_deadlocks, temp_files as temp_files_count, temp_bytes as temp_bytes_total, COALESCE( (SELECT wal_bytes FROM pg_stat_wal LIMIT 1), 0 ) as wal_bytes, COALESCE( (SELECT EXTRACT(EPOCH FROM stats_reset) FROM pg_stat_wal LIMIT 1), COALESCE(EXTRACT(EPOCH FROM stats_reset), 0) ) as wal_stats_reset_epoch FROM pg_stat_database WHERE datname = current_database()",
+        "SELECT CASE WHEN position(' on ' in version()) > 0 THEN substring(version() from 1 for position(' on ' in version()) - 1) ELSE version() END as pg_version, ROUND( CASE WHEN (blks_hit + blks_read) > 0 THEN (blks_hit * 100.0 / (blks_hit + blks_read)) ELSE 100.0 END, 1 ) as cache_hit_ratio, numbackends as active_connections, ROUND(pg_database_size(current_database()) / 1024.0 / 1024.0, 1) as db_size_mb, sessions as total_sessions, deadlocks as total_deadlocks, xact_commit + xact_rollback as total_transactions, tup_returned as total_tuples_returned, COALESCE(EXTRACT(EPOCH FROM stats_reset), 0) as stats_reset_epoch, EXTRACT(EPOCH FROM now()) as current_epoch, CASE WHEN pg_is_in_recovery() THEN EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp())::int ELSE NULL END as replication_lag_seconds FROM pg_stat_database WHERE datname = current_database()",
         None,
     )
 }
@@ -236,17 +218,15 @@ impl TopBarInfoStmt {
                     Ok(TopBarInfoBorrowed {
                         pg_version: row.try_get(0)?,
                         cache_hit_ratio: row.try_get(1)?,
-                        total_transactions: row.try_get(2)?,
-                        total_tuples_returned: row.try_get(3)?,
-                        stats_reset_epoch: row.try_get(4)?,
-                        current_epoch: row.try_get(5)?,
-                        active_connections: row.try_get(6)?,
-                        total_sessions: row.try_get(7)?,
-                        total_deadlocks: row.try_get(8)?,
-                        temp_files_count: row.try_get(9)?,
-                        temp_bytes_total: row.try_get(10)?,
-                        wal_bytes: row.try_get(11)?,
-                        wal_stats_reset_epoch: row.try_get(12)?,
+                        active_connections: row.try_get(2)?,
+                        db_size_mb: row.try_get(3)?,
+                        total_sessions: row.try_get(4)?,
+                        total_deadlocks: row.try_get(5)?,
+                        total_transactions: row.try_get(6)?,
+                        total_tuples_returned: row.try_get(7)?,
+                        stats_reset_epoch: row.try_get(8)?,
+                        current_epoch: row.try_get(9)?,
+                        replication_lag_seconds: row.try_get(10)?,
                     })
                 },
             mapper: |it| TopBarInfo::from(it),

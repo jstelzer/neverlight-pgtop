@@ -90,6 +90,9 @@ pub struct ConnectionInfo {
     pub qps: Option<f64>,             // Rows per second (from tup_returned)
     pub cache_hit_ratio: Option<f64>, // Cache hit percentage
     pub wal_mb_per_sec: Option<f64>,  // WAL MB/s
+    pub db_size_mb: Option<f64>,      // Database size in MB
+    pub total_connections: Option<i32>, // Total connections
+    pub replication_lag_seconds: Option<i32>, // Replication lag for replicas
 }
 
 impl Default for ConnectionInfo {
@@ -104,6 +107,9 @@ impl Default for ConnectionInfo {
             qps: None,
             cache_hit_ratio: None,
             wal_mb_per_sec: None,
+            db_size_mb: None,
+            total_connections: None,
+            replication_lag_seconds: None,
         }
     }
 }
@@ -248,6 +254,9 @@ impl<'a> App<'a> {
             qps: None,
             cache_hit_ratio: None,
             wal_mb_per_sec: None,
+            db_size_mb: None,
+            total_connections: None,
+            replication_lag_seconds: None,
         };
         // Initialize pane state
         let mut table_scroll = HashMap::new();
@@ -876,6 +885,11 @@ impl<'a> App<'a> {
 
                         // Update cache hit ratio (convert Decimal to f64)
                         connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
+                        
+                        // Update new metrics
+                        connection_info.db_size_mb = stats.db_size_mb.to_f64();
+                        connection_info.total_connections = Some(stats.active_connections);
+                        connection_info.replication_lag_seconds = Some(stats.replication_lag_seconds);
 
                         // Calculate TPS (Transactions Per Second)
                         if let (Some(current_epoch), Some(stats_reset_epoch)) = (
@@ -901,19 +915,7 @@ impl<'a> App<'a> {
                             }
                         }
 
-                        // Calculate WAL rate (MB/s) if available
-                        if let (Some(current_epoch), Some(wal_reset_epoch), Some(wal_bytes)) = (
-                            stats.current_epoch.to_f64(),
-                            stats.wal_stats_reset_epoch.to_f64(),
-                            stats.wal_bytes.to_f64(),
-                        ) {
-                            let wal_uptime = current_epoch - wal_reset_epoch;
-                            if wal_uptime > 0.0 && wal_bytes > 0.0 {
-                                let wal_mb = wal_bytes / (1024.0 * 1024.0);
-                                let wal_rate = wal_mb / wal_uptime;
-                                connection_info.wal_mb_per_sec = Some(wal_rate);
-                            }
-                        }
+                        // WAL metrics removed from this simplified query
 
                         // Send updated connection info back to the main thread
                         let _ = tx.send(QueryUpdate::ConnectionInfo(connection_info));
@@ -985,6 +987,11 @@ impl<'a> App<'a> {
 
                     // Update cache hit ratio (convert Decimal to f64)
                     self.connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
+                    
+                    // Update new metrics
+                    self.connection_info.db_size_mb = stats.db_size_mb.to_f64();
+                    self.connection_info.total_connections = Some(stats.active_connections);
+                    self.connection_info.replication_lag_seconds = Some(stats.replication_lag_seconds);
 
                     // Calculate TPS (Transactions Per Second)
                     if let (Some(current_epoch), Some(stats_reset_epoch)) = (
@@ -1009,19 +1016,7 @@ impl<'a> App<'a> {
                         }
                     }
 
-                    // Calculate WAL rate (MB/s) if available
-                    if let (Some(current_epoch), Some(wal_reset_epoch), Some(wal_bytes)) = (
-                        stats.current_epoch.to_f64(),
-                        stats.wal_stats_reset_epoch.to_f64(),
-                        stats.wal_bytes.to_f64(),
-                    ) {
-                        let wal_uptime = current_epoch - wal_reset_epoch;
-                        if wal_uptime > 0.0 && wal_bytes > 0.0 {
-                            let wal_mb = wal_bytes / (1024.0 * 1024.0);
-                            let wal_rate = wal_mb / wal_uptime;
-                            self.connection_info.wal_mb_per_sec = Some(wal_rate);
-                        }
-                    }
+                    // WAL metrics removed from this simplified query
                 }
             }
             Err(_e) => {

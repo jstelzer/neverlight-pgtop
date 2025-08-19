@@ -1451,10 +1451,53 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
         ));
     }
 
-    if let Some(wal_rate) = conn.wal_mb_per_sec {
+    // Database size instead of WAL rate for more useful info
+    if let Some(db_size) = conn.db_size_mb {
+        let formatted_size = if db_size < 1024.0 {
+            format!(" | DB: {:.1} MB", db_size)
+        } else {
+            format!(" | DB: {:.1} GB", db_size / 1024.0)
+        };
         spans.push(Span::styled(
-            format!(" | WAL: {:.1} MB/s", wal_rate),
-            Style::default().fg(Color::Magenta),
+            formatted_size,
+            Style::default().fg(Color::Blue),
+        ));
+    }
+    
+    // Show total connections
+    if let Some(total_conns) = conn.total_connections {
+        let color = if total_conns > 80 {
+            Color::Red
+        } else if total_conns > 50 {
+            Color::Yellow
+        } else {
+            Color::Green
+        };
+        spans.push(Span::styled(
+            format!(" | Conn: {}", total_conns),
+            Style::default().fg(color),
+        ));
+    }
+    
+    // Show replication lag for replicas
+    if let Some(lag_seconds) = conn.replication_lag_seconds {
+        let color = if lag_seconds > 300 {
+            Color::Red
+        } else if lag_seconds > 60 {
+            Color::Yellow
+        } else {
+            Color::Green
+        };
+        let formatted_lag = if lag_seconds > 3600 {
+            format!(" | Lag: {}h", lag_seconds / 3600)
+        } else if lag_seconds > 60 {
+            format!(" | Lag: {}m", lag_seconds / 60)
+        } else {
+            format!(" | Lag: {}s", lag_seconds)
+        };
+        spans.push(Span::styled(
+            formatted_lag,
+            Style::default().fg(color),
         ));
     }
 

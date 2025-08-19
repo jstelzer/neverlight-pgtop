@@ -1,45 +1,45 @@
 --! top_bar_info
 SELECT 
-    -- PostgreSQL Version
-    version() as pg_version,
+    -- PostgreSQL Version (shortened)
+    CASE 
+        WHEN position(' on ' in version()) > 0 
+        THEN substring(version() from 1 for position(' on ' in version()) - 1)
+        ELSE version()
+    END as pg_version,
     
-    -- Cache Hit Ratio (from pg_stat_database blks_hit/blks_read)
+    -- Improved Cache Hit Ratio 
     ROUND(
         CASE 
             WHEN (blks_hit + blks_read) > 0 
             THEN (blks_hit * 100.0 / (blks_hit + blks_read))
-            ELSE 0 
-        END, 2
+            ELSE 100.0 
+        END, 1
     ) as cache_hit_ratio,
     
-    -- Database Stats for TPS calculation
-    xact_commit + xact_rollback as total_transactions,
+    -- Connection count (from pg_stat_database)
+    numbackends as active_connections,
     
-    -- Use tup_returned for rows per second (RPS)
+    -- Database size in MB
+    ROUND(pg_database_size(current_database()) / 1024.0 / 1024.0, 1) as db_size_mb,
+    
+    -- Session count and other useful stats
+    sessions as total_sessions,
+    deadlocks as total_deadlocks,
+    
+    -- Transactions for rate calculation
+    xact_commit + xact_rollback as total_transactions,
     tup_returned as total_tuples_returned,
     
     -- Timestamps for rate calculations
     COALESCE(EXTRACT(EPOCH FROM stats_reset), 0) as stats_reset_epoch,
     EXTRACT(EPOCH FROM now()) as current_epoch,
     
-    -- Connection Info
-    numbackends as active_connections,
-    
-    -- Additional useful stats
-    sessions as total_sessions,
-    deadlocks as total_deadlocks,
-    temp_files as temp_files_count,
-    temp_bytes as temp_bytes_total,
-    
-    -- WAL Stats (PostgreSQL 14+ compatible)
-    COALESCE(
-        (SELECT wal_bytes FROM pg_stat_wal LIMIT 1), 
-        0
-    ) as wal_bytes,
-    COALESCE(
-        (SELECT EXTRACT(EPOCH FROM stats_reset) FROM pg_stat_wal LIMIT 1),
-        COALESCE(EXTRACT(EPOCH FROM stats_reset), 0)
-    ) as wal_stats_reset_epoch
+    -- Replication lag in seconds (for replicas)
+    CASE 
+        WHEN pg_is_in_recovery() 
+        THEN EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp())::int
+        ELSE NULL 
+    END as replication_lag_seconds
 
 FROM pg_stat_database 
 WHERE datname = current_database();
