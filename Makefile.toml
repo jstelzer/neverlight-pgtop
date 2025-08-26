@@ -5,7 +5,6 @@ default_to_workspace = false
 script = [
     # Ensure any leftover container from previous runs doesn't block regeneration
     "docker compose down -v --remove-orphans || true",
-    "docker rm -f clorinde_postgres || true",
     "rm -rf clorinde",
     "clorinde schema schema.sql",
     "docker compose up -d",

@@ -680,12 +680,12 @@ impl<'a> App<'a> {
 
         match code {
             KeyCode::Char('q') => {
-                self.should_quit = true;
-            }
-            KeyCode::Char('Q') => {
                 self.query_modal_open = true;
                 self.query_modal_index = 0;
                 self.reset_pane_scroll_states();
+            }
+            KeyCode::Char('Q') | KeyCode::Esc => {
+                self.should_quit = true;
             }
             KeyCode::Char('/') => {
                 self.search_state.mode = true;
@@ -759,10 +759,6 @@ impl<'a> App<'a> {
             KeyCode::Char('?') => {
                 // Toggle help modal
                 self.help_modal_open = !self.help_modal_open;
-            }
-            KeyCode::Esc => {
-                // Close any open modals
-                self.help_modal_open = false;
             }
             // Timing adjustment hotkeys
             KeyCode::Char('+') => {

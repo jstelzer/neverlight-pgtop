@@ -765,7 +765,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
 
     let mut tab_row = titles;
     tab_row.push(Span::styled(
-        " [Q] Queries [?] Help [q] Quit",
+        " [q] Queries [?] Help [Q/Esc] Quit",
         Style::default()
             .fg(Color::Yellow)
             .add_modifier(Modifier::BOLD),
@@ -1348,7 +1348,7 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD),
         )]),
-        Line::from("  Q           Specialized query selector"),
+        Line::from("  q           Open query selector modal"),
         Line::from(""),
         Line::from(vec![Span::styled(
             "Timing:",
@@ -1366,8 +1366,7 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .add_modifier(Modifier::BOLD),
         )]),
         Line::from("  ?           Show/hide this help"),
-        Line::from("  q           Quit"),
-        Line::from("  Esc         Close modals"),
+        Line::from("  Q/Esc       Quit pgtop"),
     ];
 
     let para = Paragraph::new(help_text)
@@ -1463,7 +1462,7 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
             Style::default().fg(Color::Blue),
         ));
     }
-    
+
     // Show total connections
     if let Some(total_conns) = conn.total_connections {
         let color = if total_conns > 80 {
@@ -1478,7 +1477,7 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
             Style::default().fg(color),
         ));
     }
-    
+
     // Show replication lag for replicas
     if let Some(lag_seconds) = conn.replication_lag_seconds {
         let color = if lag_seconds > 300 {
@@ -1495,10 +1494,7 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
         } else {
             format!(" | Lag: {}s", lag_seconds)
         };
-        spans.push(Span::styled(
-            formatted_lag,
-            Style::default().fg(color),
-        ));
+        spans.push(Span::styled(formatted_lag, Style::default().fg(color)));
     }
 
     // Add timing information and refresh countdown

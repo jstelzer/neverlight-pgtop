@@ -1,7 +1,3 @@
-# pgtop - PostgreSQL Real-Time Monitor
-
-A terminal-based PostgreSQL monitoring tool with a multi-pane interface for comprehensive database observability.
-
 ## Features
 
 ### Multi-Pane Dashboard
@@ -55,7 +51,7 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | 
 - `Home` / `End` - Go to first/last row
 
 ### Query Management
-- `Q` - Open specialized query selector (Queries tab)
+- `q` - Open specialized query selector modal
 - `s` - Cycle through sort columns
 - `S` - Toggle sort direction (ascending/descending)
 
@@ -66,8 +62,7 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | 
 ### Other
 - `?` - Show help
 - `/` - Search within focused pane
-- `Esc` - Close modals/clear search
-- `q` - Quit
+- `Q` / `Esc` - Quit pgtop
 
 ## Installation
 
