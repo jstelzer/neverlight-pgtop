@@ -3,10 +3,10 @@ name: Release
 # Push a tag like v0.1.0 to build the release binaries and publish them as a
 # GitHub Release for that tag.
 #
-# Gate: nothing builds until the tagged commit is on master and every check
-# master's ruleset requires passed on it (dist/release-gate.sh). That's the
+# Gate: nothing builds until the tagged commit is on main and every check
+# main's ruleset requires passed on it (dist/release-gate.sh). That's the
 # test suite a release would otherwise run again, already run on this exact
-# commit. So tag only a commit whose master run went green.
+# commit. So tag only a commit whose main run went green.
 #
 # Provenance: the attest job records, in GitHub's attestation store and the
 # public Sigstore log, that this workflow built each archive at this commit;
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   gate:
-    name: Tested on master
+    name: Tested on main
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -37,7 +37,7 @@ jobs:
           sparse-checkout: dist/release-gate.sh
           sparse-checkout-cone-mode: false
 
-      - name: On master, with master's required checks passed
+      - name: On main, with main's required checks passed
         env:
           GH_TOKEN: ${{ github.token }}
         run: dist/release-gate.sh "$GITHUB_SHA"

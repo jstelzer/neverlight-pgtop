@@ -2,14 +2,14 @@ name: Linux
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
 
 env:
   CARGO_TERM_COLOR: always
 
-# A newer push to the same PR replaces its running checks; runs on master
+# A newer push to the same PR replaces its running checks; runs on main
 # always finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -37,10 +37,10 @@ jobs:
         with:
           version: 2026.12.6
 
-      # PRs restore master's cache but don't save their own.
+      # PRs restore main's cache but don't save their own.
       - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/master' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Same entry point as local: everything this host can build and test.
       - run: just all

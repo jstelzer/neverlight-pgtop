@@ -29,6 +29,10 @@ the keyring only through core.
 
 ## Working Rules
 
+- **`main` takes PRs only.** A ruleset rejects direct pushes, force-pushes
+  and deletion, with no bypass. Work on a branch and open a PR; it merges
+  once `just all (Linux)`, `just check-queries` and `just check-security`
+  pass.
 - **Rails before features.** A rule that can be checked mechanically goes in
   `just check-architecture`, a test or CI, not only in this file. When you add
   a check, break the thing it guards and watch it fail before calling it done.
@@ -83,14 +87,14 @@ just release-gate v0.1.0
 
 ## CI
 
-- `.github/workflows/linux.yml` (pushes to master, PRs): `just all`, and
+- `.github/workflows/linux.yml` (pushes to main, PRs): `just all`, and
   `just check-queries` as its own job.
 - `.github/workflows/security.yml` (pushes, PRs, weekly): `just
   check-security`. `deny.toml` is the policy: every exception in it carries
   its reason. No GitHub dependency review: the repo is private, where that
   needs a Code Security license, and cargo deny covers advisories.
 - `.github/workflows/release.yml` (`v*.*.*` tags): first job is
-  `dist/release-gate.sh`: the tagged commit must be on master with every
-  check master's ruleset requires passed. Then builds (Linux gnu/musl, macOS
-  universal), attests provenance, publishes. Tag only a commit whose master
+  `dist/release-gate.sh`: the tagged commit must be on main with every
+  check main's ruleset requires passed. Then builds (Linux gnu/musl, macOS
+  universal), attests provenance, publishes. Tag only a commit whose main
   run went green.
