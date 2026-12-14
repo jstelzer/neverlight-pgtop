@@ -323,7 +323,3 @@ typed Rust (`crates/queries`) from the SQL in `queries/`.
 
 - SQLC for teaching me this technique. [sqlc](https://sqlc.dev)
 - The old [pg_top](https://pg_top.gitlab.io) project. I had no idea it was a thing, and this isn't an attempt at a rewrite.
-
----
-
-*For development notes and future plans, see [TODO.md](TODO.md)*
