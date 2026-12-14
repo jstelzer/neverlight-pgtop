@@ -111,8 +111,7 @@ Passwords live in the system keyring (Keychain on macOS, the Secret Service
 on Linux) or come from `PGPASSWORD`; never in the config file.
 
 The config file is private to you (directory 0700, file 0600):
-- **Linux**: `~/.config/pgtop/config.json`
-- **macOS**: `~/Library/Application Support/pgtop/config.json`
+- `~/.config/pgtop/config.json` on Linux and macOS (`$XDG_CONFIG_HOME/pgtop/config.json` if that is set)
 
 ## Query Tabs
 

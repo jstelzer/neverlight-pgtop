@@ -128,3 +128,36 @@ fn ssl_modes_use_libpq_names() {
         assert_eq!(serde_json::to_string(&mode).unwrap(), name);
     }
 }
+
+#[test]
+fn config_lives_under_dot_config_on_every_platform() {
+    let home = PathBuf::from("/home/op");
+    assert_eq!(
+        config_dir(None, Some(home.clone())),
+        Some(PathBuf::from("/home/op/.config"))
+    );
+}
+
+#[test]
+fn xdg_config_home_wins_when_absolute() {
+    let home = PathBuf::from("/home/op");
+    assert_eq!(
+        config_dir(Some("/srv/cfg".into()), Some(home.clone())),
+        Some(PathBuf::from("/srv/cfg"))
+    );
+    assert_eq!(
+        config_dir(Some("".into()), Some(home.clone())),
+        Some(PathBuf::from("/home/op/.config")),
+        "empty XDG_CONFIG_HOME is unset"
+    );
+    assert_eq!(
+        config_dir(Some("rel/cfg".into()), Some(home)),
+        Some(PathBuf::from("/home/op/.config")),
+        "relative XDG_CONFIG_HOME is ignored"
+    );
+}
+
+#[test]
+fn no_home_is_no_config_dir() {
+    assert_eq!(config_dir(None, None), None);
+}

@@ -4,6 +4,7 @@
 //! directory 0700, the file 0600, written whole or not at all.
 
 use serde::{Deserialize, Serialize};
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
@@ -139,16 +140,28 @@ impl Default for TimingConfig {
     }
 }
 
-/// `<config dir>/pgtop/config.json`. No config directory is an error, not a
+/// `~/.config/pgtop/config.json` on every platform, or under
+/// `$XDG_CONFIG_HOME` when that is set. No home directory is an error, not a
 /// fallback to somewhere shared like /tmp.
 pub fn config_path() -> io::Result<PathBuf> {
-    let Some(dir) = dirs::config_dir() else {
+    let Some(dir) = config_dir(std::env::var_os("XDG_CONFIG_HOME"), dirs::home_dir()) else {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
             "no config directory for this user (is HOME set?)",
         ));
     };
     Ok(dir.join(CONFIG_DIR).join(CONFIG_FILE))
+}
+
+/// The base config directory: `$XDG_CONFIG_HOME` if it is an absolute path
+/// (the XDG spec says to ignore a relative one), else `<home>/.config`. Not
+/// `dirs::config_dir()`, which on macOS is `~/Library/Application Support`:
+/// pgtop is a terminal tool and keeps its config where terminal tools do.
+pub fn config_dir(xdg_config_home: Option<OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
+    let xdg = xdg_config_home
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute());
+    xdg.or_else(|| home.map(|h| h.join(".config")))
 }
 
 pub fn load_config() -> io::Result<Config> {
