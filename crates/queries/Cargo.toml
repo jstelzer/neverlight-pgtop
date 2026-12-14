@@ -36,7 +36,7 @@ workspace = true
 
 [features]
 deadpool = ["dep:deadpool-postgres", "tokio-postgres/default"]
-default = ["dep:postgres", "deadpool"]
+default = ["deadpool"]
 wasm-async = ["tokio-postgres/js"]
 
 [lints]
