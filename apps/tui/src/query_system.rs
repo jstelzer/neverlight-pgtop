@@ -51,7 +51,33 @@ pub enum QueryUpdate {
     ConnectionInfo(crate::app::ConnectionInfo),
 }
 
+/// The tabs, left to right. All but the last show three panes; the last
+/// is the Queries tab, one query picked from the modal.
+pub const TAB_TITLES: [&str; 5] = ["Main", "Activity", "Stats", "Health", "Queries"];
+pub const QUERIES_TAB: usize = TAB_TITLES.len() - 1;
+
 impl PredefinedQuery {
+    /// The panes' queries (top, bottom left, bottom right) of a pane tab;
+    /// None for the Queries tab.
+    pub fn pane_tab_queries(tab: usize) -> Option<&'static [PredefinedQuery]> {
+        match tab {
+            0 => Some(Self::main_tab_queries()),
+            1 => Some(Self::activity_tab_queries()),
+            2 => Some(Self::stats_tab_queries()),
+            3 => Some(Self::health_tab_queries()),
+            _ => None,
+        }
+    }
+
+    /// The outage risks, without asking.
+    pub fn health_tab_queries() -> &'static [PredefinedQuery] {
+        &[
+            PredefinedQuery::WraparoundRisk,   // Top pane
+            PredefinedQuery::ReplicationSlots, // Bottom left
+            PredefinedQuery::XminHorizon,      // Bottom right
+        ]
+    }
+
     // Only queries available in the dropdown modal (Queries tab)
     pub fn modal_queries() -> &'static [PredefinedQuery] {
         &[
@@ -64,6 +90,8 @@ impl PredefinedQuery {
             PredefinedQuery::BlockingChains,
             PredefinedQuery::LargestTables,
             PredefinedQuery::LargestIndexes,
+            PredefinedQuery::PreparedXacts,
+            PredefinedQuery::WaitEvents,
         ]
     }
 

@@ -1,4 +1,6 @@
-use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult, QueryUpdate};
+use crate::query_system::{
+    PredefinedQuery, QUERIES_TAB, QueryRegistry, QueryResult, QueryUpdate, TAB_TITLES,
+};
 use crossterm::event::KeyCode;
 use pgtop_core::db::DbClient;
 use rust_decimal::prelude::*;
@@ -16,7 +18,7 @@ macro_rules! update_pane_state {
 // Macro for navigation logic
 macro_rules! handle_navigation {
     ($self:expr, $delta_fn:expr) => {
-        if $self.tabs.index == 3 {
+        if $self.tabs.index == QUERIES_TAB {
             // Queries tab - use Top pane for navigation
             let len = $self.get_modal_query_result().map(|r| r.len()).unwrap_or(0);
             let current_row = *$self.selected_row.get(&PanePosition::Top).unwrap_or(&0);
@@ -237,7 +239,7 @@ impl<'a> App<'a> {
         App {
             title,
             should_quit: false,
-            tabs: TabsState::new(vec!["Main", "Activity", "Stats", "Queries"]),
+            tabs: TabsState::new(TAB_TITLES.to_vec()),
             query_results: HashMap::new(),
             focused_pane: PanePosition::Top,
             table_scroll,
@@ -262,14 +264,7 @@ impl<'a> App<'a> {
 
     // Get the query for a specific pane in the current tab
     pub fn get_query_for_pane(&self, pane: PanePosition) -> Option<PredefinedQuery> {
-        let queries = match self.tabs.index {
-            0 => PredefinedQuery::main_tab_queries(),     // Main tab
-            1 => PredefinedQuery::activity_tab_queries(), // Activity tab
-            2 => PredefinedQuery::stats_tab_queries(),    // Stats tab
-            3 => return None,                             // Queries tab - uses modal
-            _ => return None,
-        };
-
+        let queries = PredefinedQuery::pane_tab_queries(self.tabs.index)?;
         match pane {
             PanePosition::Top => Some(queries[0]),
             PanePosition::BottomLeft => Some(queries[1]),
@@ -279,13 +274,9 @@ impl<'a> App<'a> {
 
     // Get all queries for the current tab
     pub fn get_current_tab_queries(&self) -> Vec<PredefinedQuery> {
-        match self.tabs.index {
-            0 => PredefinedQuery::main_tab_queries().to_vec(),
-            1 => PredefinedQuery::activity_tab_queries().to_vec(),
-            2 => PredefinedQuery::stats_tab_queries().to_vec(),
-            3 => vec![], // Queries tab uses modal
-            _ => vec![],
-        }
+        PredefinedQuery::pane_tab_queries(self.tabs.index)
+            .map(<[_]>::to_vec)
+            .unwrap_or_default()
     }
 
     // Fetch a specific query
@@ -388,14 +379,14 @@ impl<'a> App<'a> {
 
     // Pane navigation
     pub fn focus_next_pane(&mut self) {
-        if self.tabs.index < 3 {
+        if self.tabs.index < QUERIES_TAB {
             // Only for Main, Activity, Stats tabs
             self.focused_pane = self.focused_pane.next();
         }
     }
 
     pub fn focus_previous_pane(&mut self) {
-        if self.tabs.index < 3 {
+        if self.tabs.index < QUERIES_TAB {
             // Only for Main, Activity, Stats tabs
             self.focused_pane = self.focused_pane.previous();
         }
@@ -429,7 +420,7 @@ impl<'a> App<'a> {
                 KeyCode::Enter => {
                     let selected_query = modal_queries[self.query_modal_index];
                     self.query_modal_open = false;
-                    self.tabs.index = 3;
+                    self.tabs.index = QUERIES_TAB;
                     self.reset_pane_scroll_states();
                     self.search_state.clear();
                     // Clear any existing results to show loading state
@@ -522,7 +513,7 @@ impl<'a> App<'a> {
             // New key bindings from TODO.md
             KeyCode::Char('s') => {
                 // Next sort column
-                let result = if self.tabs.index == 3 {
+                let result = if self.tabs.index == QUERIES_TAB {
                     // Queries tab
                     self.get_modal_query_result()
                 } else {
@@ -568,7 +559,7 @@ impl<'a> App<'a> {
 
     pub fn on_tick(&mut self) {
         // Auto-fetch queries for current tab if we don't have data
-        if self.tabs.index < 3 {
+        if self.tabs.index < QUERIES_TAB {
             // Main, Activity, Stats tabs
             for query in self.get_current_tab_queries() {
                 if !self.query_results.contains_key(&query) {
@@ -584,7 +575,7 @@ impl<'a> App<'a> {
         // Refresh current tab queries based on configured interval
         if self.query_refresh_counter >= self.timing_config.query_refresh_seconds {
             self.query_refresh_counter = 0;
-            if self.tabs.index < 3 {
+            if self.tabs.index < QUERIES_TAB {
                 self.fetch_current_tab_queries();
             }
         }
@@ -711,14 +702,14 @@ impl<'a> App<'a> {
 
     // Compatibility methods for crossterm integration
     pub fn maybe_start_fetch(&mut self) {
-        if self.tabs.index < 3 {
+        if self.tabs.index < QUERIES_TAB {
             self.fetch_current_tab_queries();
         }
     }
 
     // Get the currently selected query for Queries tab modal
     pub fn get_selected_modal_query(&self) -> Option<PredefinedQuery> {
-        if self.tabs.index == 3 {
+        if self.tabs.index == QUERIES_TAB {
             let modal_queries = PredefinedQuery::modal_queries();
             modal_queries.get(self.query_modal_index).copied()
         } else {

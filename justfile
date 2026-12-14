@@ -17,8 +17,8 @@ file-size:
     #!/usr/bin/env bash
     set -euo pipefail
     exempt='
-    apps/tui/src/app.rs 793
-    apps/tui/src/ui.rs 801
+    apps/tui/src/app.rs 784
+    apps/tui/src/ui.rs 790
     '
     git ls-files -- '*.rs' ':!:crates/queries/**' |
         while IFS= read -r f; do printf '%s %s\n' "$(wc -l < "$f" | tr -d ' ')" "$f"; done |
@@ -159,7 +159,8 @@ check-queries:
 # A local Postgres to point a remote at (docker-compose.yml).
 # The server runs TLS with a certificate for localhost from a CA made for
 # the run, so verify-full is tested both ways. Images are pinned by digest,
-# like cornucopia's.
+# like cornucopia's. One test at a time: the health tests create server-wide
+# conditions (xmin holders, frozen tables) that another test's would mask.
 # Live tests (crates/core/tests/live.rs) on a throwaway Postgres: just test-live 17|18
 test-live pg:
     #!/usr/bin/env bash
@@ -184,7 +185,7 @@ test-live pg:
             openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
                 -days 1 -extfile ext -out server.crt 2>/dev/null
             chown postgres server.key server.crt; chmod 600 server.key
-            exec docker-entrypoint.sh postgres -c ssl=on \
+            exec docker-entrypoint.sh postgres -c ssl=on -c max_prepared_transactions=10 \
                 -c ssl_cert_file=$d/server.crt -c ssl_key_file=$d/server.key' >/dev/null
     for _ in $(seq 60); do
         docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres 2>/dev/null && break
@@ -195,7 +196,7 @@ test-live pg:
     docker cp -q "$name:/etc/pgtop-tls/ca.crt" "$work/ca.crt"
     PGTOP_LIVE_PORT=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://') \
     PGTOP_LIVE_PASSWORD=pgtop-live PGTOP_LIVE_CA="$work/ca.crt" PGTOP_LIVE_VERSION={{pg}} \
-        cargo test --locked -p pgtop-core --test live -- --ignored
+        cargo test --locked -p pgtop-core --test live -- --ignored --test-threads=1
 
 db-up:
     docker compose up -d

@@ -21,6 +21,9 @@ pub use pgtop_queries::queries::activity::LongRunningTransactions;
 pub use pgtop_queries::queries::activity::SlowQueries;
 pub use pgtop_queries::queries::activity::TempFileUsage;
 pub use pgtop_queries::queries::blockers::BlockingChains;
+pub use pgtop_queries::queries::health::{
+    PreparedXacts, ReplicationSlots, WaitEvents, WraparoundRisk, XminHorizon,
+};
 pub use pgtop_queries::queries::largest_things::{LargestIndexes, LargestTables};
 pub use pgtop_queries::queries::main::LockInfo;
 pub use pgtop_queries::queries::session::SessionGuards;
@@ -229,6 +232,31 @@ impl DbClient {
         largest_indexes,
         LargestIndexes,
         pgtop_queries::queries::largest_things::largest_indexes
+    );
+    define_query_method!(
+        wraparound_risk,
+        WraparoundRisk,
+        pgtop_queries::queries::health::wraparound_risk
+    );
+    define_query_method!(
+        replication_slots,
+        ReplicationSlots,
+        pgtop_queries::queries::health::replication_slots
+    );
+    define_query_method!(
+        xmin_horizon,
+        XminHorizon,
+        pgtop_queries::queries::health::xmin_horizon
+    );
+    define_query_method!(
+        prepared_xacts,
+        PreparedXacts,
+        pgtop_queries::queries::health::prepared_xacts
+    );
+    define_query_method!(
+        wait_events,
+        WaitEvents,
+        pgtop_queries::queries::health::wait_events
     );
     define_query_method!(
         session_guards,
