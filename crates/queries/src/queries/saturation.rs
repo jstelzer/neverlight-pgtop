@@ -1212,7 +1212,7 @@ impl ReplicationLagStmt {
 pub struct WalArchiverStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn wal_archiver() -> WalArchiverStmt {
     WalArchiverStmt(
-        "SELECT current_setting('archive_mode') AS archive_mode, archived_count, failed_count, (last_failed_time IS NOT NULL AND (last_archived_time IS NULL OR last_failed_time > last_archived_time)) AS failing, COALESCE(last_archived_wal, '') AS last_archived_wal, COALESCE((now() - last_archived_time)::text, 'never') AS since_archived, COALESCE(last_failed_wal, '') AS last_failed_wal, COALESCE((now() - last_failed_time)::text, 'never') AS since_failed, CASE WHEN has_function_privilege('pg_ls_archive_statusdir()', 'execute') THEN (SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready') ELSE -1 END::bigint AS ready_to_archive FROM pg_stat_archiver",
+        "SELECT current_setting('archive_mode') AS archive_mode, archived_count, failed_count, (last_failed_time IS NOT NULL AND (last_archived_time IS NULL OR last_failed_time > last_archived_time)) AS failing, COALESCE(last_archived_wal, '') AS last_archived_wal, COALESCE((now() - last_archived_time)::text, 'never') AS since_archived, COALESCE(last_failed_wal, '') AS last_failed_wal, COALESCE((now() - last_failed_time)::text, 'never') AS since_failed, (SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready') AS ready_to_archive FROM pg_stat_archiver",
         None,
     )
 }

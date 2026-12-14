@@ -48,6 +48,10 @@ the keyring only through core.
   `crates/core/tests/live/` (`just test-live`). A `pg_stat_activity` text
   column can be NULL for background workers: COALESCE it, and
   `every_query_runs_and_decodes` runs every query on a busy server.
+  `every_query_runs_as_pg_monitor` runs them as the role we recommend. A
+  query naming a function the role can't EXECUTE fails when it starts,
+  whatever its WHERE or CASE says: check the privilege in a query of its own
+  and decide in core (`settings_not_in_effect`, `top_statements`).
 - **SQL lives in `queries/*.sql`.** Change a query there, run `just queries`
   (needs Docker), and commit the regenerated `crates/queries` in the same
   commit. `just check-queries` fails if they disagree.

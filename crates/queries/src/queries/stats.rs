@@ -167,45 +167,229 @@ impl AutoVacuumStats {
         ]
     }
 }
-#[derive(Debug, Clone, PartialEq, Copy)]
-pub struct CheckpointStatsPg17 {
-    pub checkpoints_timed: i64,
-    pub checkpoints_requested: i64,
-    pub checkpoint_write_time_ms: f64,
-    pub checkpoint_sync_time_ms: f64,
-    pub buffers_checkpoint: i64,
-    pub stats_reset_epoch: i64,
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckpointStats {
+    pub timed: i64,
+    pub requested: i64,
+    pub requested_pct: f64,
+    pub write_ms: i64,
+    pub sync_ms: i64,
+    pub avg_ms_per_checkpoint: i64,
+    pub buffers_written: i64,
+    pub restartpoints: i64,
+    pub since_reset: String,
 }
-impl CheckpointStatsPg17 {
+pub struct CheckpointStatsBorrowed<'a> {
+    pub timed: i64,
+    pub requested: i64,
+    pub requested_pct: f64,
+    pub write_ms: i64,
+    pub sync_ms: i64,
+    pub avg_ms_per_checkpoint: i64,
+    pub buffers_written: i64,
+    pub restartpoints: i64,
+    pub since_reset: &'a str,
+}
+impl<'a> From<CheckpointStatsBorrowed<'a>> for CheckpointStats {
+    fn from(
+        CheckpointStatsBorrowed {
+            timed,
+            requested,
+            requested_pct,
+            write_ms,
+            sync_ms,
+            avg_ms_per_checkpoint,
+            buffers_written,
+            restartpoints,
+            since_reset,
+        }: CheckpointStatsBorrowed<'a>,
+    ) -> Self {
+        Self {
+            timed,
+            requested,
+            requested_pct,
+            write_ms,
+            sync_ms,
+            avg_ms_per_checkpoint,
+            buffers_written,
+            restartpoints,
+            since_reset: since_reset.into(),
+        }
+    }
+}
+impl CheckpointStats {
     pub fn field_metadata() -> &'static [FieldMetadata] {
         &[
             FieldMetadata {
-                name: "checkpoints_timed",
+                name: "timed",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
             },
             FieldMetadata {
-                name: "checkpoints_requested",
+                name: "requested",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
             },
             FieldMetadata {
-                name: "checkpoint_write_time_ms",
+                name: "requested_pct",
                 rust_type: "f64",
                 pg_type: "pg_catalog.float8",
             },
             FieldMetadata {
-                name: "checkpoint_sync_time_ms",
-                rust_type: "f64",
-                pg_type: "pg_catalog.float8",
-            },
-            FieldMetadata {
-                name: "buffers_checkpoint",
+                name: "write_ms",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
             },
             FieldMetadata {
-                name: "stats_reset_epoch",
+                name: "sync_ms",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "avg_ms_per_checkpoint",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "buffers_written",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "restartpoints",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "since_reset",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct IoStats {
+    pub backend_type: String,
+    pub object: String,
+    pub context: String,
+    pub reads: i64,
+    pub read_ms: i64,
+    pub writes: i64,
+    pub write_ms: i64,
+    pub extends: i64,
+    pub hits: i64,
+    pub hit_pct: f64,
+    pub evictions: i64,
+    pub fsyncs: i64,
+}
+pub struct IoStatsBorrowed<'a> {
+    pub backend_type: &'a str,
+    pub object: &'a str,
+    pub context: &'a str,
+    pub reads: i64,
+    pub read_ms: i64,
+    pub writes: i64,
+    pub write_ms: i64,
+    pub extends: i64,
+    pub hits: i64,
+    pub hit_pct: f64,
+    pub evictions: i64,
+    pub fsyncs: i64,
+}
+impl<'a> From<IoStatsBorrowed<'a>> for IoStats {
+    fn from(
+        IoStatsBorrowed {
+            backend_type,
+            object,
+            context,
+            reads,
+            read_ms,
+            writes,
+            write_ms,
+            extends,
+            hits,
+            hit_pct,
+            evictions,
+            fsyncs,
+        }: IoStatsBorrowed<'a>,
+    ) -> Self {
+        Self {
+            backend_type: backend_type.into(),
+            object: object.into(),
+            context: context.into(),
+            reads,
+            read_ms,
+            writes,
+            write_ms,
+            extends,
+            hits,
+            hit_pct,
+            evictions,
+            fsyncs,
+        }
+    }
+}
+impl IoStats {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "backend_type",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "object",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "context",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "reads",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "read_ms",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "writes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "write_ms",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "extends",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "hits",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "hit_pct",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "evictions",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "fsyncs",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
             },
@@ -727,23 +911,87 @@ where
         Ok(mapped)
     }
 }
-pub struct CheckpointStatsPg17Query<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+pub struct CheckpointStatsQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
     client: &'c C,
     params: [&'a (dyn postgres_types::ToSql + Sync); N],
     query: &'static str,
     cached: Option<&'s tokio_postgres::Statement>,
-    extractor: fn(&tokio_postgres::Row) -> Result<CheckpointStatsPg17, tokio_postgres::Error>,
-    mapper: fn(CheckpointStatsPg17) -> T,
+    extractor: fn(&tokio_postgres::Row) -> Result<CheckpointStatsBorrowed, tokio_postgres::Error>,
+    mapper: fn(CheckpointStatsBorrowed) -> T,
 }
-impl<'c, 'a, 's, C, T: 'c, const N: usize> CheckpointStatsPg17Query<'c, 'a, 's, C, T, N>
+impl<'c, 'a, 's, C, T: 'c, const N: usize> CheckpointStatsQuery<'c, 'a, 's, C, T, N>
 where
     C: GenericClient,
 {
     pub fn map<R>(
         self,
-        mapper: fn(CheckpointStatsPg17) -> R,
-    ) -> CheckpointStatsPg17Query<'c, 'a, 's, C, R, N> {
-        CheckpointStatsPg17Query {
+        mapper: fn(CheckpointStatsBorrowed) -> R,
+    ) -> CheckpointStatsQuery<'c, 'a, 's, C, R, N> {
+        CheckpointStatsQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct IoStatsQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<IoStatsBorrowed, tokio_postgres::Error>,
+    mapper: fn(IoStatsBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> IoStatsQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(self, mapper: fn(IoStatsBorrowed) -> R) -> IoStatsQuery<'c, 'a, 's, C, R, N> {
+        IoStatsQuery {
             client: self.client,
             params: self.params,
             query: self.query,
@@ -1210,14 +1458,14 @@ impl AutoVacuumStatsStmt {
         }
     }
 }
-pub struct CheckpointStatsPg17Stmt(&'static str, Option<tokio_postgres::Statement>);
-pub fn checkpoint_stats_pg17() -> CheckpointStatsPg17Stmt {
-    CheckpointStatsPg17Stmt(
-        "SELECT num_timed                       AS checkpoints_timed, num_requested                   AS checkpoints_requested, write_time                      AS checkpoint_write_time_ms, sync_time                       AS checkpoint_sync_time_ms, buffers_written                 AS buffers_checkpoint, EXTRACT(EPOCH FROM stats_reset)::bigint AS stats_reset_epoch FROM pg_stat_checkpointer",
+pub struct CheckpointStatsStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn checkpoint_stats() -> CheckpointStatsStmt {
+    CheckpointStatsStmt(
+        "SELECT num_timed AS timed, num_requested AS requested, COALESCE(round(100.0 * num_requested / NULLIF(num_timed + num_requested, 0), 1), 0)::float8 AS requested_pct, round(write_time)::bigint AS write_ms, round(sync_time)::bigint AS sync_ms, COALESCE(round((write_time + sync_time) / NULLIF(num_timed + num_requested, 0)), 0)::bigint AS avg_ms_per_checkpoint, buffers_written, restartpoints_timed + restartpoints_req AS restartpoints, COALESCE((now() - stats_reset)::text, 'never') AS since_reset FROM pg_stat_checkpointer",
         None,
     )
 }
-impl CheckpointStatsPg17Stmt {
+impl CheckpointStatsStmt {
     pub async fn prepare<'a, C: GenericClient>(
         mut self,
         client: &'a C,
@@ -1228,24 +1476,73 @@ impl CheckpointStatsPg17Stmt {
     pub fn bind<'c, 'a, 's, C: GenericClient>(
         &'s self,
         client: &'c C,
-    ) -> CheckpointStatsPg17Query<'c, 'a, 's, C, CheckpointStatsPg17, 0> {
-        CheckpointStatsPg17Query {
+    ) -> CheckpointStatsQuery<'c, 'a, 's, C, CheckpointStats, 0> {
+        CheckpointStatsQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<CheckpointStatsBorrowed, tokio_postgres::Error> {
+                Ok(CheckpointStatsBorrowed {
+                    timed: row.try_get(0)?,
+                    requested: row.try_get(1)?,
+                    requested_pct: row.try_get(2)?,
+                    write_ms: row.try_get(3)?,
+                    sync_ms: row.try_get(4)?,
+                    avg_ms_per_checkpoint: row.try_get(5)?,
+                    buffers_written: row.try_get(6)?,
+                    restartpoints: row.try_get(7)?,
+                    since_reset: row.try_get(8)?,
+                })
+            },
+            mapper: |it| CheckpointStats::from(it),
+        }
+    }
+}
+pub struct IoStatsStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn io_stats() -> IoStatsStmt {
+    IoStatsStmt(
+        "SELECT backend_type, object, context, COALESCE(reads, 0) AS reads, COALESCE(round(read_time), 0)::bigint AS read_ms, COALESCE(writes, 0) AS writes, COALESCE(round(write_time), 0)::bigint AS write_ms, COALESCE(extends, 0) AS extends, COALESCE(hits, 0) AS hits, COALESCE(round(100.0 * hits / NULLIF(hits + reads, 0), 1), 0)::float8 AS hit_pct, COALESCE(evictions, 0) AS evictions, COALESCE(fsyncs, 0) AS fsyncs FROM pg_stat_io WHERE COALESCE(reads, 0) + COALESCE(writes, 0) + COALESCE(extends, 0) + COALESCE(fsyncs, 0) > 0 ORDER BY COALESCE(reads, 0) + COALESCE(writes, 0) + COALESCE(extends, 0) DESC, backend_type, object, context LIMIT 30",
+        None,
+    )
+}
+impl IoStatsStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> IoStatsQuery<'c, 'a, 's, C, IoStats, 0> {
+        IoStatsQuery {
             client,
             params: [],
             query: self.0,
             cached: self.1.as_ref(),
             extractor:
-                |row: &tokio_postgres::Row| -> Result<CheckpointStatsPg17, tokio_postgres::Error> {
-                    Ok(CheckpointStatsPg17 {
-                        checkpoints_timed: row.try_get(0)?,
-                        checkpoints_requested: row.try_get(1)?,
-                        checkpoint_write_time_ms: row.try_get(2)?,
-                        checkpoint_sync_time_ms: row.try_get(3)?,
-                        buffers_checkpoint: row.try_get(4)?,
-                        stats_reset_epoch: row.try_get(5)?,
+                |row: &tokio_postgres::Row| -> Result<IoStatsBorrowed, tokio_postgres::Error> {
+                    Ok(IoStatsBorrowed {
+                        backend_type: row.try_get(0)?,
+                        object: row.try_get(1)?,
+                        context: row.try_get(2)?,
+                        reads: row.try_get(3)?,
+                        read_ms: row.try_get(4)?,
+                        writes: row.try_get(5)?,
+                        write_ms: row.try_get(6)?,
+                        extends: row.try_get(7)?,
+                        hits: row.try_get(8)?,
+                        hit_pct: row.try_get(9)?,
+                        evictions: row.try_get(10)?,
+                        fsyncs: row.try_get(11)?,
                     })
                 },
-            mapper: |it| CheckpointStatsPg17::from(it),
+            mapper: |it| IoStats::from(it),
         }
     }
 }

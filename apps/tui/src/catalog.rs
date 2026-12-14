@@ -95,8 +95,12 @@ catalog! {
         [datname, pid, usename, application_name, client_addr, state, xact_start, query];
     HighIOTables: HighIoTables, "High IO Tables", high_io_tables,
         [table, seq_scan, idx_scan, n_tup_ins, n_tup_upd, n_tup_del];
-    CheckpointStats: CheckpointStatsPg17, "Checkpoint Stats", checkpoint_stats_pg17,
-        [checkpoints_timed, checkpoints_requested, checkpoint_write_time_ms, checkpoint_sync_time_ms, buffers_checkpoint, stats_reset_epoch];
+    CheckpointStats: CheckpointStats, "Checkpoint Stats", checkpoint_stats,
+        [timed, requested, requested_pct, write_ms, sync_ms, avg_ms_per_checkpoint,
+         buffers_written, restartpoints, since_reset];
+    IoStats: IoStats, "I/O by Backend", io_stats,
+        [backend_type, object, context, reads, read_ms, writes, write_ms, extends, hits,
+         hit_pct, evictions, fsyncs];
     AutovacuumStats: AutoVacuumStats, "Autovacuum Stats", auto_vacuum_stats,
         [database_name, schema_name, table_name, pid, phase, heap_blks_total, heap_blks_scanned, heap_blks_vacuumed, index_vacuum_count, dead_item_ids, backend_start, backend_age];
     TableBloat: TableBloat, "Table Bloat", table_bloat,
@@ -145,6 +149,17 @@ catalog! {
          rollback_pct, temp_files, temp_size, since_reset];
     MaintenanceProgress: MaintenanceProgress, "Maintenance Progress", maintenance_progress,
         [pid, command, target, phase, done, running_for];
+    InvalidIndexes: InvalidIndexes, "Invalid Indexes", invalid_indexes,
+        [index, on_table, size_bytes, size, maintained, building, definition];
+    UnusedIndexes: UnusedIndexes, "Unused Indexes", unused_indexes,
+        [index, on_table, size_bytes, size, stats_since_reset, definition];
+    SequencesNearLimit: SequencesNearLimit, "Sequences Near Limit", sequences_near_limit,
+        [sequence, feeds, limited_by, last_value, limit_value, pct_used];
+    VacuumOverdue: VacuumOverdue, "Vacuum Overdue", vacuum_overdue,
+        [table_name, autovacuum, dead_tuples, dead_threshold, inserted_since_vacuum,
+         insert_threshold, since_autovacuum, since_vacuum];
+    SettingsNotInEffect: SettingProblem, "Settings Not in Effect", settings_not_in_effect,
+        [kind, name, current_value, detail];
 }
 
 #[cfg(test)]
