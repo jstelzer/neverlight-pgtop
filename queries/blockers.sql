@@ -2,12 +2,12 @@
 WITH locks AS (
   SELECT
     a.pid,
-    a.usename::text,
-    a.datname::text,
-    a.application_name::text,
-    a.client_addr::text,
-    a.state::text,
-    a.query::text,
+    COALESCE(a.usename::text, '') AS usename,
+    COALESCE(a.datname::text, '') AS datname,
+    COALESCE(a.application_name::text, '') AS application_name,
+    COALESCE(a.client_addr::text, '') AS client_addr,
+    COALESCE(a.state::text, '') AS state,
+    COALESCE(a.query::text, '') AS query,
     l.locktype,
     l.mode,
     l.granted,
