@@ -37,3 +37,23 @@ fn describe_follows_causes_and_skips_text_already_shown() {
     );
     assert_eq!(describe(&Layer("alone", None)), "alone");
 }
+
+#[test]
+fn a_pool_for_rds_iam_without_tls_is_refused() {
+    use crate::config::{Auth, SslMode};
+    let mut remote: RemoteConfig = serde_json::from_str(
+        r#"{"name":"r","host":"db.abc.us-east-1.rds.amazonaws.com","port":5432,"user":"u","database":"d"}"#,
+    )
+    .unwrap();
+    remote.auth = Auth::RdsIam {
+        profile: None,
+        region: None,
+    };
+    let password = || crate::credentials::Password::Fixed("unused".into());
+    let Err(e) = DbClient::new(&remote, password()) else {
+        panic!("a pool for rds-iam over sslmode=prefer");
+    };
+    assert!(e.to_string().contains("require or verify-full"), "{e}");
+    remote.tls.mode = SslMode::Require;
+    DbClient::new(&remote, password()).expect("with TLS");
+}

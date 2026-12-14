@@ -224,13 +224,9 @@ impl<'a> App<'a> {
                     }
                 }
                 Update::Answered {
-                    result: JobResult::TopBar(Ok(rows)),
+                    result: JobResult::TopBar(sample),
                     ..
-                } => {
-                    if let Some(stats) = rows.first() {
-                        crate::jobs::apply_top_bar(&mut self.connection_info, stats);
-                    }
-                }
+                } => crate::jobs::apply_top_bar_sample(&mut self.connection_info, &sample),
                 Update::TimedOut {
                     query: Job::Query(query),
                     ..

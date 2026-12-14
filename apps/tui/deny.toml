@@ -21,6 +21,7 @@ multiple-versions = "allow"
 deny = [
     { crate = "tokio-postgres", wrappers = ["pgtop-core", "pgtop-queries", "deadpool-postgres", "postgres", "tokio-postgres-rustls"], reason = "every database call goes through pgtop-core, so session settings and safety limits are applied in one place (docs/architecture.md)" },
     { crate = "deadpool-postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
+    { crate = "aws-config", wrappers = ["pgtop-core"], reason = "AWS credentials and RDS IAM tokens are core's (docs/architecture.md)" },
     { crate = "deadpool", wrappers = ["pgtop-core", "deadpool-postgres", "deadpool-runtime"], reason = "the pool is core's: credentials and session limits per connection (docs/architecture.md)" },
     { crate = "postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
     { crate = "keyring-core", wrappers = ["pgtop-core", "apple-native-keyring-store", "zbus-secret-service-keyring-store"], reason = "credential storage belongs to pgtop-core (docs/architecture.md)" },

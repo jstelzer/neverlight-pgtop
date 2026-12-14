@@ -2,6 +2,7 @@
 //! Remotes and their config, credentials, and the database client. Frontends
 //! hold UI state only.
 
+pub mod auth;
 pub mod cancel;
 pub mod config;
 pub mod connect;
@@ -10,6 +11,7 @@ pub mod db;
 pub mod layout;
 pub mod layout_edit;
 pub mod rates;
+pub mod rds_iam;
 pub mod runner;
 pub mod scheduler;
 mod session_client;

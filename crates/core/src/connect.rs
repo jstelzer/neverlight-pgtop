@@ -165,7 +165,7 @@ impl fmt::Display for ConnectError {
 impl std::error::Error for ConnectError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            ConnectError::Credentials(_) => None,
+            ConnectError::Credentials(e) => Some(e),
             ConnectError::Postgres(e) => e.source(),
         }
     }

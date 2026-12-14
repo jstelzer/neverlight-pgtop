@@ -54,13 +54,25 @@ pub fn exec(registry: &QueryRegistry) -> Exec<Job, JobResult> {
             })
         }
         Job::TopBar => Box::pin(async move {
-            JobResult::TopBar(
-                db.top_bar_info()
-                    .await
-                    .map_err(|e| pgtop_core::db::describe(e.as_ref())),
-            )
+            JobResult::TopBar(db.top_bar_info().await.map_err(|e| {
+                pgtop_core::credentials::credential_problem(e.as_ref())
+                    .unwrap_or_else(|| pgtop_core::db::describe(e.as_ref()))
+            }))
         }),
     })
+}
+
+/// A top bar sample, or why there wasn't one: shown until a sample works.
+pub fn apply_top_bar_sample(info: &mut ConnectionInfo, sample: &Result<Vec<TopBarInfo>, String>) {
+    match sample {
+        Ok(rows) => {
+            info.problem = None;
+            if let Some(stats) = rows.first() {
+                apply_top_bar(info, stats);
+            }
+        }
+        Err(problem) => info.problem = Some(problem.clone()),
+    }
 }
 
 /// The top bar's figures from a top_bar_info row.

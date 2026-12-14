@@ -84,3 +84,17 @@ fn debug_never_shows_a_fixed_password() {
     let text = format!("{:?}", Password::Fixed("s3cret".into()));
     assert!(!text.contains("s3cret"), "{text}");
 }
+
+#[test]
+fn a_credential_failure_is_found_under_the_pools_wrapping() {
+    use crate::connect::ConnectError;
+    let pool: deadpool::managed::PoolError<ConnectError> = deadpool::managed::PoolError::Backend(
+        ConnectError::Credentials(CredentialError::new("aws sso login --profile work")),
+    );
+    let session = crate::cancel::SessionError::Pool(pool);
+    assert_eq!(
+        credential_problem(&session).as_deref(),
+        Some("aws sso login --profile work")
+    );
+    assert_eq!(credential_problem(&std::io::Error::other("x")), None);
+}

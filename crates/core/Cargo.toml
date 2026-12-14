@@ -25,6 +25,10 @@ tokio-postgres-rustls.workspace = true
 # The runner spawns runs and collects them over a channel.
 tokio = { workspace = true, features = ["rt", "sync", "process", "time", "io-util"] }
 deadpool.workspace = true
+aws-config.workspace = true
+aws-credential-types.workspace = true
+aws-sigv4.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

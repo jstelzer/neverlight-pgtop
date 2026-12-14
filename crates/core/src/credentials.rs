@@ -7,11 +7,12 @@
 //! in an error.
 
 use crate::config::RemoteConfig;
+use crate::rds_iam::IamTokens;
 use keyring_core::Entry;
 use std::fmt;
 use std::io;
 use std::process::Stdio;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 const KEYRING_SERVICE: &str = "pgtop";
@@ -78,6 +79,8 @@ pub enum Password {
     /// A shell command run for each connection; its stdout, less one
     /// trailing newline, is the password.
     Command(String),
+    /// An RDS IAM token, reused while it's fresh.
+    RdsIam(Arc<IamTokens>),
 }
 
 /// Never the password itself.
@@ -86,6 +89,7 @@ impl fmt::Debug for Password {
         match self {
             Password::Fixed(_) => f.write_str("Password::Fixed(..)"),
             Password::Command(command) => write!(f, "Password::Command({command:?})"),
+            Password::RdsIam(tokens) => write!(f, "Password::RdsIam({:?})", tokens.target()),
         }
     }
 }
@@ -94,6 +98,12 @@ impl fmt::Debug for Password {
 #[derive(Debug)]
 pub struct CredentialError(String);
 
+impl CredentialError {
+    pub fn new(message: impl Into<String>) -> Self {
+        CredentialError(message.into())
+    }
+}
+
 impl fmt::Display for CredentialError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
@@ -101,6 +111,19 @@ impl fmt::Display for CredentialError {
 }
 
 impl std::error::Error for CredentialError {}
+
+/// The credential failure behind `e`, if that's what it is: its own
+/// message, without the pool's wrapping (for a frontend to show whole).
+pub fn credential_problem(e: &(dyn std::error::Error + 'static)) -> Option<String> {
+    let mut error = Some(e);
+    while let Some(current) = error {
+        if let Some(found) = current.downcast_ref::<CredentialError>() {
+            return Some(found.to_string());
+        }
+        error = current.source();
+    }
+    None
+}
 
 /// The most of a failed command's stderr an error shows.
 const STDERR_SHOWN: usize = 500;
@@ -112,6 +135,15 @@ impl Password {
         let command = match self {
             Password::Fixed(password) => return Ok(password.clone()),
             Password::Command(command) => command,
+            Password::RdsIam(tokens) => {
+                return match tokio::time::timeout(timeout, tokens.token()).await {
+                    Ok(token) => token,
+                    Err(_) => Err(CredentialError(format!(
+                        "no RDS IAM token within {} ms (AWS credentials slow to load?)",
+                        timeout.as_millis()
+                    ))),
+                };
+            }
         };
         let child = tokio::process::Command::new("sh")
             .arg("-c")

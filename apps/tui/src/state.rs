@@ -22,6 +22,9 @@ pub struct ConnectionInfo {
     /// How the last session pgtop checked reaches the server: at connect
     /// (`verify_session`), then each top bar sample. None until known.
     pub transport: Option<Transport>,
+    /// Why the last top bar sample failed (credentials, the server gone);
+    /// cleared by the next one that doesn't.
+    pub problem: Option<String>,
 }
 
 /// Whether a session is encrypted, as `pg_stat_ssl` reports it.
@@ -38,6 +41,17 @@ impl Transport {
 }
 
 impl ConnectionInfo {
+    /// The top bar's word on a failed sample, right after who and where.
+    pub fn problem_span(&self) -> Option<ratatui::text::Span<'static>> {
+        use ratatui::style::{Color, Modifier, Style};
+        let problem = self.problem.as_ref()?;
+        let style = Style::default().fg(Color::White).bg(Color::Red);
+        Some(ratatui::text::Span::styled(
+            format!(" {problem} "),
+            style.add_modifier(Modifier::BOLD),
+        ))
+    }
+
     /// The top bar's marker for a plaintext session: anyone on the path can
     /// read the traffic, credentials included. TLS needs no marker.
     pub fn transport_span(&self) -> Option<ratatui::text::Span<'static>> {
@@ -66,6 +80,7 @@ impl Default for ConnectionInfo {
             total_connections: None,
             replication_lag_seconds: None,
             transport: None,
+            problem: None,
         }
     }
 }
