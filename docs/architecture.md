@@ -112,7 +112,14 @@ and a streaming standby whose replay is held back an hour. Each guarantee is a t
   index never scanned beside one that is, a serial and an int4 column fed
   by a bigint sequence at 95%, a table autovacuum skips past its threshold,
   a setting pending restart, a requested checkpoint and a backend extending
-  a table. Each was shown to fail with its query blinded to the condition.
+  a table. The panes from before #32 likewise: `tests/live/activity.rs` (a
+  named session, an open transaction beside an idle one, a snapshot holder,
+  a running statement, a lock waiter and its holder, a scanned table, an
+  autovacuum throttled to a crawl) and `tests/live/sizes.rs` (a table with
+  an index and TOASTed rows in its own schema, a new database). Each was
+  shown to fail with its query blinded to the condition. A test undoes its
+  setup before it asserts, so a failure doesn't leak a snapshot or a lock
+  into the tests after it.
 - **Every query as `pg_monitor`.** The role the README recommends runs every
   query without a permission error. A query that names a function the role
   may not execute fails at startup whatever its WHERE says, so those are
@@ -208,8 +215,10 @@ top bar sample: every pooled connection negotiates TLS on its own, and
 Not enforced yet. Each lands with the change that makes it true, and with a
 test shown to fail without it.
 
-- **Each pane earns its place, for the older queries.** The health
-  queries have it (below); the ones from before #32 still only decode.
+- **Each pane earns its place: the last four.** `table_bloat` (a
+  placeholder of zeros), `index_bloat` (sizes, not bloat), `temp_file_usage`
+  (each backend beside its database's totals) and `config_check` (judging
+  pgtop's own session limits) are being fixed, each with its condition test.
 - **Triage actions** (`pg_cancel_backend`, `pg_terminate_backend`): a
   separate, explicitly confirmed session. The target is a backend identified
   by pid *and* `backend_start` (pids are reused); a lost reply leaves the

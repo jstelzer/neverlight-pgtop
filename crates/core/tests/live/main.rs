@@ -5,10 +5,12 @@
 //! The SQL here is the tests', aimed at the server to set up a condition or
 //! see what it allows; pgtop's own queries live in queries/*.sql.
 
+mod activity;
 mod common;
 mod health;
 mod queries;
 mod saturation;
 mod scheduler;
 mod session;
+mod sizes;
 mod upkeep;
