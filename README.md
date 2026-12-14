@@ -107,9 +107,12 @@ to enter layout mode stops pgtop at startup.
 
 ### Mouse
 Off by default: a program that captures the mouse stops the terminal
-selecting text. Turn it on with `"mouse": true` in the config, then click a
-pane to focus it and drag the border between two panes to resize them
-(never below 5% of their split). Most terminals still select text with
+selecting text. Turn it on with `"mouse": true` in the config, then:
+- click a tab's title to go to it, `[q] Queries` or `[?] Help` to open them
+  (quitting stays a key);
+- click a pane to focus it; scroll over one to move its selection;
+- drag the border between two panes to resize them (never below 5% of
+  their split). Most terminals still select text with
 Shift held while capture is on. As with layout mode's keys, `w` then `s`
 saves the result.
 

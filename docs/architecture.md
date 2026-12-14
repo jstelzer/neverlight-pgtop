@@ -226,7 +226,10 @@ capture only with `"mouse": true` (a test reads the escape sequences it
 writes: no capture mode without it), so text selection works by default. A
 drag sets the grabbed split's ratio through the same edit path and bounds
 as layout mode; it's dropped on release, on a tab change, and under a
-prompt, list or modal. Each guard was broken and its test failed.
+prompt, list or modal. A click on a tab title does what `←`/`→` do; where
+the titles are is computed from ratatui's `Tabs` layout, and a test clicks
+each title at the column it's drawn in. `[Q/Esc] Quit` isn't clickable.
+Each guard was broken and its test failed.
 
 **Rates come from snapshots, never guesses.** The top bar's TPS, RPS and
 WAL bytes/s and the `r` view of counter panes are differences between the

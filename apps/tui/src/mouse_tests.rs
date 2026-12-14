@@ -136,3 +136,80 @@ fn the_mouse_leaves_panes_alone_under_a_prompt_or_modal() {
     down(&mut app, 10, 10);
     assert_eq!(app.grab, None, "the Queries tab has no borders");
 }
+
+/// Where `text` is drawn on the tab bar's row of `screen`, as a column.
+fn column_of(screen: &str, text: &str) -> u16 {
+    let line = screen.lines().nth(2).expect("the tab bar's row");
+    let at = line
+        .find(text)
+        .unwrap_or_else(|| panic!("{text} not in {line}"));
+    ratatui::text::Span::raw(&line[..at]).width() as u16
+}
+
+fn click(app: &mut App, x: u16, y: u16) {
+    down(app, x, y);
+    up(app, x, y);
+}
+
+/// Each title is clicked where it's actually drawn: the targets follow
+/// ratatui's Tabs layout, or this fails.
+#[test]
+fn a_click_on_a_tab_title_goes_to_that_tab() {
+    let mut app = app_with(&remote(), "default");
+    let screen = crate::render_tests::draw(&mut app);
+    let titles = app.tabs.titles.clone();
+    assert!(titles.len() > 2, "{titles:?}");
+    for (index, title) in titles.iter().enumerate().rev() {
+        let x = column_of(&screen, title);
+        app.focused_pane = 1;
+        click(&mut app, x + 1, 2);
+        assert_eq!(app.tabs.index, index, "clicked {title} at {x}");
+        assert_eq!(app.focused_pane, 0, "as the arrow keys do");
+        // Off the title's last column: the divider, not the next tab.
+        click(
+            &mut app,
+            x + ratatui::text::Span::raw(title.as_str()).width() as u16 + 1,
+            2,
+        );
+        assert_eq!(app.tabs.index, index, "the space after {title}");
+    }
+}
+
+#[test]
+fn the_tab_bars_hints_open_queries_and_help_and_quit_stays_a_key() {
+    let mut app = app_with(&remote(), "default");
+    let screen = crate::render_tests::draw(&mut app);
+    click(&mut app, column_of(&screen, "[?] Help") + 2, 2);
+    assert!(app.help_modal_open);
+    app.help_modal_open = false;
+    click(&mut app, column_of(&screen, "[q] Queries") + 2, 2);
+    assert!(app.query_modal_open);
+    app.query_modal_open = false;
+    click(&mut app, column_of(&screen, "[Q/Esc] Quit") + 2, 2);
+    assert!(!app.should_quit, "a stray click doesn't quit");
+}
+
+#[test]
+fn the_wheel_over_a_pane_focuses_it_and_moves_its_selection() {
+    let mut app = app_with(&remote(), "default");
+    let pane = 1;
+    let query = app.current_tab().unwrap().panes[pane].query;
+    let fields = crate::catalog::field_metadata(query);
+    let rows = (0..20).map(|i| vec![i.to_string(); fields.len()]).collect();
+    app.query_results.insert(
+        query,
+        crate::query_system::QueryResult::success(rows, query.name().to_string(), fields.to_vec()),
+    );
+    crate::render_tests::draw(&mut app);
+    let area = app.current_tab().unwrap().areas(app.pane_area)[pane];
+    let (x, y) = (area.x + area.width / 2, area.y + area.height / 2);
+    mouse(&mut app, MouseEventKind::ScrollDown, x, y);
+    assert_eq!(app.focused_pane, pane);
+    assert_eq!(app.selected_row.get(&pane), Some(&3));
+    mouse(&mut app, MouseEventKind::ScrollDown, x, y);
+    mouse(&mut app, MouseEventKind::ScrollUp, x, y);
+    assert_eq!(app.selected_row.get(&pane), Some(&3));
+    // Outside every pane: nothing moves.
+    mouse(&mut app, MouseEventKind::ScrollDown, x, 0);
+    assert_eq!(app.selected_row.get(&pane), Some(&3));
+}
