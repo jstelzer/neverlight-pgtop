@@ -155,6 +155,19 @@ Specialized analysis queries accessed via modal:
 - **Prepared Transactions**: two-phase transactions never committed or
   rolled back (they hold locks and the xmin horizon across restarts)
 - **Wait Events**: what active backends are waiting on right now
+- **Connection Headroom**: client connections against `max_connections`
+  less the reserved slots, by state and by top user, application and client
+- **Top Statements**: from `pg_stat_statements`, the top five by total time,
+  mean time, calls, blocks read and temp blocks written; says so if the
+  extension isn't installed or preloaded
+- **Replication Lag**: each standby's unsent, unflushed and unreplayed bytes
+  and its write/flush/replay lag
+- **WAL Archiver**: whether `archive_command` is failing, and how many
+  segments wait to be archived
+- **Database Counters**: per database, checksum failures, deadlocks, recovery
+  conflicts, killed and fatal sessions, rollback ratio
+- **Maintenance Progress**: VACUUM, ANALYZE, CREATE INDEX, CLUSTER, base
+  backups and COPY running now, with phase and percent done
 
 ## Requirements
 

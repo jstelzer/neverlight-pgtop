@@ -71,9 +71,10 @@ with the pinned cornucopia against a digest-pinned Postgres image, and fails
 if it differs from what's committed.
 
 **What pgtop does to a live server.** `just test-live 17` and
-`just test-live 18` (CI's `just test-live` jobs) run `crates/core/tests/live.rs`
+`just test-live 18` (CI's `just test-live` jobs) run `crates/core/tests/live/`
 against a throwaway Postgres of that version, with TLS from a CA made for the
-run. Each guarantee is a test:
+run, `pg_stat_statements` preloaded, an `archive_command` that always fails,
+and a streaming standby whose replay is held back an hour. Each guarantee is a test:
 
 - **Bounded sessions.** Every connection sends `default_transaction_read_only`,
   `statement_timeout` (10 s), `lock_timeout` (1 s) and
@@ -94,13 +95,17 @@ run. Each guarantee is a test:
   against a trusted CA, an untrusted one and the wrong name.
 - **Every query on every version.** Each `DbClient` query runs through its
   generated row type on a busy server (a lock holder idle in transaction,
-  a blocked waiter, a slow query). The test counts the queries `db.rs`
-  defines, so a new one can't be left out.
+  a blocked waiter, a slow query). The test reads the query names `db.rs`
+  defines and fails on any it didn't run, so a new one can't be left out.
 - **Each health query surfaces its condition.** `tests/live/health.rs`
   creates the problem with a plain superuser session (an old table, an
   inactive slot, a held snapshot, a prepared transaction, a lock wait, DDL
-  queued behind a reader) and checks pgtop's query reports it. Each was
-  shown to fail with its query blinded to the condition.
+  queued behind a reader) and checks pgtop's query reports it.
+  `tests/live/saturation.rs` does the same for a herd of sessions from one
+  application, a slow statement (and a database without
+  `pg_stat_statements`, which gets a notice row, not an error), the lagging
+  standby, a failed WAL segment, a deadlock and an index build waiting for
+  writers. Each was shown to fail with its query blinded to the condition.
 
 **Config at rest.** Unit tests in `crates/core`: the config directory is
 0700 and the file 0600, tightened if found looser; written to a temporary

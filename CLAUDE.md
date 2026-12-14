@@ -45,7 +45,7 @@ the keyring only through core.
   exception list (empty), no `.rs` file over 500 lines.
 - **The observer's limits are tested, not assumed.** Read-only sessions,
   timeouts, the pool cap and `sslmode` semantics each have a test in
-  `crates/core/tests/live.rs` (`just test-live`). A `pg_stat_activity` text
+  `crates/core/tests/live/` (`just test-live`). A `pg_stat_activity` text
   column can be NULL for background workers: COALESCE it, and
   `every_query_runs_and_decodes` runs every query on a busy server.
 - **SQL lives in `queries/*.sql`.** Change a query there, run `just queries`

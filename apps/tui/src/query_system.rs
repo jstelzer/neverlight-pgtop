@@ -92,6 +92,12 @@ impl PredefinedQuery {
             PredefinedQuery::LargestIndexes,
             PredefinedQuery::PreparedXacts,
             PredefinedQuery::WaitEvents,
+            PredefinedQuery::ConnectionHeadroom,
+            PredefinedQuery::TopStatements,
+            PredefinedQuery::ReplicationLag,
+            PredefinedQuery::WalArchiver,
+            PredefinedQuery::DatabaseCounters,
+            PredefinedQuery::MaintenanceProgress,
         ]
     }
 
