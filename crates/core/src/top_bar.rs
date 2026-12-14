@@ -4,7 +4,10 @@
 //! of a server that isn't Aurora (#68).
 
 use crate::db::{DbClient, TopBarInfo};
-use pgtop_queries::queries::top_bar_query::{server_kind, top_bar_info, wal_written};
+use crate::sessions::Sessions;
+use pgtop_queries::queries::top_bar_query::{
+    server_kind, sessions_visible, top_bar_info, wal_written,
+};
 use std::error::Error;
 
 /// One top bar sample.
@@ -15,6 +18,9 @@ pub struct TopBarSample {
     pub wal_bytes: Option<i64>,
     /// Whether the server is Aurora.
     pub aurora: bool,
+    /// What this role sees of other sessions: asked every sample, so a
+    /// grant made while pgtop runs shows at the next one.
+    pub sessions: Sessions,
 }
 
 impl DbClient {
@@ -29,6 +35,8 @@ impl DbClient {
             }
         };
         let info = top_bar_info().bind(&session).one().await?;
+        let sessions =
+            Sessions::from_read_all_stats(sessions_visible().bind(&session).one().await?);
         let wal_bytes = if aurora {
             None
         } else {
@@ -39,6 +47,7 @@ impl DbClient {
             info,
             wal_bytes,
             aurora,
+            sessions,
         })
     }
 }

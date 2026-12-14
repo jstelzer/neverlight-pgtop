@@ -245,3 +245,46 @@ fn a_failed_top_bar_sample_says_why_until_one_works() {
     crate::jobs::apply_top_bar_sample(&mut app.connection_info, &Ok(sample));
     assert!(!top_line(&mut app).contains("AWS"));
 }
+
+/// The line drawn over `title`'s box, if any.
+fn line_over(screen: &str, title: &str) -> Option<String> {
+    let lines: Vec<&str> = screen.lines().collect();
+    let at = lines.iter().position(|l| l.contains(title))?;
+    let column = lines[at].find(title)?;
+    let above = lines.get(at.checked_sub(1)?)?;
+    above.get(column.saturating_sub(4)..).map(str::to_string)
+}
+
+#[test]
+fn a_role_that_cant_read_all_stats_is_told_where_it_matters() {
+    use pgtop_core::sessions::Sessions;
+    let remote = remote();
+    let mut app = app(&remote);
+    for query in PredefinedQuery::ALL {
+        app.query_results.insert(*query, canned(*query, "cell"));
+    }
+    let sample = |sessions| pgtop_core::top_bar::TopBarSample {
+        sessions,
+        ..crate::rates::tests::top_bar(1000, 1, 1, 1)
+    };
+    crate::jobs::apply_top_bar(&mut app.connection_info, &sample(Sessions::OwnOnly));
+    let screen = draw(&mut app);
+    let top = screen.lines().next().unwrap_or_default();
+    assert!(top.contains("limited: no pg_read_all_stats"), "{top}");
+    let grant = "GRANT pg_monitor TO postgres";
+    for hidden in ["Active Connections", "Lock Info"] {
+        let over = line_over(&screen, hidden).unwrap_or_default();
+        assert!(over.contains(grant), "over {hidden}: {over:?}\n{screen}");
+    }
+    let over = line_over(&screen, "Database Sizes").unwrap_or_default();
+    assert!(
+        !over.contains(grant),
+        "Database Sizes hides nothing:\n{screen}"
+    );
+
+    // The grant made while pgtop runs: the next sample clears it all.
+    crate::jobs::apply_top_bar(&mut app.connection_info, &sample(Sessions::All));
+    let screen = draw(&mut app);
+    assert!(!screen.contains("limited:"), "{screen}");
+    assert!(!screen.contains(grant), "{screen}");
+}

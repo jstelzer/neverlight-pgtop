@@ -359,6 +359,32 @@ Specialized analysis queries accessed via modal:
   check.
 - Terminal with color support
 
+### A monitoring login
+
+```sql
+CREATE ROLE pgtop_monitor LOGIN;   -- PASSWORD '...' unless it signs in by IAM
+GRANT pg_monitor TO pgtop_monitor;
+GRANT rds_iam TO pgtop_monitor;    -- RDS/Aurora, to sign in with --auth rds-iam
+```
+
+`pg_monitor` includes `pg_read_all_stats`, which is what lets a role see
+other sessions. Without it, `pg_stat_activity` shows their queries as
+`<insufficient privilege>` and nulls their state, times and wait events, and
+`pg_stat_statements` hides other users' query text. The activity panes would
+look nearly empty, as if the server were idle. pgtop checks at each top bar
+sample: the top bar says `limited: no pg_read_all_stats`, and each pane
+built on those views has a line over it with the grant that fixes it. A
+grant made while pgtop runs shows at the next sample.
+
+With the grant, the role reads every session's query text, and a query's
+text can hold literal values (an email in a `WHERE` clause). That's what a
+monitoring login is for; weigh it where those values matter.
+
+On RDS, an IAM login also needs an IAM policy allowing `rds-db:connect` on
+`arn:aws:rds-db:<region>:<account>:dbuser:<resource-id>/pgtop_monitor`,
+where the resource id is the proxy's (`prx-...`) when signing in through
+RDS Proxy, else the cluster's or instance's.
+
 ## Development
 
 Requires [rustup](https://rustup.rs), [mise](https://mise.jdx.dev) and Docker.

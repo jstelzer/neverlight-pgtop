@@ -3,6 +3,7 @@
 //! made with a plain session, found by its pid or name.
 
 use crate::common::*;
+use pgtop_core::config::{SessionLimits, SslMode};
 use std::time::Duration;
 use tokio_postgres::Client;
 
@@ -249,4 +250,52 @@ async fn temp_file_usage_counts_a_sort_that_spilled() {
         })
     })
     .await;
+}
+
+/// A role without `pg_read_all_stats` sees other sessions' queries as
+/// `<insufficient privilege>`: the top bar sample says so (#67), and a grant
+/// made while pgtop runs shows at the next sample, on the same pool.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn a_role_without_pg_read_all_stats_is_reported_limited_until_granted() {
+    use pgtop_core::sessions::Sessions;
+    let role = unique("pgtop_reader");
+    let setup = setup_session().await;
+    setup
+        .batch_execute(&format!(
+            "CREATE ROLE {role} LOGIN PASSWORD '{}'",
+            env("PGTOP_LIVE_PASSWORD")
+        ))
+        .await
+        .expect("create role");
+    let mut reader = remote("localhost", mode(SslMode::Prefer), SessionLimits::default());
+    reader.user = role.clone();
+    let db = client(&reader);
+
+    let limited = db.top_bar_sample().await.map(|s| s.sessions);
+    // The premise: setup's session, another role's, has its query hidden.
+    let hidden = db.active_connections().await.map(|rows| {
+        rows.iter()
+            .any(|r| r.usename != role && r.query == "<insufficient privilege>")
+    });
+    setup
+        .batch_execute(&format!("GRANT pg_monitor TO {role}"))
+        .await
+        .expect("grant");
+    let granted = db.top_bar_sample().await.map(|s| s.sessions);
+    drop(db);
+    setup
+        .batch_execute(&format!(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{role}'; \
+             DROP ROLE {role}"
+        ))
+        .await
+        .expect("drop role");
+
+    assert!(
+        matches!(hidden, Ok(true)),
+        "other sessions' queries: {hidden:?}"
+    );
+    assert!(matches!(limited, Ok(Sessions::OwnOnly)), "{limited:?}");
+    assert!(matches!(granted, Ok(Sessions::All)), "{granted:?}");
 }

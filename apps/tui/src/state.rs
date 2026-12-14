@@ -25,6 +25,8 @@ pub struct ConnectionInfo {
     /// Why the last top bar sample failed (credentials, the server gone);
     /// cleared by the next one that doesn't.
     pub problem: Option<String>,
+    /// What the role sees of other sessions, from the last sample (#67).
+    pub sessions: pgtop_core::sessions::Sessions,
 }
 
 /// Whether a session is encrypted, as `pg_stat_ssl` reports it.
@@ -41,6 +43,30 @@ impl Transport {
 }
 
 impl ConnectionInfo {
+    /// The top bar's word for a role that can't see other sessions in full.
+    pub fn sessions_span(&self) -> Option<ratatui::text::Span<'static>> {
+        use ratatui::style::{Color, Modifier, Style};
+        (self.sessions == pgtop_core::sessions::Sessions::OwnOnly).then(|| {
+            let style = Style::default().fg(Color::Black).bg(Color::Yellow);
+            ratatui::text::Span::styled(
+                " limited: no pg_read_all_stats ",
+                style.add_modifier(Modifier::BOLD),
+            )
+        })
+    }
+
+    /// The line over a pane whose rows hide other sessions from this role:
+    /// what's missing, and the grant that shows it.
+    pub fn sessions_notice(&self, query: crate::catalog::PredefinedQuery) -> Option<String> {
+        use pgtop_core::sessions::{Sessions, fix, hides_other_sessions};
+        (self.sessions == Sessions::OwnOnly && hides_other_sessions(query.key())).then(|| {
+            format!(
+                "⚠ other sessions' queries and state hidden: {}",
+                fix(&self.user)
+            )
+        })
+    }
+
     /// The top bar's word on a failed sample, right after who and where.
     pub fn problem_span(&self) -> Option<ratatui::text::Span<'static>> {
         use ratatui::style::{Color, Modifier, Style};
@@ -81,6 +107,7 @@ impl Default for ConnectionInfo {
             replication_lag_seconds: None,
             transport: None,
             problem: None,
+            sessions: pgtop_core::sessions::Sessions::All,
         }
     }
 }

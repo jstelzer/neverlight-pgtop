@@ -15,5 +15,6 @@ pub mod rds_iam;
 pub mod runner;
 pub mod scheduler;
 mod session_client;
+pub mod sessions;
 mod tls;
 pub mod top_bar;

@@ -84,9 +84,24 @@ fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
     }
 }
 
+/// The line over a pane whose rows hide other sessions from this role
+/// (#67), and the area left under it.
+fn sessions_notice(f: &mut Frame<'_>, app: &App, area: Rect, query: PredefinedQuery) -> Rect {
+    let Some(notice) = app.connection_info.sessions_notice(query) else {
+        return area;
+    };
+    let [line, rest] = Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(area);
+    f.render_widget(
+        Paragraph::new(notice).style(Style::default().fg(Color::Black).bg(Color::Yellow)),
+        line,
+    );
+    rest
+}
+
 // Render a single pane with focus highlighting
 fn render_pane(f: &mut Frame<'_>, app: &App, area: Rect, pane: usize) {
     if let Some(query) = app.get_query_for_pane(pane) {
+        let area = sessions_notice(f, app, area, query);
         if let Some(result) = app.get_pane_result(pane) {
             if let Some(error) = &result.error {
                 // Render error
@@ -157,7 +172,8 @@ fn render_pane(f: &mut Frame<'_>, app: &App, area: Rect, pane: usize) {
 // Render single query view for Queries tab
 fn render_single_query_view(f: &mut Frame<'_>, app: &App, area: Rect) {
     if let Some(result) = app.get_modal_query_result() {
-        if app.get_selected_modal_query().is_some() {
+        if let Some(query) = app.get_selected_modal_query() {
+            let area = sessions_notice(f, app, area, query);
             if let Some(error) = &result.error {
                 // Render error
                 let para = Paragraph::new(format!("Error: {}", error))
