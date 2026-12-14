@@ -70,8 +70,8 @@ tab or the modal.
 with the pinned cornucopia against a digest-pinned Postgres image, and fails
 if it differs from what's committed.
 
-**What pgtop does to a live server.** `just test-live 17` and
-`just test-live 18` (CI's `just test-live` jobs) run `crates/core/tests/live/`
+**What pgtop does to a live server.** `just test-live 17`, `18` and `19`
+(CI's `just test-live` jobs) run `crates/core/tests/live/`
 against a throwaway Postgres of that version, with TLS from a CA made for the
 run, `pg_stat_statements` preloaded, an `archive_command` that always fails,
 and a streaming standby whose replay is held back an hour. Each guarantee is a test:

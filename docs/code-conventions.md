@@ -327,7 +327,7 @@ The extracted function should be testable on its own. If it can't be tested with
 Tests are not optional. New logic gets tests. Changed logic gets updated tests. If a function is pure, it's trivially testable — that's the point.
 
 - Unit tests live in `mod tests`, a child of the module they test: in a sibling `<module>_tests.rs` (`#[cfg(test)] #[path = "<module>_tests.rs"] mod tests;`), or inline at the bottom when they're short. Tests count toward the file-size limit like any other code.
-- Integration tests live in `tests/` split by behavior and run against a real Postgres (17 and 18) in Docker. Each seeds the condition a pane exists to show (a blocking chain, an idle-in-transaction session) and asserts the query surfaces it.
+- Integration tests live in `tests/` split by behavior and run against a real Postgres (17, 18 and 19) in Docker. Each seeds the condition a pane exists to show (a blocking chain, an idle-in-transaction session) and asserts the query surfaces it.
 - Each test function tests one behavior. Name it after what it asserts: `flags_from_empty_keywords`, `rejects_missing_mail_capability`, `folders_are_isolated_per_account`.
 - Use `assert_eq!` with descriptive messages when the failure isn't obvious from the values alone.
 - Test fixtures (SQL that sets up a condition) go in `tests/fixtures/`.
