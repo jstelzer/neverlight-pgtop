@@ -15,10 +15,10 @@ use std::io;
 use std::sync::Arc;
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-/// The pool's mode for `mode`: verify-full is require, with the
+/// The connection's mode for `mode`: verify-full is require, with the
 /// verification done by the connector.
-pub(crate) fn pg_ssl_mode(mode: SslMode) -> pgtop_queries::deadpool_postgres::SslMode {
-    use pgtop_queries::deadpool_postgres::SslMode as Pg;
+pub(crate) fn pg_ssl_mode(mode: SslMode) -> tokio_postgres::config::SslMode {
+    use tokio_postgres::config::SslMode as Pg;
     match mode {
         SslMode::Disable => Pg::Disable,
         SslMode::Prefer => Pg::Prefer,

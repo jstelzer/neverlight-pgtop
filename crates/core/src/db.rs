@@ -1,18 +1,18 @@
 //! The database client. Every connection pgtop opens is a monitoring
 //! session the server itself keeps in bounds: read-only, statement and lock
-//! timeouts, an idle-in-transaction timeout, all sent in the startup packet
-//! so they hold from the first query. Sessions show in pg_stat_activity as
+//! timeouts, an idle-in-transaction timeout, sent in the startup packet so
+//! they hold from the first query, or set before first use where the server
+//! refuses startup options (`connect.rs`). Sessions show in pg_stat_activity as
 //! application_name pgtop. The pool caps how many there are.
 
-use pgtop_queries::deadpool_postgres::{
-    Config as PoolConfig, ManagerConfig, Pool, PoolConfig as PoolSize, RecyclingMethod, Timeouts,
-};
+use pgtop_queries::deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 use std::error::Error;
 use std::time::Duration;
 use tokio_postgres::CancelToken;
 
 use crate::cancel::{self, Session, SessionError};
-use crate::config::{RemoteConfig, SessionLimits, TlsConfig};
+use crate::config::{LimitsVia, RemoteConfig, SessionLimits, TlsConfig};
+use crate::connect::{LimitedConnect, Resolution};
 use crate::tls;
 
 // Row types, re-exported so frontends needn't depend on pgtop-queries.
@@ -48,13 +48,18 @@ pub use pgtop_queries::queries::upkeep::{
 };
 
 /// An error and its causes, one after another: a server error's
-/// `Display` is only "db error", its message is in its source.
+/// `Display` is only "db error", its message is in its source. A cause
+/// whose text the message already holds (deadpool's errors repeat their
+/// source's) isn't added again.
 pub fn describe(e: &(dyn Error + 'static)) -> String {
     let mut text = e.to_string();
     let mut source = e.source();
     while let Some(cause) = source {
-        text.push_str(": ");
-        text.push_str(&cause.to_string());
+        let cause_text = cause.to_string();
+        if !text.contains(&cause_text) {
+            text.push_str(": ");
+            text.push_str(&cause_text);
+        }
         source = cause.source();
     }
     text
@@ -78,52 +83,52 @@ macro_rules! define_query_method {
 pub struct DbClient {
     pub pool: Pool,
     tls: TlsConfig,
+    limits_via: Resolution,
 }
 
-/// The `options` startup parameter: server settings for every session.
-pub fn session_options(limits: &SessionLimits) -> String {
-    format!(
-        "-c default_transaction_read_only=on -c statement_timeout={} -c lock_timeout={} \
-         -c idle_in_transaction_session_timeout={}",
-        limits.statement_timeout_ms, limits.lock_timeout_ms, limits.idle_in_transaction_ms
-    )
-}
+pub use crate::connect::session_options;
 
 impl DbClient {
     /// A pool for `remote`. Connections open lazily, on the first query.
     pub fn new(remote: &RemoteConfig, password: &str) -> Result<Self, Box<dyn Error>> {
         let limits = &remote.limits;
         let connect_timeout = Duration::from_millis(limits.connect_timeout_ms.into());
-        let mut cfg = PoolConfig::new();
-        cfg.user = Some(remote.user.clone());
-        cfg.password = Some(password.to_owned());
-        cfg.host = Some(remote.host.clone());
-        cfg.port = Some(remote.port);
-        cfg.dbname = Some(remote.database.clone());
-        cfg.application_name = Some(APPLICATION_NAME.to_owned());
-        cfg.options = Some(session_options(limits));
-        cfg.ssl_mode = Some(tls::pg_ssl_mode(remote.tls.mode));
-        cfg.connect_timeout = Some(connect_timeout);
-        cfg.manager = Some(ManagerConfig {
-            recycling_method: RecyclingMethod::Fast,
-        });
-        cfg.pool = Some(PoolSize {
-            max_size: limits.pool_size,
-            timeouts: Timeouts {
-                wait: Some(connect_timeout),
-                create: Some(connect_timeout),
-                recycle: Some(connect_timeout),
+        let mut pg = tokio_postgres::Config::new();
+        pg.user(&remote.user)
+            .password(password)
+            .host(&remote.host)
+            .port(remote.port)
+            .dbname(&remote.database)
+            .application_name(APPLICATION_NAME)
+            .ssl_mode(tls::pg_ssl_mode(remote.tls.mode))
+            .connect_timeout(connect_timeout);
+        let connect = LimitedConnect::new(tls::connector(&remote.tls)?, *limits, remote.limits_via);
+        let limits_via = connect.resolution();
+        let manager = Manager::from_connect(
+            pg,
+            connect,
+            ManagerConfig {
+                recycling_method: RecyclingMethod::Fast,
             },
-            ..PoolSize::default()
-        });
-        let pool = cfg.create_pool(
-            Some(pgtop_queries::deadpool_postgres::Runtime::Tokio1),
-            tls::connector(&remote.tls)?,
-        )?;
+        );
+        let pool = Pool::builder(manager)
+            .max_size(limits.pool_size)
+            .wait_timeout(Some(connect_timeout))
+            .create_timeout(Some(connect_timeout))
+            .recycle_timeout(Some(connect_timeout))
+            .runtime(pgtop_queries::deadpool_postgres::Runtime::Tokio1)
+            .build()?;
         Ok(DbClient {
             pool,
             tls: remote.tls.clone(),
+            limits_via,
         })
+    }
+
+    /// How this pool applies the session limits: None until an `auto`
+    /// remote's first connection settles it.
+    pub fn limits_applied_via(&self) -> Option<LimitsVia> {
+        self.limits_via.applied_via()
     }
 
     /// Connect and confirm the server holds this session to `limits`: read
@@ -462,3 +467,7 @@ fn statements_notice(message: &str) -> PgStatStatementsTop {
         query: message.to_owned(),
     }
 }
+
+#[cfg(test)]
+#[path = "db_tests.rs"]
+mod tests;

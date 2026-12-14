@@ -19,6 +19,7 @@ pub(crate) fn remote() -> RemoteConfig {
         database: "postgres".to_string(),
         tls: TlsConfig::default(),
         limits: SessionLimits::default(),
+        limits_via: pgtop_core::config::LimitsVia::default(),
         timing: TimingConfig::default(),
         layout: None,
     }

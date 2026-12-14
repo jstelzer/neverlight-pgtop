@@ -9,7 +9,7 @@
 //! `pgtop remote list` and `pgtop monitor` report the error.
 
 use clap_complete::engine::CompletionCandidate;
-use pgtop_core::config::{SslMode, config_path, remote_names_in};
+use pgtop_core::config::{LimitsVia, SslMode, config_path, remote_names_in};
 use pgtop_core::layout as saved;
 
 /// The remotes in the config, for `monitor <REMOTE>` and `remote remove`.
@@ -40,4 +40,9 @@ pub fn layouts() -> Vec<CompletionCandidate> {
 /// `--sslmode`'s values.
 pub fn sslmodes() -> Vec<CompletionCandidate> {
     SslMode::names().map(CompletionCandidate::new).collect()
+}
+
+/// `--limits-via`'s values.
+pub fn limits_vias() -> Vec<CompletionCandidate> {
+    LimitsVia::names().map(CompletionCandidate::new).collect()
 }

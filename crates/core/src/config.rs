@@ -38,12 +38,63 @@ pub struct RemoteConfig {
     pub tls: TlsConfig,
     #[serde(default)]
     pub limits: SessionLimits,
+    /// How the session limits reach the server (#64).
+    #[serde(default)]
+    pub limits_via: LimitsVia,
     #[serde(default)]
     pub timing: TimingConfig,
     /// The layout to start with (`crate::layout`) when `--layout` doesn't
     /// name one; the built-in default if neither does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<String>,
+}
+
+/// How a session's limits reach the server. Either way `verify_session`
+/// refuses a session that doesn't report them in effect.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "kebab-case")]
+pub enum LimitsVia {
+    /// The startup packet, unless the server refuses startup options (RDS
+    /// Proxy, pgbouncer): then `SET` on every connection from then on.
+    #[default]
+    Auto,
+    /// The startup packet's `options`: in force from the first statement.
+    Startup,
+    /// `SET` on each new connection, before it's used.
+    Set,
+}
+
+impl LimitsVia {
+    const NAMES: [(LimitsVia, &'static str); 3] = [
+        (LimitsVia::Auto, "auto"),
+        (LimitsVia::Startup, "startup"),
+        (LimitsVia::Set, "set"),
+    ];
+
+    /// Every value's name, as `--limits-via` takes it.
+    pub fn names() -> impl Iterator<Item = &'static str> {
+        Self::NAMES.iter().map(|(_, name)| *name)
+    }
+}
+
+impl std::fmt::Display for LimitsVia {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Some((_, name)) = Self::NAMES.iter().find(|(via, _)| via == self) else {
+            return Err(std::fmt::Error);
+        };
+        f.write_str(name)
+    }
+}
+
+impl std::str::FromStr for LimitsVia {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let Some((via, _)) = Self::NAMES.iter().find(|(_, name)| *name == s) else {
+            return Err(format!("unknown limits_via '{s}': auto, startup or set"));
+        };
+        Ok(*via)
+    }
 }
 
 /// How the connection is encrypted, with libpq's `sslmode` names.
