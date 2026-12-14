@@ -83,6 +83,10 @@ check-architecture:
     # checks that run their queries are hunt/mod.rs's.
     hits=$(grep -nE '\basync\b|\.await|DbClient|Session|tokio|std::(fs|net|process|io)' crates/core/src/hunt/rules.rs || true)
     [ -z "$hits" ] || fail "crates/core/src/hunt/rules.rs does no I/O: each rule takes rows and returns findings (docs/architecture.md):"$'\n'"$hits"
+    # The postgres image keeps its data in an anonymous volume: a container
+    # removed without -v leaves it behind, ~100 MB a test run.
+    hits=$(grep -nE 'docker rm [-"$]' justfile | grep -vE 'docker rm( -f)? -v ' || true)
+    [ -z "$hits" ] || fail "justfile: docker rm without -v leaks the container's volumes:"$'\n'"$hits"
 
     # Lint suppressions: each attribute, joined if it spans lines, must be
     # one of these (path, lint, why). New ones need agreement first.
@@ -104,7 +108,7 @@ check-architecture:
                if ($0 ~ /\)\]/) { print at "\t" text; open = 0 } }
     ' $files)
 
-    [ $rc = 0 ] && echo "architecture ok: dependency rules for every member, no SQL in the TUI, pure hunt rules, lint suppressions"
+    [ $rc = 0 ] && echo "architecture ok: dependency rules for every member, no SQL in the TUI, pure hunt rules, containers removed with their volumes, lint suppressions"
     exit $rc
 
 # Dependency advisories (RustSec), licenses, bans and sources, per
@@ -128,7 +132,7 @@ _codegen dest:
     set -euo pipefail
     name="pgtop-codegen-$$"
     password=pgtop-codegen  # the port is bound to 127.0.0.1 only
-    trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+    trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
     docker run -d --name "$name" -e POSTGRES_PASSWORD="$password" -p 127.0.0.1::5432 \
         "{{codegen_image}}" >/dev/null
     for _ in $(seq 60); do
@@ -225,7 +229,7 @@ test-live pg:
     name="pgtop-live-{{pg}}-$$"
     work=$(mktemp -d)
     standby=pgtop-live-standby
-    trap 'docker rm -f "$name" "$name-standby" "$name-bouncer" >/dev/null 2>&1; rm -rf "$work"' EXIT
+    trap 'docker rm -f -v "$name" "$name-standby" "$name-bouncer" >/dev/null 2>&1; rm -rf "$work"' EXIT
     docker run -d --name "$name" -e POSTGRES_PASSWORD=pgtop-live -p 127.0.0.1::5432 -p 127.0.0.1::6432 \
         --entrypoint sh "$image" -c '
             set -e
