@@ -155,13 +155,14 @@ impl<C: Ord + Copy, Q: Ord + Copy> Scheduler<C, Q> {
         self.inflight.values().any(|r| r.query == query)
     }
 
-    /// `consumer` now shows `query` (paced by `pacing`), or nothing. A query
+    /// `consumer` now shows `query` (paced by `pacing`, which replaces any
+    /// pacing it had), or nothing. A query
     /// nobody wants any more leaves the queue and its run is cancelled:
     /// Switch in the model.
     pub fn want(&mut self, consumer: C, query: Option<(Q, Pacing)>, now: Instant) -> Step<Q> {
         let old = match query {
             Some((q, pacing)) => {
-                self.queries.entry(q).or_insert_with(|| QueryState {
+                let state = self.queries.entry(q).or_insert_with(|| QueryState {
                     pacing,
                     interval: pacing.base,
                     due_at: now,
@@ -169,6 +170,12 @@ impl<C: Ord + Copy, Q: Ord + Copy> Scheduler<C, Q> {
                     latest: 0,
                     shown: None,
                 });
+                // The user changed the refresh interval: the latest pacing
+                // holds, and the interval stays within it.
+                state.pacing = pacing;
+                state.interval = state
+                    .interval
+                    .clamp(pacing.base, pacing.max.max(pacing.base));
                 self.wants.insert(consumer, q)
             }
             None => self.wants.remove(&consumer),

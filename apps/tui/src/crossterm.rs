@@ -8,11 +8,7 @@ use ratatui::{
     Terminal,
     backend::{Backend, CrosstermBackend},
 };
-use std::{
-    error::Error,
-    io,
-    time::{Duration, Instant},
-};
+use std::{error::Error, io, time::Duration};
 
 pub async fn run<'a>(app: &mut App<'a>, tick_rate: Duration) -> Result<(), Box<dyn Error>> {
     // setup terminal
@@ -49,18 +45,12 @@ async fn run_app<'a, B: Backend>(
 where
     io::Error: From<B::Error>,
 {
-    let mut last_tick = Instant::now();
-    // Trigger an initial background fetch immediately
-    app.maybe_start_fetch();
     loop {
-        // Apply any completed background updates before drawing
+        // The scheduler starts and collects runs; apply what's arrived.
         app.poll_updates();
         terminal.draw(|f| ui::draw(f, app))?;
 
-        let timeout = tick_rate
-            .checked_sub(last_tick.elapsed())
-            .unwrap_or_else(|| Duration::from_secs(0));
-        if crossterm::event::poll(timeout)?
+        if crossterm::event::poll(tick_rate)?
             && let Event::Key(key) = event::read()?
         {
             match key.code {
@@ -68,11 +58,6 @@ where
                 KeyCode::Right => app.on_right(),
                 _ => app.on_key_code(key.code),
             }
-        }
-        if last_tick.elapsed() >= tick_rate {
-            app.on_tick();
-            // Non-blocking: on_tick may schedule a fetch, but we don't await it here
-            last_tick = Instant::now();
         }
         if app.should_quit {
             return Ok(());

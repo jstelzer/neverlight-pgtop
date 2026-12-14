@@ -2,8 +2,10 @@
 //! Remotes and their config, credentials, and the database client. Frontends
 //! hold UI state only.
 
+pub mod cancel;
 pub mod config;
 pub mod credentials;
 pub mod db;
+pub mod runner;
 pub mod scheduler;
 mod tls;

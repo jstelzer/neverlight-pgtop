@@ -9,8 +9,10 @@ use pgtop_queries::deadpool_postgres::{
 };
 use std::error::Error;
 use std::time::Duration;
+use tokio_postgres::CancelToken;
 
-use crate::config::{RemoteConfig, SessionLimits};
+use crate::cancel::{self, Session, SessionError};
+use crate::config::{RemoteConfig, SessionLimits, TlsConfig};
 use crate::tls;
 
 // Row types, re-exported so frontends needn't depend on pgtop-queries.
@@ -46,6 +48,19 @@ pub use pgtop_queries::queries::upkeep::{
     VacuumOverdue,
 };
 
+/// An error and its causes, one after another: a server error's
+/// `Display` is only "db error", its message is in its source.
+pub fn describe(e: &(dyn Error + 'static)) -> String {
+    let mut text = e.to_string();
+    let mut source = e.source();
+    while let Some(cause) = source {
+        text.push_str(": ");
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    text
+}
+
 /// What the server sees as the client's name.
 pub const APPLICATION_NAME: &str = "pgtop";
 
@@ -53,8 +68,8 @@ pub const APPLICATION_NAME: &str = "pgtop";
 macro_rules! define_query_method {
     ($method_name:ident, $return_type:ty, $query_path:path) => {
         pub async fn $method_name(&self) -> Result<Vec<$return_type>, Box<dyn Error>> {
-            let client = self.pool.get().await?;
-            let rows = $query_path().bind(&client).all().await?;
+            let session = self.session().await?;
+            let rows = $query_path().bind(&*session).all().await?;
             Ok(rows)
         }
     };
@@ -63,6 +78,7 @@ macro_rules! define_query_method {
 #[derive(Clone)]
 pub struct DbClient {
     pub pool: Pool,
+    tls: TlsConfig,
 }
 
 /// The `options` startup parameter: server settings for every session.
@@ -105,7 +121,10 @@ impl DbClient {
             Some(pgtop_queries::deadpool_postgres::Runtime::Tokio1),
             tls::connector(&remote.tls)?,
         )?;
-        Ok(DbClient { pool })
+        Ok(DbClient {
+            pool,
+            tls: remote.tls.clone(),
+        })
     }
 
     /// Connect and confirm the server holds this session to `limits`: read
@@ -356,6 +375,23 @@ impl DbClient {
 }
 
 impl DbClient {
+    /// A connection for one query. Inside a run (`with_cancel_slot`) its
+    /// cancel token goes in the run's slot, and a run already cancelled
+    /// gets none. Every query pgtop runs takes one of these.
+    pub async fn session(&self) -> Result<Session, SessionError> {
+        let client = self.pool.get().await.map_err(SessionError::Pool)?;
+        cancel::arm(client)
+    }
+
+    /// Ask the server to cancel the query running on the connection
+    /// `token` came from (the protocol's cancel request, on a connection of
+    /// its own, with this remote's TLS). The server may have finished it
+    /// already; either way the query's own future reports how it ended.
+    pub async fn cancel(&self, token: CancelToken) -> Result<(), Box<dyn Error + Send + Sync>> {
+        token.cancel_query(tls::connector(&self.tls)?).await?;
+        Ok(())
+    }
+
     /// The top statements from pg_stat_statements, or one row saying why
     /// there are none: the extension isn't created in this database, or its
     /// library isn't preloaded. Checked first, so a server without it shows

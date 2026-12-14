@@ -37,8 +37,12 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | 
 
 **Timing Display**
 - **Q:5s** = Query refresh interval (5 seconds)
-- **S:15s** = Stats refresh interval (15 seconds) 
-- **⟳2s** = Countdown to next stats refresh
+- **S:15s** = Stats refresh interval (15 seconds)
+- **⟳** = a query is running on the server now (**○** when none is)
+
+A pane's title says **(stale)** when its rows are older than three refresh
+intervals, and **(timed out)** when its last run was cancelled for taking
+too long; it keeps showing the last rows it had.
 
 > **Note**: TPS and RPS represent averaged rates over the last hour (or since stats reset), not instantaneous values.
 
@@ -101,7 +105,10 @@ pgtop monitor mydb
 Every session pgtop opens is read-only, with `statement_timeout` 10 s,
 `lock_timeout` 1 s and `idle_in_transaction_session_timeout` 10 s, shows in
 `pg_stat_activity` as `application_name = pgtop`, and there are at most 4.
-pgtop checks the server applied them before it starts, and won't run if it
+One query runs at a time (`concurrent_queries`, at most the pool's size).
+Panes showing the same query share one run, a query still running is never
+started again, a slow one is refreshed less often, and a pane you leave has
+its query cancelled on the server. pgtop checks the server applied them before it starts, and won't run if it
 didn't (a connection pooler dropping startup options, say). Each remote's
 `limits` in the config file can change them. For a hard guarantee, connect
 as a role that can't write, such as one granted only `pg_monitor`.

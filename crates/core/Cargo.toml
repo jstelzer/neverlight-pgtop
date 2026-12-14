@@ -19,12 +19,14 @@ rustls.workspace = true
 rustls-platform-verifier.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio-postgres.workspace = true
+# runtime: CancelToken::cancel_query, for cancelling a run on the server.
+tokio-postgres = { workspace = true, features = ["runtime"] }
 tokio-postgres-rustls.workspace = true
+# The runner spawns runs and collects them over a channel.
+tokio = { workspace = true, features = ["rt", "sync"] }
 
 [dev-dependencies]
 tempfile.workspace = true
-tokio.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store.workspace = true
