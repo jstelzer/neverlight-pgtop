@@ -17,8 +17,8 @@ mod ui;
 use clap::{CommandFactory, Parser};
 use clap_complete::engine::ArgValueCandidates;
 use pgtop_core::config::{
-    RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig, add_remote, list_remotes,
-    remove_remote,
+    LimitsVia, RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig, add_remote,
+    list_remotes, remove_remote,
 };
 use std::error::Error;
 use std::path::PathBuf;
@@ -51,7 +51,7 @@ async fn run_monitor_command(
     let guards = dbclient
         .verify_session(&rcfg.limits)
         .await
-        .map_err(|e| format!("{remote}: {e}"))?;
+        .map_err(|e| format!("{remote}: {}", pgtop_core::db::describe(e.as_ref())))?;
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
     let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg, layout);
@@ -125,6 +125,11 @@ pub enum RemoteAction {
         /// OS trust store
         #[clap(long)]
         root_cert: Option<PathBuf>,
+        /// How pgtop's session limits reach the server: auto (default:
+        /// startup options, or SET where they're refused, as by RDS Proxy
+        /// and pgbouncer), startup or set
+        #[clap(long, default_value = "auto", add = ArgValueCandidates::new(completions::limits_vias))]
+        limits_via: LimitsVia,
     },
     /// List all remotes
     List,
@@ -157,6 +162,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 database,
                 sslmode,
                 root_cert,
+                limits_via,
             } => {
                 let remote = RemoteConfig {
                     name: name.clone(),
@@ -169,6 +175,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                         root_cert: root_cert.clone(),
                     },
                     limits: SessionLimits::default(),
+                    limits_via: *limits_via,
                     timing: TimingConfig::default(),
                     layout: None,
                 };
@@ -178,13 +185,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 let remotes = list_remotes()?;
                 for remote in remotes {
                     println!(
-                        "{}: {}@{}:{}/{} sslmode={}",
+                        "{}: {}@{}:{}/{} sslmode={} limits_via={}",
                         remote.name,
                         remote.user,
                         remote.host,
                         remote.port,
                         remote.database,
-                        remote.tls.mode
+                        remote.tls.mode,
+                        remote.limits_via
                     );
                 }
             }

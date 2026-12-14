@@ -10,6 +10,7 @@ fn sample_remote(name: &str) -> RemoteConfig {
         database: "postgres".to_string(),
         tls: TlsConfig::default(),
         limits: SessionLimits::default(),
+        limits_via: LimitsVia::default(),
         timing: TimingConfig::default(),
         layout: None,
     }
@@ -188,4 +189,17 @@ fn every_sslmode_name_parses_to_itself() {
     for name in names {
         assert_eq!(name.parse::<SslMode>().unwrap().to_string(), name);
     }
+}
+
+#[test]
+fn every_limits_via_name_parses_to_itself_and_auto_is_the_default() {
+    let names: Vec<_> = LimitsVia::names().collect();
+    assert_eq!(names, ["auto", "startup", "set"]);
+    for name in names {
+        assert_eq!(name.parse::<LimitsVia>().unwrap().to_string(), name);
+    }
+    let old: RemoteConfig =
+        serde_json::from_str(r#"{"name":"r","host":"h","port":5432,"user":"u","database":"d"}"#)
+            .unwrap();
+    assert_eq!(old.limits_via, LimitsVia::Auto, "a config from before #64");
 }

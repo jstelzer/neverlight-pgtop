@@ -164,6 +164,10 @@ pgtop remote add mydb --host db.example.com --port 5432 --user foo --database wh
 # CA bundle (an RDS one, say) instead of the OS store.
 pgtop remote add prod --host prod.example.com --sslmode verify-full --root-cert ~/certs/rds.pem
 
+# Behind RDS Proxy or pgbouncer, which refuse startup options, the default
+# --limits-via auto applies pgtop's limits with SET instead (see below).
+pgtop remote add proxied --host my-proxy.proxy-xyz.us-east-1.rds.amazonaws.com --limits-via auto
+
 pgtop remote list
 pgtop remote remove mydb
 pgtop monitor mydb
@@ -179,7 +183,16 @@ Panes showing the same query share one run, a query still running is never
 started again, a slow one is refreshed less often, and a pane you leave has
 its query cancelled on the server. pgtop checks the server applied them before it starts, and won't run if it
 didn't (a connection pooler dropping startup options, say). Each remote's
-`limits` in the config file can change them. For a hard guarantee, connect
+`limits` in the config file can change them.
+
+The limits go in the connection's startup packet, so they hold from the
+first statement. RDS Proxy and pgbouncer refuse startup options; there
+pgtop applies the same limits with `SET` on each new connection, before
+using it, and the check above still has to pass. `--limits-via` (the
+remote's `limits_via`) picks: `auto` (default: the startup packet, or `SET`
+where it's refused), `startup` or `set`. Through RDS Proxy, `SET` pins each
+of pgtop's sessions (at most 4) to one database connection, which is
+expected. For a hard guarantee, connect
 as a role that can't write, such as one granted only `pg_monitor`.
 
 ### Passwords and config

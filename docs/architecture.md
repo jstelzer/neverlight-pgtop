@@ -82,7 +82,14 @@ and a streaming standby whose replay is held back an hour. Each guarantee is a t
 - **Bounded sessions.** Every connection sends `default_transaction_read_only`,
   `statement_timeout` (10 s), `lock_timeout` (1 s) and
   `idle_in_transaction_session_timeout` (10 s) in its startup packet, and
-  `application_name = pgtop`; per remote in `limits`. A write fails; a slow
+  `application_name = pgtop`; per remote in `limits`. Where the server
+  refuses startup options (RDS Proxy, pgbouncer), `limits_via = auto` sets
+  the same limits with `SET` on each new connection before it's handed out
+  (`connect.rs`); a connection whose `SET` fails is dropped.
+  `tests/live/pooler.rs` runs it through a digest-pinned pgbouncer: every
+  pooled session holds the limits, `startup` there fails with pgbouncer's
+  refusal, a wrong password doesn't switch to `SET` on a server that takes
+  options, and a rejected `SET` comes back as its own error. A write fails; a slow
   query is cancelled. `BEGIN READ WRITE` still escapes the read-only
   default: pgtop never issues it, and a role without write privileges
   (`pg_monitor`) makes read-only absolute.

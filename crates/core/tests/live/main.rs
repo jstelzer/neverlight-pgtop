@@ -8,6 +8,7 @@
 mod activity;
 mod common;
 mod health;
+mod pooler;
 mod queries;
 mod saturation;
 mod scheduler;

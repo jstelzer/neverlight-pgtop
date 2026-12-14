@@ -4,6 +4,7 @@
 
 pub mod cancel;
 pub mod config;
+pub mod connect;
 pub mod credentials;
 pub mod db;
 pub mod layout;

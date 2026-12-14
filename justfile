@@ -220,8 +220,8 @@ test-live pg:
     name="pgtop-live-{{pg}}-$$"
     work=$(mktemp -d)
     standby=pgtop-live-standby
-    trap 'docker rm -f "$name" "$name-standby" >/dev/null 2>&1; rm -rf "$work"' EXIT
-    docker run -d --name "$name" -e POSTGRES_PASSWORD=pgtop-live -p 127.0.0.1::5432 \
+    trap 'docker rm -f "$name" "$name-standby" "$name-bouncer" >/dev/null 2>&1; rm -rf "$work"' EXIT
+    docker run -d --name "$name" -e POSTGRES_PASSWORD=pgtop-live -p 127.0.0.1::5432 -p 127.0.0.1::6432 \
         --entrypoint sh "$image" -c '
             set -e
             d=/etc/pgtop-tls; mkdir -p $d; cd $d
@@ -256,8 +256,21 @@ test-live pg:
     done
     [ "$(docker exec "$name" psql -U postgres -Atc "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'")" = 1 ] ||
         { docker logs "$name-standby" >&2; echo "test-live: the standby didn't start streaming" >&2; exit 1; }
+    # pgbouncer in front of the primary on 6432: like RDS Proxy, it refuses
+    # startup options, so it's where limits_via's SET fallback is tested (#64).
+    docker run -d --name "$name-bouncer" --network "container:$name" \
+        -e DB_HOST=127.0.0.1 -e DB_USER=postgres -e DB_PASSWORD=pgtop-live \
+        -e AUTH_TYPE=scram-sha-256 -e LISTEN_PORT=6432 \
+        docker.io/edoburu/pgbouncer:v1.26.1-p1@sha256:9a5a4be613e56b8f6aebe3af91bab83b730108832fa902b82e4c3ff534842680 >/dev/null
+    for _ in $(seq 30); do
+        docker exec "$name" pg_isready -q -h 127.0.0.1 -p 6432 -U postgres 2>/dev/null && break
+        sleep 1
+    done
+    docker exec "$name" pg_isready -q -h 127.0.0.1 -p 6432 -U postgres ||
+        { docker logs "$name-bouncer" >&2; echo "test-live: pgbouncer didn't start" >&2; exit 1; }
     docker cp -q "$name:/etc/pgtop-tls/ca.crt" "$work/ca.crt"
     PGTOP_LIVE_PORT=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://') \
+    PGTOP_LIVE_BOUNCER_PORT=$(docker port "$name" 6432/tcp | head -1 | sed 's/.*://') \
     PGTOP_LIVE_PASSWORD=pgtop-live PGTOP_LIVE_CA="$work/ca.crt" PGTOP_LIVE_VERSION={{pg}} PGTOP_LIVE_STANDBY=$standby \
         cargo test --locked -p pgtop-core --test live -- --ignored --test-threads=1
 

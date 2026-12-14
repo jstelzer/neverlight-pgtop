@@ -23,6 +23,7 @@ pub fn remote(host: &str, tls: TlsConfig, limits: SessionLimits) -> RemoteConfig
         database: "postgres".to_string(),
         tls,
         limits,
+        limits_via: pgtop_core::config::LimitsVia::default(),
         timing: TimingConfig::default(),
         layout: None,
     }
