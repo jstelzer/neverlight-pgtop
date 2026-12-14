@@ -17,8 +17,8 @@ file-size:
     #!/usr/bin/env bash
     set -euo pipefail
     exempt='
-    apps/tui/src/app.rs 606
-    apps/tui/src/ui.rs 756
+    apps/tui/src/app.rs 600
+    apps/tui/src/ui.rs 740
     '
     git ls-files -- '*.rs' ':!:crates/queries/**' |
         while IFS= read -r f; do printf '%s %s\n' "$(wc -l < "$f" | tr -d ' ')" "$f"; done |

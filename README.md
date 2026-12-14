@@ -12,7 +12,7 @@
 The top summary bar provides live database metrics updated every 15 seconds:
 
 ```
-postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | Q:5s S:15s ⟳2s
+postgres@localhost:5432/mydb | PG 18.1 | TPS: 2.50 | RPS: 150.2 | WAL: 1.20 MB/s | Cache: 99.2% | Q:5s S:15s ⟳
 ```
 
 #### Key Metrics Explained:
@@ -29,6 +29,11 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | 
 - **Use**: Indicates read activity and data retrieval volume
 - **Example**: `RPS: 150.2` = 150 rows/second returned
 
+**WAL (bytes written to the write-ahead log per second)**
+- **Source**: `wal_bytes` from `pg_stat_wal`
+- **Use**: Write volume as the server pays for it: checkpoints, replication
+  and archiving all scale with it
+
 **Cache Hit Ratio**
 - **Source**: `blks_hit / (blks_hit + blks_read)` from `pg_stat_database`
 - **Meaning**: Percentage of reads served from memory vs disk
@@ -44,7 +49,10 @@ A pane's title says **(stale)** when its rows are older than three refresh
 intervals, and **(timed out)** when its last run was cancelled for taking
 too long; it keeps showing the last rows it had.
 
-> **Note**: TPS and RPS represent averaged rates over the last hour (or since stats reset), not instantaneous values.
+> **Note**: TPS, RPS and WAL are rates between the last two samples, timed
+> by the server's clock: they appear from the second refresh, and skip an
+> interval where the counters were reset rather than show a negative or
+> made-up number.
 
 ## Navigation
 
@@ -101,6 +109,10 @@ Shift held while capture is on. As with layout mode's keys, `w` then `s`
 saves the result.
 
 ### Other
+- `r` - Flip the focused pane between totals and per-second rates (panes with
+  counters: High IO Tables, I/O by Backend, Database Counters, Checkpoint
+  Stats, Database Sizes). Rates are between the last two refreshes; `-` until
+  there are two, for a new row, or after a stats reset
 - `?` - Show help
 - `/` - Search within focused pane
 - `Q` / `Esc` - Quit pgtop

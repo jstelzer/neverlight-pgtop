@@ -8,6 +8,7 @@ mod layout_mode;
 mod mouse;
 mod password;
 mod query_system;
+mod rates;
 #[cfg(test)]
 mod render_tests;
 mod state;

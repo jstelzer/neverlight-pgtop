@@ -8,6 +8,7 @@ pub mod credentials;
 pub mod db;
 pub mod layout;
 pub mod layout_edit;
+pub mod rates;
 pub mod runner;
 pub mod scheduler;
 mod tls;

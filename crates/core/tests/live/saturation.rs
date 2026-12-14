@@ -249,3 +249,44 @@ async fn maintenance_progress_shows_an_index_build_waiting_for_writers() {
     );
     assert!(row.phase.starts_with("waiting for"), "{row:#?}");
 }
+
+/// The top bar's rates (#31) are differences between two top_bar_info
+/// samples: its counters must move with the work the server does. A write
+/// on another session shows as more transactions and more WAL.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn top_bar_counters_move_with_writes() {
+    let db = pgtop();
+    let before = db.top_bar_info().await.expect("top bar").remove(0);
+    let writer = setup_session().await;
+    let table = unique("pgtop_rates");
+    writer
+        .batch_execute(&format!(
+            "CREATE TABLE {table} (n int); \
+             INSERT INTO {table} SELECT generate_series(1, 20000); \
+             SELECT pg_stat_force_next_flush();"
+        ))
+        .await
+        .expect("write");
+    writer.batch_execute("SELECT 1").await.expect("flush");
+    let after = eventually("the write in the top bar's counters", || async {
+        let now = db.top_bar_info().await.expect("top bar").remove(0);
+        let moved =
+            now.total_transactions > before.total_transactions && now.wal_bytes > before.wal_bytes;
+        moved.then_some(now)
+    })
+    .await;
+    assert!(
+        after.current_epoch > before.current_epoch,
+        "the server clock moved"
+    );
+    let written = after.wal_bytes - before.wal_bytes;
+    assert!(
+        written > 100_000.into(),
+        "20000 rows wrote {written} bytes of WAL"
+    );
+    writer
+        .batch_execute(&format!("DROP TABLE {table}"))
+        .await
+        .expect("drop");
+}
