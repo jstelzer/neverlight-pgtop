@@ -172,6 +172,6 @@ flamegraph *args:
     CARGO_PROFILE_RELEASE_DEBUG=true RUSTFLAGS="-C force-frame-pointers=yes" \
         cargo flamegraph -p pgtop --bin pgtop -- {{args}}
 
-# Is REF on master with every required check passed? (what release.yml asks first; needs gh)
+# Is REF on main with every required check passed? (what release.yml asks first; needs gh)
 release-gate ref:
     dist/release-gate.sh {{ref}}
