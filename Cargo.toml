@@ -41,6 +41,9 @@ apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 zbus-secret-service-keyring-store = { version = "1.0.1", features = ["crypto-rust"] }
 
 clap = { version = "4.6.10", features = ["derive"] }
+# Dynamic shell completion (CompleteEnv): remote and layout names come from
+# the config at Tab time. The feature is unstable in name; the lockfile pins it.
+clap_complete = { version = "4.6.12", features = ["unstable-dynamic"] }
 crossterm = "0.29.0"
 dirs = "7.0.0"
 ratatui = "0.30.2"

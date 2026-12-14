@@ -164,3 +164,28 @@ fn xdg_config_home_wins_when_absolute() {
 fn no_home_is_no_config_dir() {
     assert_eq!(config_dir(None, None), None);
 }
+
+#[test]
+fn remote_names_are_read_without_rewriting_the_config() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    assert!(
+        remote_names_in(&path).unwrap().is_empty(),
+        "no config, no names"
+    );
+    let legacy = r#"{"remotes":[{"name":"prod","host":"h","port":5432,"user":"u","database":"d","password":"hunter2"},{"name":"stage","host":"h","port":5432,"user":"u","database":"d"}]}"#;
+    std::fs::write(&path, legacy).unwrap();
+    assert_eq!(remote_names_in(&path).unwrap(), ["prod", "stage"]);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), legacy, "untouched");
+    std::fs::write(&path, "{not json").unwrap();
+    assert!(remote_names_in(&path).is_err());
+}
+
+#[test]
+fn every_sslmode_name_parses_to_itself() {
+    let names: Vec<_> = SslMode::names().collect();
+    assert_eq!(names, ["disable", "prefer", "require", "verify-full"]);
+    for name in names {
+        assert_eq!(name.parse::<SslMode>().unwrap().to_string(), name);
+    }
+}

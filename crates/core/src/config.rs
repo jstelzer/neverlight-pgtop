@@ -72,6 +72,13 @@ impl SslMode {
     ];
 }
 
+impl SslMode {
+    /// Every mode's name, as `--sslmode` takes it.
+    pub fn names() -> impl Iterator<Item = &'static str> {
+        Self::NAMES.iter().map(|(_, name)| *name)
+    }
+}
+
 impl std::fmt::Display for SslMode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let Some((_, name)) = Self::NAMES.iter().find(|(mode, _)| mode == self) else {
@@ -291,6 +298,23 @@ pub fn remove_remote(name: &str) -> io::Result<()> {
     crate::credentials::delete_password(to_remove)?;
     config.remotes.retain(|r| r.name != name);
     save_config(&config)
+}
+
+/// The names of the remotes in the config at `path`, read and nothing else:
+/// unlike `load_config_from`, a legacy password entry isn't scrubbed, so
+/// this never writes. Shell completion runs it on every Tab. No config is
+/// no names; one that doesn't parse is an error.
+pub fn remote_names_in(path: &Path) -> io::Result<Vec<String>> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let value: serde_json::Value = serde_json::from_str(&fs::read_to_string(path)?)?;
+    let remotes = value.get("remotes").and_then(|r| r.as_array());
+    Ok(remotes
+        .into_iter()
+        .flatten()
+        .filter_map(|r| r.get("name")?.as_str().map(str::to_string))
+        .collect())
 }
 
 pub fn list_remotes() -> io::Result<Vec<RemoteConfig>> {
