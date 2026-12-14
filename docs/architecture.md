@@ -162,9 +162,10 @@ upper-case host and a user that needs encoding. A token is reused for 10
 minutes of its 15, and not within 2 minutes of its credentials' expiry
 (fake clock). When the credential chain fails, nothing is cached: the error
 says `aws sso login --profile <p>` and the next connection asks again; the
-TUI shows it in the top bar until a sample works. `rds-iam` without
-`sslmode` require or verify-full is refused when the remote is added and
-when the pool is built. The AWS crates' HTTPS client is rustls with
+TUI shows it in the top bar until a sample works. `rds-iam` below
+`sslmode=verify-full` is refused when the remote is added and when the pool
+is built: `require` encrypts without checking the certificate, and would
+hand a live token to anyone in the middle. The AWS crates' HTTPS client is rustls with
 aws-lc-rs: `crates/core/deny.toml` bans `native-tls` and `openssl`, and
 `apps/tui/deny.toml` bans `aws-config` outside core.
 

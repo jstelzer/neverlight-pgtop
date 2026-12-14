@@ -209,7 +209,10 @@ never from the config file:
 - `rds-iam`: an RDS IAM auth token, signed with your AWS credentials
   (`--aws-profile`, else the default chain: SSO, `credential_process`,
   keys, the environment, an instance role) for the endpoint's region
-  (`--region` to override). Needs `--sslmode require` or `verify-full`.
+  (`--region` to override). Needs `--sslmode verify-full`: the token is a
+  credential, so it only goes to a server whose certificate checks out.
+  RDS Proxy's verifies against the OS trust store; an RDS instance's needs
+  `--root-cert` with the RDS CA bundle.
   A token is reused for new connections for up to 10 minutes, then signed
   again. When the AWS credentials run out (an expired SSO session), the top
   bar says `aws sso login --profile <p>`; connections already open keep

@@ -141,7 +141,7 @@ pub enum RemoteAction {
         /// Where the password comes from: keyring (default: PGPASSWORD if
         /// set, else the keyring, asked for once), env (PGPASSWORD),
         /// command (--password-command's output, run for each connection)
-        /// or rds-iam (an IAM auth token; needs sslmode require or verify-full)
+        /// or rds-iam (an IAM auth token; needs sslmode verify-full)
         #[clap(long, default_value = "keyring", add = ArgValueCandidates::new(completions::auths))]
         auth: String,
         /// For --auth command: a shell command that prints the password

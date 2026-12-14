@@ -95,12 +95,10 @@ fn rds_iam_reads_back_and_needs_tls() {
     let json = serde_json::to_string(&iam).unwrap();
     assert_eq!(json, r#"{"source":"rds-iam","profile":"work"}"#);
     assert_eq!(serde_json::from_str::<Auth>(&json).unwrap(), iam);
-    for mode in [SslMode::Disable, SslMode::Prefer] {
+    for mode in [SslMode::Disable, SslMode::Prefer, SslMode::Require] {
         let e = iam.check(mode).unwrap_err();
-        assert!(e.contains("require or verify-full"), "{e}");
+        assert!(e.contains("needs sslmode verify-full"), "{mode}: {e}");
     }
-    for mode in [SslMode::Require, SslMode::VerifyFull] {
-        assert_eq!(iam.check(mode), Ok(()));
-    }
+    assert_eq!(iam.check(SslMode::VerifyFull), Ok(()));
     assert_eq!(Auth::Keyring.check(SslMode::Disable), Ok(()));
 }

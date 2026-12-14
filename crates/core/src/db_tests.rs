@@ -53,7 +53,12 @@ fn a_pool_for_rds_iam_without_tls_is_refused() {
     let Err(e) = DbClient::new(&remote, password()) else {
         panic!("a pool for rds-iam over sslmode=prefer");
     };
-    assert!(e.to_string().contains("require or verify-full"), "{e}");
+    assert!(e.to_string().contains("verify-full"), "{e}");
     remote.tls.mode = SslMode::Require;
-    DbClient::new(&remote, password()).expect("with TLS");
+    assert!(
+        DbClient::new(&remote, password()).is_err(),
+        "require: no certificate check"
+    );
+    remote.tls.mode = SslMode::VerifyFull;
+    DbClient::new(&remote, password()).expect("with verify-full");
 }

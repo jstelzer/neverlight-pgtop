@@ -20,7 +20,7 @@ pub enum Auth {
     Command { command: String },
     /// An RDS IAM auth token, signed with the AWS credentials of `profile`
     /// (the default chain without one) for `region` (else the endpoint's,
-    /// else the profile's). Needs TLS.
+    /// else the profile's). Needs `sslmode=verify-full`.
     RdsIam {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         profile: Option<String>,
@@ -97,11 +97,16 @@ impl Auth {
     }
 
     /// Whether this source can be used with `tls`: an IAM token is a
-    /// credential good for 15 minutes, never sent in the clear.
+    /// credential good for 15 minutes, so it goes only to a server whose
+    /// certificate was verified (`require` encrypts but would hand it to
+    /// anyone in the middle).
     pub fn check(&self, tls: SslMode) -> Result<(), String> {
         match (self, tls) {
-            (Auth::RdsIam { .. }, SslMode::Disable | SslMode::Prefer) => Err(format!(
-                "auth rds-iam needs sslmode require or verify-full, not {tls}"
+            (Auth::RdsIam { .. }, SslMode::VerifyFull) => Ok(()),
+            (Auth::RdsIam { .. }, _) => Err(format!(
+                "auth rds-iam needs sslmode verify-full, not {tls}: the token is a credential, \
+                 so the server's certificate must be checked (RDS Proxy: the OS trust store; \
+                 an RDS instance: --root-cert with the RDS CA bundle)"
             )),
             _ => Ok(()),
         }
