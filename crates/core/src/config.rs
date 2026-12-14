@@ -106,6 +106,9 @@ pub struct SessionLimits {
     pub idle_in_transaction_ms: u32,
     /// Connections pgtop holds at most.
     pub pool_size: usize,
+    /// Queries pgtop runs on the server at once (the scheduler's budget),
+    /// at most `pool_size`. One by default: panes take turns.
+    pub concurrent_queries: usize,
     /// How long a query waits for a pooled connection, or for a new one to
     /// connect, before giving up.
     pub connect_timeout_ms: u32,
@@ -118,6 +121,7 @@ impl Default for SessionLimits {
             lock_timeout_ms: 1_000,
             idle_in_transaction_ms: 10_000,
             pool_size: 4,
+            concurrent_queries: 1,
             connect_timeout_ms: 5_000,
         }
     }

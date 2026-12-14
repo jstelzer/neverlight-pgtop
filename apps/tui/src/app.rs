@@ -1,11 +1,12 @@
-use crate::query_system::{
-    PredefinedQuery, QUERIES_TAB, QueryRegistry, QueryResult, QueryUpdate, TAB_TITLES,
-};
+use crate::jobs::{Consumer, Job, JobResult};
+use crate::query_system::{PredefinedQuery, QUERIES_TAB, QueryRegistry, QueryResult, TAB_TITLES};
 use crossterm::event::KeyCode;
+use pgtop_core::config::SessionLimits;
 use pgtop_core::db::DbClient;
-use rust_decimal::prelude::*;
-use std::collections::HashMap;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use pgtop_core::runner::{Runner, Update, pacing};
+use pgtop_core::scheduler::Freshness;
+use std::collections::{BTreeMap, HashMap};
+use std::time::Duration;
 
 // Macro for updating pane state
 macro_rules! update_pane_state {
@@ -36,11 +37,10 @@ macro_rules! handle_navigation {
 
 // Macro to generate timing adjustment methods
 macro_rules! timing_adjusters {
-    ($(($fn_name:ident, $field:ident, $min:expr, $max:expr, $counter:ident, $delta:expr)),*) => {
+    ($(($fn_name:ident, $field:ident, $min:expr, $max:expr, $delta:expr)),*) => {
         $(
             pub fn $fn_name(&mut self) {
                 self.timing_config.$field = (self.timing_config.$field as i32 + $delta).clamp($min, $max) as u32;
-                self.$counter = 0;
             }
         )*
     };
@@ -127,7 +127,7 @@ impl SearchState {
 }
 
 // Multi-pane layout state
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PanePosition {
     Top,         // Top pane (high row count queries)
     BottomLeft,  // Bottom left pane
@@ -188,18 +188,12 @@ pub struct App<'a> {
     pub query_modal_index: usize,
 
     // Infrastructure
-    dbclient: DbClient,
     pub query_registry: QueryRegistry,
-    update_tx: UnboundedSender<QueryUpdate>,
-    update_rx: UnboundedReceiver<QueryUpdate>,
-
-    // Track current running query to avoid duplicates
-    current_query_task: Option<PredefinedQuery>,
-
-    // Track ticks for periodic stats refresh
-    pub tick_counter: u32,
-    // Track ticks for periodic query refresh
-    pub query_refresh_counter: u32,
+    /// Runs every query (specs/Scheduler.tla): the app only says what each
+    /// consumer shows, and at what refresh interval (`sync_wants`).
+    runner: Runner<Consumer, Job, JobResult>,
+    wanted: BTreeMap<Consumer, (Job, u32)>,
+    limits: SessionLimits,
     // Configurable timing settings
     pub timing_config: pgtop_core::config::TimingConfig,
 }
@@ -231,10 +225,13 @@ impl<'a> App<'a> {
             selected_row.insert(*pane, 0);
         }
 
-        let (tx, rx) = unbounded_channel();
         let mut registry = QueryRegistry::new();
-
         crate::catalog::register_all(&mut registry);
+        let runner = Runner::new(
+            dbclient,
+            &remote_config.limits,
+            crate::jobs::exec(&registry),
+        );
 
         App {
             title,
@@ -251,13 +248,10 @@ impl<'a> App<'a> {
             connection_info,
             query_modal_open: false,
             query_modal_index: 0,
-            dbclient,
             query_registry: registry,
-            update_tx: tx,
-            update_rx: rx,
-            current_query_task: None,
-            tick_counter: 0,
-            query_refresh_counter: 0,
+            runner,
+            wanted: BTreeMap::new(),
+            limits: remote_config.limits,
             timing_config: remote_config.timing.clone(),
         }
     }
@@ -272,61 +266,104 @@ impl<'a> App<'a> {
         }
     }
 
-    // Get all queries for the current tab
-    pub fn get_current_tab_queries(&self) -> Vec<PredefinedQuery> {
-        PredefinedQuery::pane_tab_queries(self.tabs.index)
-            .map(<[_]>::to_vec)
-            .unwrap_or_default()
+    /// What each consumer should show now, and how often.
+    fn desired(&self) -> Vec<(Consumer, Option<(Job, u32)>)> {
+        let mut desired: Vec<_> = PanePosition::all()
+            .iter()
+            .map(|&pane| {
+                let query = self.get_query_for_pane(pane).map(Job::Query);
+                (
+                    Consumer::Pane(pane),
+                    query.map(|q| (q, self.timing_config.query_refresh_seconds)),
+                )
+            })
+            .collect();
+        let pick = self
+            .get_selected_modal_query()
+            .filter(|_| !self.query_modal_open);
+        let pick = pick.map(|q| (Job::Query(q), self.timing_config.query_refresh_seconds));
+        desired.push((Consumer::Modal, pick));
+        let stats = self.timing_config.stats_refresh_seconds;
+        desired.push((Consumer::TopBar, Some((Job::TopBar, stats))));
+        desired
     }
 
-    // Fetch a specific query
-    pub fn fetch_query(&mut self, query_type: PredefinedQuery) {
-        // Only start a new query if we're not already running this one
-        if self.current_query_task != Some(query_type) {
-            self.current_query_task = Some(query_type);
-            self.query_registry.execute_query(
-                query_type,
-                self.dbclient.clone(),
-                self.update_tx.clone(),
-            );
+    /// Tell the scheduler what changed: a tab, a pick, a refresh interval.
+    fn sync_wants(&mut self) {
+        for (consumer, want) in self.desired() {
+            if self.wanted.get(&consumer).copied() == want {
+                continue;
+            }
+            let paced = want.map(|(job, secs)| {
+                (
+                    job,
+                    pacing(Duration::from_secs(u64::from(secs)), &self.limits),
+                )
+            });
+            let updates = self.runner.want(consumer, paced);
+            self.apply(updates);
+            match want {
+                Some(want) => self.wanted.insert(consumer, want),
+                None => self.wanted.remove(&consumer),
+            };
         }
     }
 
-    // Fetch all queries for the current tab
-    pub fn fetch_current_tab_queries(&mut self) {
-        for query in self.get_current_tab_queries() {
-            self.fetch_query(query);
-        }
-    }
-
-    // Simple polling for updates
-    pub fn poll_updates(&mut self) {
-        while let Ok(update) = self.update_rx.try_recv() {
+    fn apply(&mut self, updates: Vec<Update<Job, JobResult>>) {
+        for update in updates {
             match update {
-                QueryUpdate::Success(query_type, result) => {
-                    self.query_results.insert(query_type, result);
-                    // Clear the running task if it matches
-                    if self.current_query_task == Some(query_type) {
-                        self.current_query_task = None;
-                    }
-                    // If search is active, recompute for new data
+                Update::Answered {
+                    result: JobResult::Table(result),
+                    query: Job::Query(query),
+                    ..
+                } => {
+                    self.query_results.insert(query, result);
                     if self.search_state.is_active() {
                         self.recompute_search_results();
                     }
                 }
-                QueryUpdate::Error(query_type, error) => {
-                    let result = QueryResult::error(error, query_type.name().to_string());
-                    self.query_results.insert(query_type, result);
-                    // Clear the running task if it matches
-                    if self.current_query_task == Some(query_type) {
-                        self.current_query_task = None;
+                Update::Answered {
+                    result: JobResult::TopBar(Ok(rows)),
+                    ..
+                } => {
+                    if let Some(stats) = rows.first() {
+                        crate::jobs::apply_top_bar(&mut self.connection_info, stats);
                     }
                 }
-                QueryUpdate::ConnectionInfo(connection_info) => {
-                    self.connection_info = connection_info;
+                Update::TimedOut {
+                    query: Job::Query(query),
+                    ..
+                } => {
+                    let name = query.name().to_string();
+                    let result = self.query_results.entry(query).or_insert_with(|| {
+                        QueryResult::error("no answer before the deadline".to_string(), name)
+                    });
+                    result.note = Some("timed out");
                 }
+                _ => {}
             }
         }
+    }
+
+    /// Sync wants, collect what the scheduler delivered, and mark results
+    /// older than three intervals as stale.
+    pub fn poll_updates(&mut self) {
+        self.sync_wants();
+        let updates = self.runner.tick();
+        self.apply(updates);
+        for (&query, result) in self.query_results.iter_mut() {
+            let stale = self.runner.freshness(Job::Query(query)) == Freshness::Stale;
+            match (stale, result.note) {
+                (true, None) => result.note = Some("stale"),
+                (false, Some("stale")) => result.note = None,
+                _ => {}
+            }
+        }
+    }
+
+    /// Whether a query is running on the server now (the status bar).
+    pub fn queries_running(&self) -> bool {
+        self.runner.in_flight() > 0
     }
 
     // Get result for focused pane
@@ -364,8 +401,6 @@ impl<'a> App<'a> {
         self.focused_pane = PanePosition::Top; // Reset to top pane
         self.reset_pane_scroll_states();
         self.search_state.clear();
-        // Reset query refresh counter when switching tabs
-        self.query_refresh_counter = 0;
     }
 
     pub fn on_left(&mut self) {
@@ -373,8 +408,6 @@ impl<'a> App<'a> {
         self.focused_pane = PanePosition::Top; // Reset to top pane
         self.reset_pane_scroll_states();
         self.search_state.clear();
-        // Reset query refresh counter when switching tabs
-        self.query_refresh_counter = 0;
     }
 
     // Pane navigation
@@ -423,12 +456,9 @@ impl<'a> App<'a> {
                     self.tabs.index = QUERIES_TAB;
                     self.reset_pane_scroll_states();
                     self.search_state.clear();
-                    // Clear any existing results to show loading state
+                    // Show it loading, not an old result; the scheduler
+                    // runs it once the modal has closed (sync_wants).
                     self.query_results.remove(&selected_query);
-                    self.current_query_task = None;
-                    // Reset query refresh counter when manually selecting a query
-                    self.query_refresh_counter = 0;
-                    self.fetch_query(selected_query);
                 }
                 KeyCode::Esc => {
                     self.query_modal_open = false;
@@ -557,36 +587,6 @@ impl<'a> App<'a> {
         }
     }
 
-    pub fn on_tick(&mut self) {
-        // Auto-fetch queries for current tab if we don't have data
-        if self.tabs.index < QUERIES_TAB {
-            // Main, Activity, Stats tabs
-            for query in self.get_current_tab_queries() {
-                if !self.query_results.contains_key(&query) {
-                    self.fetch_query(query);
-                }
-            }
-        }
-
-        // Increment tick counters
-        self.tick_counter += 1;
-        self.query_refresh_counter += 1;
-
-        // Refresh current tab queries based on configured interval
-        if self.query_refresh_counter >= self.timing_config.query_refresh_seconds {
-            self.query_refresh_counter = 0;
-            if self.tabs.index < QUERIES_TAB {
-                self.fetch_current_tab_queries();
-            }
-        }
-
-        // Refresh live stats based on configured interval
-        if self.tick_counter >= self.timing_config.stats_refresh_seconds {
-            self.tick_counter = 0;
-            self.schedule_stats_refresh();
-        }
-    }
-
     // Save timing settings to config when app quits
     pub fn save_timing_settings(
         &self,
@@ -610,7 +610,6 @@ impl<'a> App<'a> {
             query_refresh_seconds,
             1,
             60,
-            query_refresh_counter,
             1
         ),
         (
@@ -618,7 +617,6 @@ impl<'a> App<'a> {
             query_refresh_seconds,
             1,
             60,
-            query_refresh_counter,
             -1
         ),
         (
@@ -626,7 +624,6 @@ impl<'a> App<'a> {
             stats_refresh_seconds,
             1,
             120,
-            tick_counter,
             1
         ),
         (
@@ -634,78 +631,9 @@ impl<'a> App<'a> {
             stats_refresh_seconds,
             1,
             120,
-            tick_counter,
             -1
         )
     );
-
-    // Schedule background stats refresh
-    fn schedule_stats_refresh(&self) {
-        let dbclient = self.dbclient.clone();
-        let tx = self.update_tx.clone();
-        let mut connection_info = self.connection_info.clone();
-
-        tokio::spawn(async move {
-            // Fetch updated stats from database
-            match dbclient.top_bar_info().await {
-                Ok(rows) => {
-                    if let Some(stats) = rows.first() {
-                        // Update PostgreSQL version (extract just version number)
-                        if let Some(version_part) = stats.pg_version.split_whitespace().nth(1) {
-                            connection_info.version = Some(version_part.to_string());
-                        }
-
-                        // Update cache hit ratio (convert Decimal to f64)
-                        connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
-
-                        // Update new metrics
-                        connection_info.db_size_mb = stats.db_size_mb.to_f64();
-                        connection_info.total_connections = Some(stats.active_connections);
-                        connection_info.replication_lag_seconds = stats.replication_lag_seconds;
-
-                        // Calculate TPS (Transactions Per Second)
-                        if let (Some(current_epoch), Some(stats_reset_epoch)) = (
-                            stats.current_epoch.to_f64(),
-                            stats.stats_reset_epoch.to_f64(),
-                        ) {
-                            let uptime = current_epoch - stats_reset_epoch;
-                            // Use a shorter time window for more responsive stats
-                            let effective_uptime = if stats_reset_epoch == 0.0 || uptime > 3600.0 {
-                                // If never reset or uptime > 1 hour, use last hour for more responsive metrics
-                                3600.0_f64.min(uptime)
-                            } else {
-                                uptime.max(60.0) // Minimum 1 minute window
-                            };
-
-                            if effective_uptime > 0.0 {
-                                // Calculate rates based on effective time window
-                                let tps = stats.total_transactions as f64 / effective_uptime;
-                                let qps = stats.total_tuples_returned as f64 / effective_uptime;
-
-                                connection_info.tps = Some(tps);
-                                connection_info.qps = Some(qps);
-                            }
-                        }
-
-                        // WAL metrics removed from this simplified query
-
-                        // Send updated connection info back to the main thread
-                        let _ = tx.send(QueryUpdate::ConnectionInfo(connection_info));
-                    }
-                }
-                Err(_e) => {
-                    // Silently handle database errors during background refresh
-                }
-            }
-        });
-    }
-
-    // Compatibility methods for crossterm integration
-    pub fn maybe_start_fetch(&mut self) {
-        if self.tabs.index < QUERIES_TAB {
-            self.fetch_current_tab_queries();
-        }
-    }
 
     // Get the currently selected query for Queries tab modal
     pub fn get_selected_modal_query(&self) -> Option<PredefinedQuery> {
@@ -723,62 +651,6 @@ impl<'a> App<'a> {
             self.query_results.get(&query)
         } else {
             None
-        }
-    }
-
-    // Fetch the top bar's connection info (PostgreSQL version, live stats).
-    pub async fn update_connection_info(&mut self) {
-        self.update_live_stats().await;
-    }
-
-    // Method to update live statistics for the top bar using cornucopia-generated query
-    pub async fn update_live_stats(&mut self) {
-        // Use the new top_bar_info query via DbClient
-        match self.dbclient.top_bar_info().await {
-            Ok(rows) => {
-                if let Some(stats) = rows.first() {
-                    // Update PostgreSQL version (extract just version number)
-                    if let Some(version_part) = stats.pg_version.split_whitespace().nth(1) {
-                        self.connection_info.version = Some(version_part.to_string());
-                    }
-
-                    // Update cache hit ratio (convert Decimal to f64)
-                    self.connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
-
-                    // Update new metrics
-                    self.connection_info.db_size_mb = stats.db_size_mb.to_f64();
-                    self.connection_info.total_connections = Some(stats.active_connections);
-                    self.connection_info.replication_lag_seconds = stats.replication_lag_seconds;
-
-                    // Calculate TPS (Transactions Per Second)
-                    if let (Some(current_epoch), Some(stats_reset_epoch)) = (
-                        stats.current_epoch.to_f64(),
-                        stats.stats_reset_epoch.to_f64(),
-                    ) {
-                        let uptime = current_epoch - stats_reset_epoch;
-                        // If stats_reset is 0 (never reset), use a more reasonable time window
-                        let effective_uptime = if stats_reset_epoch == 0.0 {
-                            // Use last 24 hours for more meaningful rates when stats are never reset
-                            86400.0
-                        } else {
-                            uptime
-                        };
-
-                        if effective_uptime > 0.0 {
-                            let tps = stats.total_transactions as f64 / effective_uptime;
-                            let qps = stats.total_tuples_returned as f64 / effective_uptime;
-
-                            self.connection_info.tps = Some(tps);
-                            self.connection_info.qps = Some(qps);
-                        }
-                    }
-
-                    // WAL metrics removed from this simplified query
-                }
-            }
-            Err(_e) => {
-                // Silently handle database errors to avoid cluttering output
-            }
         }
     }
 }

@@ -14,7 +14,7 @@ pub trait RowStrings {
 
 macro_rules! catalog {
     ($($variant:ident: $row:ident, $name:literal, $method:ident, [$($field:ident),* $(,)?];)*) => {
-        #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+        #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub enum PredefinedQuery {
             $($variant),*
         }
@@ -71,7 +71,7 @@ macro_rules! catalog {
                         client
                             .$method()
                             .await
-                            .map_err(|e| format!("Query error: {e}").into())
+                            .map_err(|e| pgtop_core::db::describe(e.as_ref()).into())
                     },
                 );
             )*

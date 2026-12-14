@@ -137,17 +137,27 @@ guards. `pgtop_core::scheduler` implements it as a pure state machine (no
 clock, no I/O); its tests check the same invariants after every step of
 tens of thousands of random behaviours, and each guard removed fails them.
 
+**The TUI runs nothing itself.** It says what each pane, the Queries tab
+and the top bar show (`apps/tui/src/jobs.rs`); `pgtop_core::runner` starts,
+cancels and collects the scheduler's runs, `concurrent_queries` (default 1,
+at most `pool_size`) at a time. Every query takes its connection through
+`DbClient::session` (`cancel.rs`). A cancel request names a backend, not a
+query, so one sent after its query finished would cancel whatever that
+pooled connection runs next: taking the token and releasing the connection
+happen under one lock, a released session leaves no token to cancel, and a
+connection that may still receive a cancel is closed, not pooled.
+`tests/live/scheduler.rs`, on a real server: three panes on a slow query
+put one run on the server, not a pile; leaving a pane cancels its run on
+the server; a run past its deadline is reported timed out and cancelled; a
+late cancel never hits the next run, a cancelled connection is never
+reused, and a run cancelled before its connection never queries. Breaking
+the cancel, the dedup, or each of the three cancel-slot guards fails them.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a
 test shown to fail without it.
 
-- **Bounded load, in the TUI.** The scheduler above isn't wired in yet:
-  the TUI still spawns every pane's query on each refresh, so a slow
-  database accumulates duplicate runs (the pool caps how many reach the
-  server; nothing stops them queueing). The TUI moving onto
-  `pgtop_core::scheduler`, with server-side cancel and the stale marker,
-  closes #35, with a live test that a slow query doesn't pile up.
 - **Plaintext is visible.** A session without TLS is marked in the status
   bar (`verify_session` already reports it).
 - **Each pane earns its place, for the older queries.** The health

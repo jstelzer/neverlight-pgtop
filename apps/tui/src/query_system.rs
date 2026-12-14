@@ -4,7 +4,6 @@ use pgtop_core::db::DbClient;
 use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
-use tokio::sync::mpsc::UnboundedSender;
 
 /// A query's result as display strings: rows of cells in column order.
 #[derive(Debug)]
@@ -13,6 +12,8 @@ pub struct QueryResult {
     pub error: Option<String>,
     pub query_name: String,
     pub field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
+    /// Shown after the name: the last run timed out, or the rows are stale.
+    pub note: Option<&'static str>,
 }
 
 impl QueryResult {
@@ -26,6 +27,7 @@ impl QueryResult {
             error: None,
             query_name,
             field_metadata,
+            note: None,
         }
     }
 
@@ -35,20 +37,21 @@ impl QueryResult {
             error: Some(error),
             query_name,
             field_metadata: vec![],
+            note: None,
+        }
+    }
+
+    /// The name, with the note if there is one.
+    pub fn title(&self) -> String {
+        match self.note {
+            Some(note) => format!("{} ({note})", self.query_name),
+            None => self.query_name.clone(),
         }
     }
 
     pub fn len(&self) -> usize {
         self.rows.len()
     }
-}
-
-// Query update messages
-#[derive(Debug)]
-pub enum QueryUpdate {
-    Success(PredefinedQuery, QueryResult),
-    Error(PredefinedQuery, String),
-    ConnectionInfo(crate::app::ConnectionInfo),
 }
 
 /// The tabs, left to right. All but the last show three panes; the last
@@ -195,31 +198,9 @@ impl QueryRegistry {
         self.info.insert(query_type, info);
     }
 
-    pub fn execute_query(
-        &self,
-        query_type: PredefinedQuery,
-        client: DbClient,
-        tx: UnboundedSender<QueryUpdate>,
-    ) {
-        if let Some(executor) = self.executors.get(&query_type) {
-            let executor = Arc::clone(executor);
-            tokio::spawn(async move {
-                match executor(client).await {
-                    Ok(result) => {
-                        let _ = tx.send(QueryUpdate::Success(query_type, result));
-                    }
-                    Err(e) => {
-                        let _ = tx.send(QueryUpdate::Error(query_type, e.to_string()));
-                    }
-                }
-            });
-        } else {
-            // Send error for unregistered queries
-            let _ = tx.send(QueryUpdate::Error(
-                query_type,
-                "Query not implemented yet".to_string(),
-            ));
-        }
+    /// Every query's executor, for the scheduler's runner.
+    pub fn executors(&self) -> HashMap<PredefinedQuery, QueryExecutorFn> {
+        self.executors.clone()
     }
 
     pub fn get_info(&self, query_type: PredefinedQuery) -> Option<&QueryInfo> {

@@ -103,9 +103,9 @@ fn render_pane(f: &mut Frame<'_>, app: &App, area: Rect, pane: PanePosition) {
             if let Some(error) = &result.error {
                 // Render error
                 let title = if app.focused_pane == pane {
-                    format!("🔍 {} (ERROR)", result.query_name)
+                    format!("🔍 {} (ERROR)", result.title())
                 } else {
-                    format!("{} (ERROR)", result.query_name)
+                    format!("{} (ERROR)", result.title())
                 };
                 let para = Paragraph::new(format!("Error: {}", error))
                     .block(
@@ -173,11 +173,7 @@ fn render_single_query_view(f: &mut Frame<'_>, app: &App, area: Rect) {
             if let Some(error) = &result.error {
                 // Render error
                 let para = Paragraph::new(format!("Error: {}", error))
-                    .block(
-                        Block::default()
-                            .borders(Borders::ALL)
-                            .title(result.query_name.as_str()),
-                    )
+                    .block(Block::default().borders(Borders::ALL).title(result.title()))
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);
             } else {
@@ -317,7 +313,7 @@ fn render_generic_table_single(
         header,
         visible_rows,
         selected_row,
-        &result.query_name,
+        &result.title(),
     );
 }
 
@@ -359,9 +355,9 @@ fn render_pane_table(
     if headers.is_empty() {
         // Fallback if no metadata available
         let title = if is_focused {
-            format!("🔍 {}", result.query_name)
+            format!("🔍 {}", result.title())
         } else {
-            result.query_name.clone()
+            result.title()
         };
         let para = Paragraph::new("No data available")
             .block(
@@ -392,7 +388,7 @@ fn render_pane_table(
         selected_row,
         is_focused,
     };
-    render_rows(f, area, result, header, &view, &result.query_name);
+    render_rows(f, area, result, header, &view, &result.title());
 }
 
 /// Where a pane's table is scrolled to, and whether it has focus.
@@ -710,19 +706,12 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
         spans.push(Span::styled(formatted_lag, Style::default().fg(color)));
     }
 
-    // Add timing information and refresh countdown
-    let stats_countdown = app
-        .timing_config
-        .stats_refresh_seconds
-        .saturating_sub(app.tick_counter % app.timing_config.stats_refresh_seconds);
-    let refresh_indicator = if stats_countdown <= 1 { "⟳" } else { "○" };
+    // Refresh intervals, and whether a query is on the server now.
+    let running = if app.queries_running() { "⟳" } else { "○" };
     spans.push(Span::styled(
         format!(
-            " | Q:{}s S:{}s {}{}s",
-            app.timing_config.query_refresh_seconds,
-            app.timing_config.stats_refresh_seconds,
-            refresh_indicator,
-            stats_countdown
+            " | Q:{}s S:{}s {running}",
+            app.timing_config.query_refresh_seconds, app.timing_config.stats_refresh_seconds,
         ),
         Style::default().fg(Color::Gray),
     ));

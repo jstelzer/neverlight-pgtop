@@ -9,5 +9,6 @@ mod common;
 mod health;
 mod queries;
 mod saturation;
+mod scheduler;
 mod session;
 mod upkeep;
