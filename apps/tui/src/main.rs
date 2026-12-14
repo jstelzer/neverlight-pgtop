@@ -48,7 +48,7 @@ async fn run_monitor_command(
     // Connect once before the UI starts: a bad password or TLS failure shows
     // here, and so does a server (or pooler) that didn't apply the session
     // limits, in which case pgtop doesn't run.
-    dbclient
+    let guards = dbclient
         .verify_session(&rcfg.limits)
         .await
         .map_err(|e| format!("{remote}: {e}"))?;
@@ -56,6 +56,7 @@ async fn run_monitor_command(
     let tick_rate = std::time::Duration::from_millis(tick_rate);
     let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg, layout);
     app.keys = keys;
+    app.connection_info.transport = Some(state::Transport::from_ssl(guards.ssl));
     app.layout_name = layout_name.to_string();
 
     crossterm::run(&mut app, tick_rate, config.mouse).await?;

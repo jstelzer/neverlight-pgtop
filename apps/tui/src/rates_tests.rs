@@ -112,7 +112,7 @@ fn rates_read_well() {
     assert_eq!(format_bytes_rate(3.0 * 1024.0 * 1024.0), "3.00 MB/s");
 }
 
-fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> pgtop_core::db::TopBarInfo {
+pub(crate) fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> pgtop_core::db::TopBarInfo {
     pgtop_core::db::TopBarInfo {
         pg_version: "PostgreSQL 18.1".to_string(),
         cache_hit_ratio: 99.into(),
@@ -126,6 +126,7 @@ fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> pgtop_core::db::Top
         current_epoch: epoch.into(),
         replication_lag_seconds: None,
         wal_bytes: wal.into(),
+        ssl: true,
     }
 }
 

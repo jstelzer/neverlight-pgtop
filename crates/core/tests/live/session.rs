@@ -161,3 +161,17 @@ async fn verify_full_refuses_an_untrusted_certificate() {
         "verify-full accepted a certificate for another name"
     );
 }
+
+/// The top bar's `ssl` (its plaintext marker) is its own session's
+/// encryption, from every sample: plaintext under `disable`, TLS under
+/// `require`.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn the_top_bar_reports_whether_its_session_is_encrypted() {
+    let limits = SessionLimits::default();
+    for (mode_, want) in [(SslMode::Disable, false), (SslMode::Require, true)] {
+        let db = client(&remote("localhost", mode(mode_), limits));
+        let info = db.top_bar_info().await.expect("top bar").remove(0);
+        assert_eq!(info.ssl, want, "sslmode {mode_}");
+    }
+}

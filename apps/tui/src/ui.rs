@@ -586,7 +586,7 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
             .fg(Color::Cyan)
             .add_modifier(Modifier::BOLD),
     )];
-
+    spans.extend(conn.transport_span());
     if let Some(version) = &conn.version {
         spans.push(Span::styled(
             format!(" | PG {}", version),

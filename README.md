@@ -49,6 +49,11 @@ A pane's title says **(stale)** when its rows are older than three refresh
 intervals, and **(timed out)** when its last run was cancelled for taking
 too long; it keeps showing the last rows it had.
 
+A session that isn't encrypted shows a red **PLAINTEXT** after
+`user@host`: anyone on the network path can read it, password included.
+It's checked on every refresh, so a `prefer` connection that fell back
+to plaintext shows too.
+
 > **Note**: TPS, RPS and WAL are rates between the last two samples, timed
 > by the server's clock: they appear from the second refresh, and skip an
 > interval where the counters were reset rather than show a negative or
