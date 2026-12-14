@@ -48,7 +48,6 @@ macro_rules! timing_adjusters {
     };
 }
 
-// Enhanced App struct for multi-pane layout
 pub struct App<'a> {
     pub title: &'a str,
     pub should_quit: bool,
@@ -66,7 +65,6 @@ pub struct App<'a> {
     pub selected_row: HashMap<usize, usize>,
     pub search_state: SearchState,
 
-    // New UI features from TODO.md
     pub sort_col: usize,       // Current sort column
     pub sort_desc: bool,       // Sort direction
     pub help_modal_open: bool, // Help modal state
@@ -96,6 +94,9 @@ pub struct App<'a> {
     /// One line for the user (a layout saved, an edit refused) until the
     /// next key.
     pub notice: Option<String>,
+    /// Where the panes were last drawn, and the border the mouse drags.
+    pub pane_area: ratatui::layout::Rect,
+    pub grab: Option<crate::mouse::Grab>,
 }
 
 impl<'a> App<'a> {
@@ -154,6 +155,8 @@ impl<'a> App<'a> {
             layout_name: "default".to_string(),
             layouts_dir: pgtop_core::layout::dir().unwrap_or_default(),
             notice: None,
+            pane_area: ratatui::layout::Rect::default(),
+            grab: None,
         }
     }
 
@@ -314,7 +317,6 @@ impl<'a> App<'a> {
         self.get_focused_pane_result().map(|r| r.len()).unwrap_or(0)
     }
 
-    // Search functionality (much cleaner)
     pub fn recompute_search_results(&mut self) {
         // For now, just clear - would implement proper search logic here
         self.search_state.results.clear();
@@ -370,7 +372,6 @@ impl<'a> App<'a> {
         self.selected_row.clear();
     }
 
-    // Simplified key handling
     pub fn on_key_code(&mut self, code: KeyCode) {
         self.notice = None;
 
@@ -481,14 +482,11 @@ impl<'a> App<'a> {
             KeyCode::BackTab => {
                 self.focus_previous_pane();
             }
-            // New key bindings from TODO.md
             KeyCode::Char('s') => {
                 // Next sort column
                 let result = if self.on_queries_tab() {
-                    // Queries tab
                     self.get_modal_query_result()
                 } else {
-                    // Multi-pane tabs
                     self.get_focused_pane_result()
                 };
 

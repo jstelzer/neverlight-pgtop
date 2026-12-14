@@ -12,11 +12,16 @@ use ratatui::{
 };
 use std::{error::Error, io, time::Duration};
 
-pub async fn run<'a>(app: &mut App<'a>, tick_rate: Duration) -> Result<(), Box<dyn Error>> {
-    // setup terminal
+/// Run the UI. With `mouse`, capture the mouse (`crate::mouse`); without
+/// it the terminal keeps it, so selecting text works as usual.
+pub async fn run<'a>(
+    app: &mut App<'a>,
+    tick_rate: Duration,
+    mouse: bool,
+) -> Result<(), Box<dyn Error>> {
     enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
+    enter(&mut stdout, mouse)?;
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
 
@@ -25,11 +30,10 @@ pub async fn run<'a>(app: &mut App<'a>, tick_rate: Duration) -> Result<(), Box<d
 
     // restore terminal
     disable_raw_mode()?;
-    execute!(
-        terminal.backend_mut(),
-        LeaveAlternateScreen,
-        DisableMouseCapture
-    )?;
+    if mouse {
+        execute!(terminal.backend_mut(), DisableMouseCapture)?;
+    }
+    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
     terminal.show_cursor()?;
 
     if let Err(err) = res {
@@ -52,19 +56,35 @@ where
         app.poll_updates();
         terminal.draw(|f| ui::draw(f, app))?;
 
-        if crossterm::event::poll(tick_rate)?
-            && let Event::Key(key) = event::read()?
-        {
-            match route(key, app.mode.is_normal()) {
-                Route::Ignore => {}
-                Route::PreviousTab => app.on_left(),
-                Route::NextTab => app.on_right(),
-                Route::Key(code) => app.on_key_code(code),
-            }
+        if crossterm::event::poll(tick_rate)? {
+            handle(app, event::read()?);
         }
         if app.should_quit {
             return Ok(());
         }
+    }
+}
+
+/// The alternate screen, and the mouse only if the config asks: capturing
+/// it takes text selection away from the terminal.
+fn enter(out: &mut impl io::Write, mouse: bool) -> io::Result<()> {
+    execute!(out, EnterAlternateScreen)?;
+    if mouse {
+        execute!(out, EnableMouseCapture)?;
+    }
+    Ok(())
+}
+
+fn handle(app: &mut App, event: Event) {
+    match event {
+        Event::Key(key) => match route(key, app.mode.is_normal()) {
+            Route::Ignore => {}
+            Route::PreviousTab => app.on_left(),
+            Route::NextTab => app.on_right(),
+            Route::Key(code) => app.on_key_code(code),
+        },
+        Event::Mouse(mouse) => crate::mouse::on_mouse(app, mouse),
+        _ => {}
     }
 }
 
@@ -111,6 +131,43 @@ mod tests {
         }
         let shifted = key(KeyCode::Char('O'), KeyModifiers::SHIFT);
         assert_eq!(route(shifted, false), Route::Key(KeyCode::Char('O')));
+    }
+
+    #[test]
+    fn the_mouse_is_captured_only_when_asked() {
+        // Any of the capture modes (1000 clicks, 1002 drags, 1003 all,
+        // 1006 SGR) is what stops the terminal selecting text.
+        let captures = |mouse| {
+            let mut out = Vec::new();
+            enter(&mut out, mouse).expect("written");
+            let out = String::from_utf8(out).expect("text");
+            assert!(out.contains("\x1b[?1049h"), "alternate screen: {out:?}");
+            ["1000", "1002", "1003", "1006"]
+                .iter()
+                .any(|mode| out.contains(&format!("\x1b[?{mode}h")))
+        };
+        assert!(!captures(false));
+        assert!(captures(true));
+    }
+
+    #[test]
+    fn mouse_events_reach_the_panes() {
+        use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+        let mut app = crate::render_tests::app_with(&crate::render_tests::remote(), "default");
+        app.pane_area = ratatui::layout::Rect::new(0, 4, 100, 40);
+        let click = MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: 95,
+            row: 40,
+            modifiers: KeyModifiers::NONE,
+        };
+        handle(&mut app, Event::Mouse(click));
+        assert_eq!(app.focused_pane, 2);
+        handle(
+            &mut app,
+            Event::Key(key(KeyCode::Right, KeyModifiers::NONE)),
+        );
+        assert_eq!(app.tabs.index, 1);
     }
 
     #[test]

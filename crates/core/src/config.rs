@@ -21,6 +21,10 @@ pub struct Config {
     /// TUI's defaults one by one.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub layout_keys: BTreeMap<String, String>,
+    /// Capture the mouse: click a pane to focus it, drag a border to resize.
+    /// Off by default, since capturing it stops the terminal selecting text.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub mouse: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]

@@ -88,4 +88,8 @@ Tracked in #40.
   ignores Ctrl and Alt chords entirely (it used to read C-w as w). Edits:
   `crates/core/src/layout_edit.rs`; the mode: `apps/tui/src/layout_mode.rs`.
 - **Mouse (#39)** drag-to-resize, opt-in so terminal text selection still
-  works.
+  works. Built: `"mouse": true` in the config. pgtop used to capture the
+  mouse always and handle none of it, so selection was already lost; now
+  it's captured only when asked. Click focuses a pane; dragging a border
+  sets that split's ratio (`layout_edit::set_ratio`, same 5% floor as the
+  keys); unsaved until layout mode's save. `apps/tui/src/mouse.rs`.

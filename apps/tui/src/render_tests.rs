@@ -169,3 +169,36 @@ fn a_resized_pane_is_drawn_resized() {
         "two steps of 5% of 56 rows: 5.6, rounded down"
     );
 }
+
+#[test]
+fn a_dragged_border_is_drawn_where_it_was_dropped() {
+    use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+    let remote = remote();
+    let mut app = app(&remote);
+    for query in PredefinedQuery::ALL {
+        app.query_results.insert(*query, canned(*query, "cell"));
+    }
+    let screen = draw(&mut app);
+    let row_of = |screen: &str| {
+        screen
+            .lines()
+            .position(|l| l.contains("Lock Info"))
+            .expect("title on screen") as u16
+    };
+    let mut press = |kind, row| {
+        let event = MouseEvent {
+            kind,
+            column: 20,
+            row,
+            modifiers: KeyModifiers::NONE,
+        };
+        crate::mouse::on_mouse(&mut app, event);
+    };
+    // The bottom panes' titles sit on their top border, the row under the
+    // top pane's bottom edge.
+    let edge = row_of(&screen) - 1;
+    press(MouseEventKind::Down(MouseButton::Left), edge);
+    press(MouseEventKind::Drag(MouseButton::Left), 20);
+    press(MouseEventKind::Up(MouseButton::Left), 20);
+    assert!(row_of(&draw(&mut app)).abs_diff(21) <= 1);
+}
