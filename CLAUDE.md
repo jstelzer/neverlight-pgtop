@@ -69,8 +69,9 @@ the keyring only through core.
 - **Lockfile:** one `Cargo.lock`, committed. CI builds with `--locked`. Bump
   dependencies deliberately, not as a side effect.
 - **Consequential state machines get a TLA+ model first** (`specs/`,
-  `just check-specs`): the query scheduler (`specs/Scheduler.tla`, done) and
-  triage actions (cancel/terminate, planned). Not every UI interaction needs
+  `just check-specs`): the query scheduler (`specs/Scheduler.tla`, done),
+  reconnecting (`specs/Reconnect.tla`, done) and triage actions
+  (cancel/terminate, planned). Not every UI interaction needs
   one. Break each guard in the spec and see TLC's counterexample for the
   property it protects; a property no break violates is vacuous (a `[]P =>`
   hypothesis false from Init, a model too small to exercise it). The

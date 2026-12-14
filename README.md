@@ -208,6 +208,19 @@ of pgtop's sessions (at most 4) to one database connection, which is
 expected. For a hard guarantee, connect
 as a role that can't write, such as one granted only `pg_monitor`.
 
+### When the server goes away
+
+pgtop keeps running when the server restarts, fails over, or a proxy
+closes its idle connections, and reconnects by itself:
+- each pane keeps its last rows, marked `offline` with their age;
+- the top bar says `reconnecting (attempt n, next in Ns): <why>`.
+
+While the server's away, pgtop makes one connect attempt at a time, and
+none until a backoff runs out. The backoff doubles from 1 s to 30 s, with
+jitter. Every new connection has its limits checked before it's used, so a
+server that comes back without them (behind a pooler that drops startup
+options, say) is refused, and the top bar says so.
+
 ### Passwords and config
 A remote's password comes from its `auth` source (`--auth` on `remote add`),
 never from the config file:

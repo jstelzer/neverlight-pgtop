@@ -10,6 +10,7 @@ pub mod credentials;
 pub mod db;
 pub mod layout;
 pub mod layout_edit;
+pub mod link;
 pub mod rates;
 pub mod rds_iam;
 pub mod runner;

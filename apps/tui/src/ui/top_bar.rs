@@ -18,7 +18,18 @@ pub(super) fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
             .add_modifier(Modifier::BOLD),
     )];
     spans.extend(conn.transport_span());
-    spans.extend(conn.problem_span());
+    // Down, the link's state says why and when it tries again, live; the
+    // last failed sample's message would only repeat it, older.
+    match app.link_status() {
+        pgtop_core::link::Status::Connected => spans.extend(conn.problem_span()),
+        down => spans.push(Span::styled(
+            format!(" {down} "),
+            Style::default()
+                .fg(Color::White)
+                .bg(Color::Red)
+                .add_modifier(Modifier::BOLD),
+        )),
+    }
     spans.extend(conn.sessions_span());
     if let Some(version) = &conn.version {
         spans.push(Span::styled(

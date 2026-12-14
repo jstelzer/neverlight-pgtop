@@ -288,3 +288,32 @@ fn a_role_that_cant_read_all_stats_is_told_where_it_matters() {
     assert!(!screen.contains("limited:"), "{screen}");
     assert!(!screen.contains(grant), "{screen}");
 }
+
+/// The link down (#66): the top bar says so, live, in place of the last
+/// failed sample's message. A pool aimed at a closed local port is refused
+/// at once, which takes the link down.
+#[test]
+fn a_link_down_is_on_the_top_bar() {
+    let mut remote = remote();
+    remote.host = "127.0.0.1".to_string();
+    remote.port = 1;
+    let client = DbClient::new(
+        &remote,
+        pgtop_core::credentials::Password::Fixed("unused".into()),
+    )
+    .expect("pool");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime");
+    assert!(
+        runtime.block_on(client.pool.get()).is_err(),
+        "port 1 answered"
+    );
+    let mut app = App::new("render test", client, &remote, layout("default"));
+    app.connection_info.problem = Some("an older failure".to_string());
+    let screen = draw(&mut app);
+    let top = screen.lines().next().unwrap_or_default();
+    assert!(top.contains("reconnecting (attempt 1"), "{top}");
+    assert!(!top.contains("an older failure"), "{top}");
+}

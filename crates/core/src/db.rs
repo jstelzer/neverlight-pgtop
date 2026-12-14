@@ -7,13 +7,16 @@
 
 use crate::credentials::Password;
 use std::error::Error;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio_postgres::CancelToken;
 
+pub use crate::cancel::unreachable;
 use crate::cancel::{self, Session, SessionError};
 use crate::config::{LimitsVia, RemoteConfig, SessionLimits, TlsConfig};
 use crate::connect::{CredentialedManager, LimitedConnect, Resolution};
+pub use crate::connect::{limits_not_applied, missing_limits};
+use crate::link::{self, Link};
 
 /// pgtop's connection pool: per-connection credentials, session limits.
 pub type Pool = deadpool::managed::Pool<CredentialedManager>;
@@ -91,6 +94,8 @@ pub struct DbClient {
     /// Whether the server is Aurora: asked once, on the first top bar
     /// sample (top_bar.rs).
     pub(crate) aurora: Arc<OnceLock<bool>>,
+    /// Whether the pool may connect now (#66): shared with its manager.
+    link: Arc<Mutex<Link>>,
 }
 
 pub use crate::connect::session_options;
@@ -112,8 +117,10 @@ impl DbClient {
             .connect_timeout(connect_timeout);
         let connect = LimitedConnect::new(tls::connector(&remote.tls)?, *limits, remote.limits_via);
         let limits_via = connect.resolution();
+        let link = Arc::new(Mutex::new(Link::default()));
         // The password source and the connect each get the timeout.
-        let manager = CredentialedManager::new(pg, password, connect_timeout, connect);
+        let manager =
+            CredentialedManager::new(pg, password, connect_timeout, connect, link.clone());
         let pool = Pool::builder(manager)
             .max_size(limits.pool_size)
             .wait_timeout(Some(connect_timeout))
@@ -126,7 +133,13 @@ impl DbClient {
             tls: remote.tls.clone(),
             limits_via,
             aurora: Arc::new(OnceLock::new()),
+            link,
         })
+    }
+
+    /// Whether the pool can connect now, or is waiting to try again.
+    pub fn link_status(&self) -> link::Status {
+        crate::connect::lock(&self.link).status(std::time::Instant::now())
     }
 
     /// How this pool applies the session limits: None until an `auto`
@@ -145,34 +158,9 @@ impl DbClient {
         let Some(guards) = self.session_guards().await?.pop() else {
             return Err("the server returned no session settings".into());
         };
-        let mut missing = Vec::new();
-        if guards.read_only != "on" || guards.transaction_read_only != "on" {
-            missing.push("read-only");
-        }
-        for (name, configured, actual) in [
-            (
-                "statement_timeout",
-                limits.statement_timeout_ms,
-                &guards.statement_timeout,
-            ),
-            ("lock_timeout", limits.lock_timeout_ms, &guards.lock_timeout),
-            (
-                "idle_in_transaction_session_timeout",
-                limits.idle_in_transaction_ms,
-                &guards.idle_in_transaction_timeout,
-            ),
-        ] {
-            if configured != 0 && actual == "0" {
-                missing.push(name);
-            }
-        }
+        let missing = missing_limits(&guards, limits);
         if !missing.is_empty() {
-            return Err(format!(
-                "the server didn't apply pgtop's session limits ({}); \
-                 is a connection pooler dropping startup options?",
-                missing.join(", ")
-            )
-            .into());
+            return Err(limits_not_applied(&missing).into());
         }
         Ok(guards)
     }

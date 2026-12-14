@@ -4,6 +4,20 @@ use pgtop_core::db::DbClient;
 use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// A run that didn't reach the server (#66), and why: its pane keeps the
+/// rows it had.
+#[derive(Debug)]
+pub struct Offline(pub String);
+
+impl std::fmt::Display for Offline {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl Error for Offline {}
 
 /// A query's result as display strings: rows of cells in column order.
 #[derive(Debug, Clone)]
@@ -12,8 +26,23 @@ pub struct QueryResult {
     pub error: Option<String>,
     pub query_name: String,
     pub field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
-    /// Shown after the name: the last run timed out, or the rows are stale.
+    /// Shown after the name: the last run timed out, or the rows are stale,
+    /// or the server couldn't be reached ("offline", with their age).
     pub note: Option<&'static str>,
+    /// Set on a run that couldn't reach the server: why (#66).
+    pub unreachable: Option<String>,
+    /// When the rows were taken, for their age while offline.
+    pub taken_at: Option<Instant>,
+}
+
+/// A duration as the top bar and pane titles show it: 42s, 3m 5s, 2h 10m.
+pub fn age(d: Duration) -> String {
+    let s = d.as_secs();
+    match (s / 3600, (s % 3600) / 60, s % 60) {
+        (0, 0, s) => format!("{s}s"),
+        (0, m, s) => format!("{m}m {s}s"),
+        (h, m, _) => format!("{h}h {m}m"),
+    }
 }
 
 impl QueryResult {
@@ -28,6 +57,8 @@ impl QueryResult {
             query_name,
             field_metadata,
             note: None,
+            unreachable: None,
+            taken_at: None,
         }
     }
 
@@ -38,14 +69,41 @@ impl QueryResult {
             query_name,
             field_metadata: vec![],
             note: None,
+            unreachable: None,
+            taken_at: None,
         }
     }
 
-    /// The name, with the note if there is one.
+    /// A run that couldn't reach the server: an error where there's nothing
+    /// to keep, otherwise the last rows stay (`App::apply`).
+    pub fn offline(why: String, query_name: String) -> Self {
+        Self {
+            unreachable: Some(why.clone()),
+            ..Self::error(why, query_name)
+        }
+    }
+
+    /// The name, with the note if there is one; offline, with the rows' age.
     pub fn title(&self) -> String {
-        match self.note {
-            Some(note) => format!("{} ({note})", self.query_name),
-            None => self.query_name.clone(),
+        match (self.note, self.taken_at) {
+            (Some("offline"), Some(taken_at)) => format!(
+                "{} (offline, {} old)",
+                self.query_name,
+                age(taken_at.elapsed())
+            ),
+            (Some(note), _) => format!("{} ({note})", self.query_name),
+            (None, _) => self.query_name.clone(),
+        }
+    }
+
+    /// Note whether the rows are stale. Offline outranks stale: it says
+    /// why, and how old they are.
+    pub fn mark_stale(&mut self, stale: bool) {
+        match (stale, self.note) {
+            (_, Some("offline")) => {}
+            (true, None) => self.note = Some("stale"),
+            (false, Some("stale")) => self.note = None,
+            _ => {}
         }
     }
 
@@ -137,7 +195,12 @@ impl QueryRegistry {
                         info.name.to_string(),
                         T::field_metadata().to_vec(),
                     )),
-                    Err(e) => Ok(QueryResult::error(e.to_string(), info.name.to_string())),
+                    Err(e) => Ok(match e.downcast_ref::<Offline>() {
+                        Some(offline) => {
+                            QueryResult::offline(offline.0.clone(), info.name.to_string())
+                        }
+                        None => QueryResult::error(e.to_string(), info.name.to_string()),
+                    }),
                 }
             })
         });

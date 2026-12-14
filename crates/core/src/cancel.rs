@@ -7,7 +7,7 @@ use crate::connect::{ConnectError, CredentialedManager};
 use pgtop_queries::deadpool_postgres::ClientWrapper;
 
 type Object = deadpool::managed::Object<CredentialedManager>;
-type PoolError = deadpool::managed::PoolError<ConnectError>;
+pub(crate) type PoolError = deadpool::managed::PoolError<ConnectError>;
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
@@ -88,6 +88,26 @@ impl Error for SessionError {
             SessionError::Cancelled => None,
         }
     }
+}
+
+/// Whether `e` means pgtop couldn't reach the server, rather than the
+/// server answering with an error: no connection from the pool (refused
+/// while the link is down, a failed connect, a timeout), or the connection
+/// closing under the query. Frontends keep the last results then (#66).
+pub fn unreachable(e: &(dyn Error + 'static)) -> bool {
+    let mut cause = Some(e);
+    while let Some(e) = cause {
+        if e.downcast_ref::<SessionError>()
+            .is_some_and(|s| matches!(s, SessionError::Pool(_)))
+            || e.downcast_ref::<PoolError>().is_some()
+            || e.downcast_ref::<tokio_postgres::Error>()
+                .is_some_and(tokio_postgres::Error::is_closed)
+        {
+            return true;
+        }
+        cause = e.source();
+    }
+    false
 }
 
 /// A pooled connection for one query of a run (`DbClient::session`).

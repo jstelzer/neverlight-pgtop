@@ -1,6 +1,7 @@
 use super::*;
 use crate::layout::resolve;
 use crate::render_tests::{app_with, remote};
+use std::time::Instant;
 
 /// An App showing `json`'s layout.
 fn app_showing(json: &str) -> App<'static> {
@@ -77,4 +78,66 @@ fn a_tab_with_fewer_panes_stops_the_others() {
     app.tabs.index = app.layout.tabs.len();
     let none: Vec<_> = (0..3).map(|i| (Consumer::Pane(i), None)).collect();
     assert_eq!(wanted_panes(&app), none);
+}
+
+fn answered(
+    query: PredefinedQuery,
+    result: QueryResult,
+    taken_at: Instant,
+) -> Update<Job, JobResult> {
+    Update::Answered {
+        query: Job::Query(query),
+        result: JobResult::Table(result),
+        taken_at,
+    }
+}
+
+/// The server out of reach (#66): a pane keeps the rows it had, marked
+/// offline with their age; the next answer replaces them. A pane with
+/// nothing to keep shows why.
+#[test]
+fn offline_keeps_the_last_rows_with_their_age_until_an_answer() {
+    let mut app = app_with(&remote(), "default");
+    let query = PredefinedQuery::DatabaseSizes;
+    let name = query.name().to_string();
+    let rows = crate::render_tests::canned(query, "kept");
+    let then = Instant::now() - Duration::from_secs(75);
+    app.apply(vec![answered(query, rows, then)]);
+
+    let offline = || QueryResult::offline("connection refused".into(), name.clone());
+    app.apply(vec![answered(query, offline(), Instant::now())]);
+    let kept = &app.query_results[&query];
+    assert_eq!(kept.rows[0][0], "kept");
+    assert_eq!(kept.error, None);
+    assert_eq!(kept.title(), "Database Sizes (offline, 1m 15s old)");
+    if let Some(kept) = app.query_results.get_mut(&query) {
+        kept.mark_stale(true);
+    }
+    assert_eq!(
+        app.query_results[&query].note,
+        Some("offline"),
+        "stale doesn't replace offline"
+    );
+
+    let fresh = crate::render_tests::canned(query, "new");
+    app.apply(vec![answered(query, fresh, Instant::now())]);
+    let shown = &app.query_results[&query];
+    assert_eq!((shown.rows[0][0].as_str(), shown.note), ("new", None));
+
+    let never = PredefinedQuery::LockInfo;
+    let why = QueryResult::offline("connection refused".into(), never.name().into());
+    app.apply(vec![answered(never, why, Instant::now())]);
+    assert_eq!(
+        app.query_results[&never].error.as_deref(),
+        Some("connection refused"),
+        "nothing to keep: say why"
+    );
+}
+
+#[test]
+fn ages_read_at_a_glance() {
+    use crate::query_system::age;
+    assert_eq!(age(Duration::from_secs(42)), "42s");
+    assert_eq!(age(Duration::from_secs(185)), "3m 5s");
+    assert_eq!(age(Duration::from_secs(7_830)), "2h 10m");
 }
