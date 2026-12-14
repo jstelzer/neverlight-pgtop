@@ -156,6 +156,42 @@ check-queries:
     fi
     echo "crates/queries matches queries/*.sql"
 
+# Model-check specs/*.tla with TLC (needs Java: mise.toml). The scheduler's
+# invariants (#35) are checked over every behaviour of a small model; a
+# property TLC finds violated fails this with the counterexample. The
+# tla2tools.jar is the v1.7.4 release, fetched once and checked by SHA-256.
+tla_version := "1.7.4"
+tla_sha256 := "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+
+check-specs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cache="${XDG_CACHE_HOME:-$HOME/.cache}/pgtop"
+    jar="$cache/tla2tools-{{tla_version}}.jar"
+    if ! echo "{{tla_sha256}}  $jar" | shasum -a 256 -c --status 2>/dev/null; then
+        mkdir -p "$cache"
+        curl -fsSL -o "$jar.part" \
+            "https://github.com/tlaplus/tlaplus/releases/download/v{{tla_version}}/tla2tools.jar"
+        echo "{{tla_sha256}}  $jar.part" | shasum -a 256 -c --status ||
+            { echo "check-specs: tla2tools.jar doesn't match its pinned SHA-256" >&2; rm -f "$jar.part"; exit 1; }
+        mv "$jar.part" "$jar"
+    fi
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    for cfg in specs/*.cfg; do
+        spec="${cfg%.cfg}.tla"
+        echo "TLC: $spec ($cfg)"
+        out="$work/$(basename "$cfg").out"
+        if ! (cd specs && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers auto \
+                -metadir "$work/states" -config "$(basename "$cfg")" "$(basename "$spec")") >"$out" 2>&1 ||
+           ! grep -q "Model checking completed. No error has been found." "$out"; then
+            cat "$out" >&2
+            echo "check-specs: TLC found a violation in $spec (above)" >&2
+            exit 1
+        fi
+        grep -E "distinct states found|Finished in" "$out"
+    done
+
 # Live tests (crates/core/tests/live/) on a throwaway Postgres: just test-live 17|18
 # The server runs TLS with a certificate for localhost from a CA made for
 # the run, so verify-full is tested both ways. Images are pinned by digest,
