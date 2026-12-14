@@ -37,8 +37,23 @@ fn no_errors(report: &Report) {
     assert!(errors.is_empty(), "checks failed: {errors:#?}");
 }
 
+/// Run fixture SQL, naming it if it fails. Never one with a password in
+/// it: `login_role` creates roles.
 async fn setup(sql: &str) {
     setup_session().await.batch_execute(sql).await.expect(sql);
+}
+
+/// A role pgtop can log in as, in `member_of` if given.
+async fn login_role(name: &str, member_of: Option<&str>) {
+    let grant = member_of.map_or(String::new(), |role| format!(" IN ROLE {role}"));
+    setup_session()
+        .await
+        .batch_execute(&format!(
+            "CREATE ROLE {name} LOGIN PASSWORD '{}'{grant}",
+            env("PGTOP_LIVE_PASSWORD")
+        ))
+        .await
+        .expect("create role");
 }
 
 /// An inactive slot keeping WAL, with nothing capping it.
@@ -171,12 +186,8 @@ async fn a_sequence_running_out_and_a_table_without_autovacuum_are_found() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn synchronous_commit_off_is_found_for_the_role_that_has_it() {
     let role = unique("hunt_async");
-    setup(&format!(
-        "CREATE ROLE {role} LOGIN PASSWORD '{}' IN ROLE pg_monitor; \
-         ALTER ROLE {role} SET synchronous_commit = off",
-        env("PGTOP_LIVE_PASSWORD")
-    ))
-    .await;
+    login_role(&role, Some("pg_monitor")).await;
+    setup(&format!("ALTER ROLE {role} SET synchronous_commit = off")).await;
     let mut remote = remote("localhost", mode(SslMode::Prefer), SessionLimits::default());
     remote.user = role.clone();
     let db = client(&remote);
@@ -213,12 +224,8 @@ async fn synchronous_commit_off_is_found_for_the_role_that_has_it() {
 async fn a_limited_role_is_told_what_wasnt_checked() {
     let monitor = unique("hunt_monitor");
     let reader = unique("hunt_reader");
-    let password = env("PGTOP_LIVE_PASSWORD");
-    setup(&format!(
-        "CREATE ROLE {monitor} LOGIN PASSWORD '{password}' IN ROLE pg_monitor; \
-         CREATE ROLE {reader} LOGIN PASSWORD '{password}'"
-    ))
-    .await;
+    login_role(&monitor, Some("pg_monitor")).await;
+    login_role(&reader, None).await;
     let as_role = |user: &str| {
         let mut remote = remote("localhost", mode(SslMode::Prefer), SessionLimits::default());
         remote.user = user.to_string();
