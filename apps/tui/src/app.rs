@@ -97,6 +97,7 @@ pub struct App<'a> {
     /// Where the panes were last drawn, and the border the mouse drags.
     pub pane_area: ratatui::layout::Rect,
     pub grab: Option<crate::mouse::Grab>,
+    pub rates: crate::rates::RateState,
 }
 
 impl<'a> App<'a> {
@@ -111,13 +112,7 @@ impl<'a> App<'a> {
             port: remote_config.port,
             database: remote_config.database.clone(),
             user: remote_config.user.clone(),
-            version: None, // Will be populated later via query
-            tps: None,
-            qps: None,
-            cache_hit_ratio: None,
-            db_size_mb: None,
-            total_connections: None,
-            replication_lag_seconds: None,
+            ..ConnectionInfo::default()
         };
         let titles = tab_titles(&layout);
 
@@ -157,6 +152,7 @@ impl<'a> App<'a> {
             notice: None,
             pane_area: ratatui::layout::Rect::default(),
             grab: None,
+            rates: crate::rates::RateState::default(),
         }
     }
 
@@ -244,8 +240,9 @@ impl<'a> App<'a> {
                 Update::Answered {
                     result: JobResult::Table(result),
                     query: Job::Query(query),
-                    ..
+                    taken_at,
                 } => {
+                    self.rates.answered(query, &result, taken_at);
                     self.query_results.insert(query, result);
                     if self.search_state.is_active() {
                         self.recompute_search_results();
@@ -280,7 +277,8 @@ impl<'a> App<'a> {
         self.sync_wants();
         let updates = self.runner.tick();
         self.apply(updates);
-        for (&query, result) in self.query_results.iter_mut() {
+        let views = self.rates.views.iter_mut();
+        for (&query, result) in self.query_results.iter_mut().chain(views) {
             let stale = self.runner.freshness(Job::Query(query)) == Freshness::Stale;
             match (stale, result.note) {
                 (true, None) => result.note = Some("stale"),
@@ -297,20 +295,15 @@ impl<'a> App<'a> {
 
     // Get result for focused pane
     pub fn get_focused_pane_result(&self) -> Option<&QueryResult> {
-        if let Some(query) = self.get_query_for_pane(self.focused_pane) {
-            self.query_results.get(&query)
-        } else {
-            None
-        }
+        self.get_pane_result(self.focused_pane)
     }
 
     // Get result for specific pane
+    /// A pane's result: its rates if `r` turned them on (`crate::rates`).
     pub fn get_pane_result(&self, pane: usize) -> Option<&QueryResult> {
-        if let Some(query) = self.get_query_for_pane(pane) {
-            self.query_results.get(&query)
-        } else {
-            None
-        }
+        let query = self.get_query_for_pane(pane)?;
+        let rates = self.rates.shown(query);
+        rates.or_else(|| self.query_results.get(&query))
     }
 
     pub fn focused_pane_rows_len(&self) -> usize {
@@ -497,9 +490,10 @@ impl<'a> App<'a> {
                     }
                 }
             }
-            KeyCode::Char('S') => {
-                // Toggle sort direction
-                self.sort_desc = !self.sort_desc;
+            KeyCode::Char('S') => self.sort_desc = !self.sort_desc,
+            KeyCode::Char('r') => {
+                let query = self.get_query_for_pane(self.focused_pane);
+                self.notice = query.map(|q| self.rates.toggle(q));
             }
             KeyCode::Char('?') => {
                 // Toggle help modal

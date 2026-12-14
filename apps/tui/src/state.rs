@@ -8,8 +8,13 @@ pub struct ConnectionInfo {
     pub database: String,
     pub user: String,
     pub version: Option<String>,
-    pub tps: Option<f64>,                     // Transactions per second
-    pub qps: Option<f64>,                     // Rows per second (from tup_returned)
+    /// Transactions, rows returned and WAL bytes per second between the last
+    /// two samples (#31); none until there are two.
+    pub tps: Option<f64>,
+    pub qps: Option<f64>,
+    pub wal_per_s: Option<f64>,
+    /// The last sample: the server's clock, then the three counters.
+    pub last_sample: Option<(f64, [f64; 3])>,
     pub cache_hit_ratio: Option<f64>,         // Cache hit percentage
     pub db_size_mb: Option<f64>,              // Database size in MB
     pub total_connections: Option<i32>,       // Total connections
@@ -26,6 +31,8 @@ impl Default for ConnectionInfo {
             version: None,
             tps: None,
             qps: None,
+            wal_per_s: None,
+            last_sample: None,
             cache_hit_ratio: None,
             db_size_mb: None,
             total_connections: None,

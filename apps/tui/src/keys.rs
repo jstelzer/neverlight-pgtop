@@ -73,7 +73,7 @@ pub const ACTIONS: &[(Action, &str, char, &str)] = &[
 ];
 
 /// Keys the tabs already use: entering layout mode can't take one.
-pub const TAB_KEYS: &[char] = &['q', 'Q', '/', 's', 'S', '?', '+', '-', '=', '_'];
+pub const TAB_KEYS: &[char] = &['q', 'Q', '/', 's', 'S', 'r', '?', '+', '-', '=', '_'];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LayoutKeys {

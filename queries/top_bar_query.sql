@@ -39,7 +39,11 @@ SELECT
         WHEN pg_is_in_recovery() 
         THEN EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp())::int
         ELSE NULL 
-    END as replication_lag_seconds
+    END as replication_lag_seconds,
+
+    -- WAL written since the stats were reset, for WAL bytes/s between two
+    -- samples (#31): a cumulative counter, like the totals above
+    (SELECT wal_bytes FROM pg_stat_wal) as wal_bytes
 
 FROM pg_stat_database 
 WHERE datname = current_database();

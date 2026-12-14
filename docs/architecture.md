@@ -182,6 +182,17 @@ drag sets the grabbed split's ratio through the same edit path and bounds
 as layout mode; it's dropped on release, on a tab change, and under a
 prompt, list or modal. Each guard was broken and its test failed.
 
+**Rates come from snapshots, never guesses.** The top bar's TPS, RPS and
+WAL bytes/s and the `r` view of counter panes are differences between the
+last two samples (`pgtop_core::rates`), timed by the server's clock for the
+top bar and by the scheduler's `taken_at` for panes; the scheduler delivers
+only a query's newer runs, so each pair is in order. A first sample, a new
+row or a counter that went down (stats reset) shows no rate, not a negative
+or an average since reset. Which columns are counters is declared per query
+(`apps/tui/src/rates.rs`) and a test checks each names an `i64` column of
+its query. `tests/live/saturation.rs`: the top bar's counters move with a
+write. Each guard was broken and its test failed.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a

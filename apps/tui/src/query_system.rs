@@ -6,7 +6,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 /// A query's result as display strings: rows of cells in column order.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct QueryResult {
     pub rows: Vec<Vec<String>>,
     pub error: Option<String>,

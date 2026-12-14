@@ -527,6 +527,7 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
         )]),
         Line::from("  s           Next column in focused pane"),
         Line::from("  S           Toggle asc/desc in focused pane"),
+        Line::from("  r           Totals / per-second rates (counters)"),
         Line::from(""),
         Line::from(vec![Span::styled(
             "Views:",
@@ -594,32 +595,15 @@ fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
     }
 
     // Add live stats if available
-    if let Some(tps) = conn.tps {
-        let formatted_tps = if tps < 1.0 {
-            format!(" | TPS: {:.3}", tps)
-        } else if tps < 10.0 {
-            format!(" | TPS: {:.2}", tps)
-        } else {
-            format!(" | TPS: {:.1}", tps)
-        };
-        spans.push(Span::styled(
-            formatted_tps,
-            Style::default().fg(Color::Yellow),
-        ));
-    }
-
-    if let Some(qps) = conn.qps {
-        let formatted_qps = if qps < 1.0 {
-            format!(" | RPS: {:.3}", qps)
-        } else if qps < 10.0 {
-            format!(" | RPS: {:.2}", qps)
-        } else {
-            format!(" | RPS: {:.1}", qps)
-        };
-        spans.push(Span::styled(
-            formatted_qps,
-            Style::default().fg(Color::Yellow),
-        ));
+    let rates = [
+        ("TPS", conn.tps.map(crate::rates::format_rate)),
+        ("RPS", conn.qps.map(crate::rates::format_rate)),
+        ("WAL", conn.wal_per_s.map(crate::rates::format_bytes_rate)),
+    ];
+    for (name, rate) in rates {
+        let Some(rate) = rate else { continue };
+        let style = Style::default().fg(Color::Yellow);
+        spans.push(Span::styled(format!(" | {name}: {rate}"), style));
     }
 
     if let Some(cache_hit) = conn.cache_hit_ratio {

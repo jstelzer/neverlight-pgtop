@@ -14,6 +14,7 @@ pub struct TopBarInfo {
     pub stats_reset_epoch: rust_decimal::Decimal,
     pub current_epoch: rust_decimal::Decimal,
     pub replication_lag_seconds: Option<i32>,
+    pub wal_bytes: rust_decimal::Decimal,
 }
 pub struct TopBarInfoBorrowed<'a> {
     pub pg_version: &'a str,
@@ -27,6 +28,7 @@ pub struct TopBarInfoBorrowed<'a> {
     pub stats_reset_epoch: rust_decimal::Decimal,
     pub current_epoch: rust_decimal::Decimal,
     pub replication_lag_seconds: Option<i32>,
+    pub wal_bytes: rust_decimal::Decimal,
 }
 impl<'a> From<TopBarInfoBorrowed<'a>> for TopBarInfo {
     fn from(
@@ -42,6 +44,7 @@ impl<'a> From<TopBarInfoBorrowed<'a>> for TopBarInfo {
             stats_reset_epoch,
             current_epoch,
             replication_lag_seconds,
+            wal_bytes,
         }: TopBarInfoBorrowed<'a>,
     ) -> Self {
         Self {
@@ -56,6 +59,7 @@ impl<'a> From<TopBarInfoBorrowed<'a>> for TopBarInfo {
             stats_reset_epoch,
             current_epoch,
             replication_lag_seconds,
+            wal_bytes,
         }
     }
 }
@@ -116,6 +120,11 @@ impl TopBarInfo {
                 name: "replication_lag_seconds",
                 rust_type: "Option<i32>",
                 pg_type: "pg_catalog.int4",
+            },
+            FieldMetadata {
+                name: "wal_bytes",
+                rust_type: "rust_decimal::Decimal",
+                pg_type: "pg_catalog.numeric",
             },
         ]
     }
@@ -192,7 +201,7 @@ where
 pub struct TopBarInfoStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn top_bar_info() -> TopBarInfoStmt {
     TopBarInfoStmt(
-        "SELECT CASE WHEN position(' on ' in version()) > 0 THEN substring(version() from 1 for position(' on ' in version()) - 1) ELSE version() END as pg_version, ROUND( CASE WHEN (blks_hit + blks_read) > 0 THEN (blks_hit * 100.0 / (blks_hit + blks_read)) ELSE 100.0 END, 1 ) as cache_hit_ratio, numbackends as active_connections, ROUND(pg_database_size(current_database()) / 1024.0 / 1024.0, 1) as db_size_mb, sessions as total_sessions, deadlocks as total_deadlocks, xact_commit + xact_rollback as total_transactions, tup_returned as total_tuples_returned, COALESCE(EXTRACT(EPOCH FROM stats_reset), 0) as stats_reset_epoch, EXTRACT(EPOCH FROM now()) as current_epoch, CASE WHEN pg_is_in_recovery() THEN EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp())::int ELSE NULL END as replication_lag_seconds FROM pg_stat_database WHERE datname = current_database()",
+        "SELECT CASE WHEN position(' on ' in version()) > 0 THEN substring(version() from 1 for position(' on ' in version()) - 1) ELSE version() END as pg_version, ROUND( CASE WHEN (blks_hit + blks_read) > 0 THEN (blks_hit * 100.0 / (blks_hit + blks_read)) ELSE 100.0 END, 1 ) as cache_hit_ratio, numbackends as active_connections, ROUND(pg_database_size(current_database()) / 1024.0 / 1024.0, 1) as db_size_mb, sessions as total_sessions, deadlocks as total_deadlocks, xact_commit + xact_rollback as total_transactions, tup_returned as total_tuples_returned, COALESCE(EXTRACT(EPOCH FROM stats_reset), 0) as stats_reset_epoch, EXTRACT(EPOCH FROM now()) as current_epoch, CASE WHEN pg_is_in_recovery() THEN EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp())::int ELSE NULL END as replication_lag_seconds, (SELECT wal_bytes FROM pg_stat_wal) as wal_bytes FROM pg_stat_database WHERE datname = current_database()",
         None,
     )
 }
@@ -227,6 +236,7 @@ impl TopBarInfoStmt {
                         stats_reset_epoch: row.try_get(8)?,
                         current_epoch: row.try_get(9)?,
                         replication_lag_seconds: row.try_get(10)?,
+                        wal_bytes: row.try_get(11)?,
                     })
                 },
             mapper: |it| TopBarInfo::from(it),

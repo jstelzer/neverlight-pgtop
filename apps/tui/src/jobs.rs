@@ -5,6 +5,7 @@
 use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
 use crate::state::ConnectionInfo;
 use pgtop_core::db::TopBarInfo;
+use pgtop_core::rates::rate;
 use pgtop_core::runner::Exec;
 use rust_decimal::prelude::*;
 use std::sync::Arc;
@@ -62,9 +63,7 @@ pub fn exec(registry: &QueryRegistry) -> Exec<Job, JobResult> {
     })
 }
 
-/// The top bar's figures from a top_bar_info row. Rates are averages since
-/// the stats were last reset, or over a day if they never were (#31
-/// replaces them with rates between snapshots).
+/// The top bar's figures from a top_bar_info row.
 pub fn apply_top_bar(info: &mut ConnectionInfo, stats: &TopBarInfo) {
     if let Some(version) = stats.pg_version.split_whitespace().nth(1) {
         info.version = Some(version.to_string());
@@ -73,15 +72,20 @@ pub fn apply_top_bar(info: &mut ConnectionInfo, stats: &TopBarInfo) {
     info.db_size_mb = stats.db_size_mb.to_f64();
     info.total_connections = Some(stats.active_connections);
     info.replication_lag_seconds = stats.replication_lag_seconds;
-    let (Some(now), Some(reset)) = (
-        stats.current_epoch.to_f64(),
-        stats.stats_reset_epoch.to_f64(),
-    ) else {
+    // Rates between this sample and the last, timed by the server's clock
+    // (#31): none from the first sample, and none for a counter that went
+    // down (stats reset).
+    let Some(now) = stats.current_epoch.to_f64() else {
         return;
     };
-    let window = if reset == 0.0 { 86400.0 } else { now - reset };
-    if window > 0.0 {
-        info.tps = Some(stats.total_transactions as f64 / window);
-        info.qps = Some(stats.total_tuples_returned as f64 / window);
+    let counters = [
+        stats.total_transactions as f64,
+        stats.total_tuples_returned as f64,
+        stats.wal_bytes.to_f64().unwrap_or(0.0),
+    ];
+    if let Some((then, before)) = info.last_sample {
+        let rate = |i: usize| rate(before[i], counters[i], now - then);
+        (info.tps, info.qps, info.wal_per_s) = (rate(0), rate(1), rate(2));
     }
+    info.last_sample = Some((now, counters));
 }
