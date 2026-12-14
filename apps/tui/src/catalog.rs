@@ -1,0 +1,138 @@
+//! Every query the TUI can show, once: its variant, row type, display name,
+//! the `DbClient` method that runs it, and the row's fields in column order.
+//! Adding a query is one entry here (plus where it appears: a tab in
+//! `query_system.rs`, or the Queries modal).
+
+use crate::query_system::{QueryInfo, QueryRegistry};
+use pgtop_core::db::DbClient;
+
+/// A row as display strings, one per column, in `field_metadata` order.
+pub trait RowStrings {
+    fn to_strings(&self) -> Vec<String>;
+    fn field_metadata() -> &'static [pgtop_queries::types::FieldMetadata];
+}
+
+macro_rules! catalog {
+    ($($variant:ident: $row:ident, $name:literal, $method:ident, [$($field:ident),* $(,)?];)*) => {
+        #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+        pub enum PredefinedQuery {
+            $($variant),*
+        }
+
+        impl PredefinedQuery {
+            #[cfg(test)]
+            pub const ALL: &[PredefinedQuery] = &[$(Self::$variant),*];
+
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name),*
+                }
+            }
+
+            /// The fields this entry renders, for the test that they're the
+            /// generated row's columns in order.
+            #[cfg(test)]
+            fn rendered_fields(self) -> &'static [&'static str] {
+                match self {
+                    $(Self::$variant => &[$(stringify!($field)),*]),*
+                }
+            }
+        }
+
+        $(
+            impl RowStrings for pgtop_core::db::$row {
+                fn to_strings(&self) -> Vec<String> {
+                    vec![$(self.$field.to_string()),*]
+                }
+
+                fn field_metadata() -> &'static [pgtop_queries::types::FieldMetadata] {
+                    pgtop_core::db::$row::field_metadata()
+                }
+            }
+        )*
+
+        /// The generated row type's columns for `query`.
+        #[cfg(test)]
+        pub fn field_metadata(query: PredefinedQuery) -> &'static [pgtop_queries::types::FieldMetadata] {
+            match query {
+                $(PredefinedQuery::$variant => pgtop_core::db::$row::field_metadata()),*
+            }
+        }
+
+        pub fn register_all(registry: &mut QueryRegistry) {
+            $(
+                registry.register(
+                    PredefinedQuery::$variant,
+                    QueryInfo {
+                        name: $name,
+                        loading_message: concat!("Loading ", $name, "..."),
+                    },
+                    |client: DbClient| async move {
+                        client
+                            .$method()
+                            .await
+                            .map_err(|e| format!("Query error: {e}").into())
+                    },
+                );
+            )*
+        }
+    };
+}
+
+catalog! {
+    ActiveConnections: ActiveConnections, "Active Connections", active_connections,
+        [datname, usename, client_addr, application_name, state, query_start, query];
+    LockInfo: LockInfo, "Lock Info", lock_info,
+        [pid, age, usename, query, mode, locktype, granted];
+    DatabaseSizes: DatabaseSizes, "Database Sizes", database_sizes,
+        [datname, size_bytes];
+    SlowQueries: SlowQueries, "Slow Queries", slow_queries,
+        [pid, usename, datname, state, query_start, duration, query];
+    LongRunningTransactions: LongRunningTransactions, "Long Running Transactions",
+        long_running_transactions,
+        [datname, pid, usename, state, backend_xmin, xact_start];
+    IdleInTransaction: IdleInTransaction, "Idle in Transaction", idle_in_transaction,
+        [datname, pid, usename, application_name, client_addr, state, xact_start, query];
+    HighIOTables: HighIoTables, "High IO Tables", high_io_tables,
+        [table, seq_scan, idx_scan, n_tup_ins, n_tup_upd, n_tup_del];
+    CheckpointStats: CheckpointStatsPg17, "Checkpoint Stats", checkpoint_stats_pg17,
+        [checkpoints_timed, checkpoints_requested, checkpoint_write_time_ms, checkpoint_sync_time_ms, buffers_checkpoint, stats_reset_epoch];
+    AutovacuumStats: AutoVacuumStats, "Autovacuum Stats", auto_vacuum_stats,
+        [database_name, schema_name, table_name, pid, phase, heap_blks_total, heap_blks_scanned, heap_blks_vacuumed, index_vacuum_count, dead_item_ids, backend_start, backend_age];
+    TableBloat: TableBloat, "Table Bloat", table_bloat,
+        [schema, table, live_bytes, dead_bytes, bloat_ratio];
+    IndexBloat: IndexBloat, "Index Bloat", index_bloat,
+        [index_name, index_size_bytes];
+    ToastUsage: ToastStats, "Toast Usage", toast_stats,
+        [schema_name, table_name, toast_schema, toast_table_name, toast_total_bytes, toast_table_bytes, toast_index_bytes, toast_live_tuples, toast_dead_tuples, last_autovacuum, last_vacuum, last_analyze, last_autoanalyze];
+    TempFileUsage: TempFileUsage, "Temp File Usage", temp_file_usage,
+        [datname, pid, usename, query, temp_files, temp_bytes];
+    ConfigCheck: ConfigCheck, "Config Check", config_check,
+        [name, current_value, unit, source, pending_restart, section, note, severity];
+    SchemaBySize: SchemaBySize, "Schema by Size", schema_by_size,
+        [schema_name, total_size, total_size_bytes];
+    BlockingChains: BlockingChains, "Blocking Chains", blocking_chains,
+        [waiting_pid, waiting_user, waiting_db, waiting_mode, blocking_pid, blocking_user, blocking_mode, blocking_query];
+    LargestTables: LargestTables, "Largest Tables", largest_tables,
+        [schema, table, total_bytes, table_bytes, index_bytes, toast_bytes];
+    LargestIndexes: LargestIndexes, "Largest Indexes", largest_indexes,
+        [schema, index_name, index_bytes, on_relation];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PredefinedQuery, field_metadata};
+
+    #[test]
+    fn every_entry_renders_its_rows_columns_in_order() {
+        for query in PredefinedQuery::ALL {
+            let columns: Vec<_> = field_metadata(*query).iter().map(|f| f.name).collect();
+            assert_eq!(
+                query.rendered_fields(),
+                columns.as_slice(),
+                "{}",
+                query.name()
+            );
+        }
+    }
+}

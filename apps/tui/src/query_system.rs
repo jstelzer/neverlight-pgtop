@@ -1,32 +1,28 @@
-use crate::ui::TableRenderable;
+pub use crate::catalog::PredefinedQuery;
+use crate::catalog::RowStrings;
 use pgtop_core::db::DbClient;
-use std::any::Any;
 use std::collections::HashMap;
 use std::error::Error;
-use std::fmt::Debug;
 use std::sync::Arc;
 use tokio::sync::mpsc::UnboundedSender;
 
-// Simplified query result storage using Any for type erasure
+/// A query's result as display strings: rows of cells in column order.
 #[derive(Debug)]
 pub struct QueryResult {
-    pub rows: Vec<Box<dyn Any + Send + Sync>>,
+    pub rows: Vec<Vec<String>>,
     pub error: Option<String>,
     pub query_name: String,
     pub field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
 }
 
 impl QueryResult {
-    pub fn success<T: 'static + Send + Sync>(
-        rows: Vec<T>,
+    pub fn success(
+        rows: Vec<Vec<String>>,
         query_name: String,
         field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
     ) -> Self {
         Self {
-            rows: rows
-                .into_iter()
-                .map(|r| Box::new(r) as Box<dyn Any + Send + Sync>)
-                .collect(),
+            rows,
             error: None,
             query_name,
             field_metadata,
@@ -42,13 +38,6 @@ impl QueryResult {
         }
     }
 
-    pub fn get_rows<T: 'static + Clone>(&self) -> Option<Vec<&T>> {
-        self.rows
-            .iter()
-            .map(|r| r.downcast_ref::<T>())
-            .collect::<Option<Vec<_>>>()
-    }
-
     pub fn len(&self) -> usize {
         self.rows.len()
     }
@@ -60,36 +49,6 @@ pub enum QueryUpdate {
     Success(PredefinedQuery, QueryResult),
     Error(PredefinedQuery, String),
     ConnectionInfo(crate::app::ConnectionInfo),
-}
-
-// Reorganized queries by tab layout
-#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
-pub enum PredefinedQuery {
-    // Main Tab queries (3-pane: ActiveConnections top, LockInfo/DatabaseSizes bottom)
-    ActiveConnections,
-    LockInfo,
-    DatabaseSizes,
-
-    // Activity Tab queries (3-pane: SlowQueries top, LongRunningTransactions/IdleInTransaction bottom)
-    SlowQueries,
-    LongRunningTransactions,
-    IdleInTransaction,
-
-    // Stats Tab queries (3-pane: HighIOTables top, CheckpointStats/AutovacuumStats bottom)
-    HighIOTables,
-    CheckpointStats,
-    AutovacuumStats,
-
-    // Queries Tab - specialized analysis (dropdown modal)
-    TableBloat,
-    IndexBloat,
-    ToastUsage,
-    TempFileUsage,
-    ConfigCheck,
-    SchemaBySize,
-    BlockingChains,
-    LargestTables,
-    LargestIndexes,
 }
 
 impl PredefinedQuery {
@@ -174,7 +133,7 @@ impl QueryRegistry {
     ) where
         F: Fn(DbClient) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<Vec<T>, Box<dyn Error + Send + Sync>>> + Send + 'static,
-        T: TableRenderable + Clone + Debug + Send + Sync + 'static,
+        T: RowStrings + Send + 'static,
     {
         let info_clone = info.clone();
         let executor: QueryExecutorFn = Arc::new(move |client| {
@@ -182,18 +141,11 @@ impl QueryRegistry {
             let info = info_clone.clone();
             Box::pin(async move {
                 match fut.await {
-                    Ok(rows) => {
-                        let field_metadata = if !rows.is_empty() {
-                            T::field_metadata().to_vec()
-                        } else {
-                            vec![]
-                        };
-                        Ok(QueryResult::success(
-                            rows,
-                            info.name.to_string(),
-                            field_metadata,
-                        ))
-                    }
+                    Ok(rows) => Ok(QueryResult::success(
+                        rows.iter().map(RowStrings::to_strings).collect(),
+                        info.name.to_string(),
+                        T::field_metadata().to_vec(),
+                    )),
                     Err(e) => Ok(QueryResult::error(e.to_string(), info.name.to_string())),
                 }
             })

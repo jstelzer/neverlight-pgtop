@@ -1,7 +1,10 @@
 mod app;
+mod catalog;
 mod crossterm;
 mod password;
 mod query_system;
+#[cfg(test)]
+mod render_tests;
 mod ui;
 use clap::Parser;
 use pgtop_core::config::{
