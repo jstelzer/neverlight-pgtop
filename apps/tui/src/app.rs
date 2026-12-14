@@ -71,6 +71,8 @@ pub struct App<'a> {
     pub notice: Option<String>,
     /// Where the panes were last drawn, and the border the mouse drags.
     pub pane_area: ratatui::layout::Rect,
+    /// Where the tab bar's clickable words were last drawn (ui.rs).
+    pub tab_bar: Vec<crate::mouse::Target>,
     pub grab: Option<crate::mouse::Grab>,
     pub rates: crate::rates::RateState,
 }
@@ -126,6 +128,7 @@ impl<'a> App<'a> {
             layouts_dir: pgtop_core::layout::dir().unwrap_or_default(),
             notice: None,
             pane_area: ratatui::layout::Rect::default(),
+            tab_bar: Vec::new(),
             grab: None,
             rates: crate::rates::RateState::default(),
         }
@@ -290,13 +293,23 @@ impl<'a> App<'a> {
     // Tab navigation
     pub fn on_right(&mut self) {
         self.tabs.next();
-        self.focused_pane = 0;
-        self.reset_pane_scroll_states();
-        self.search_state.clear();
+        self.tab_changed();
     }
 
     pub fn on_left(&mut self) {
         self.tabs.previous();
+        self.tab_changed();
+    }
+
+    /// Go to tab `index` (a click on its title), as `←`/`→` would.
+    pub fn select_tab(&mut self, index: usize) {
+        if index < self.tabs.titles.len() && index != self.tabs.index {
+            self.tabs.index = index;
+            self.tab_changed();
+        }
+    }
+
+    fn tab_changed(&mut self) {
         self.focused_pane = 0;
         self.reset_pane_scroll_states();
         self.search_state.clear();

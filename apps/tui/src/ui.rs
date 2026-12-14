@@ -42,7 +42,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
 
     let mut tab_row = titles;
     tab_row.push(Span::styled(
-        " [q] Queries [?] Help [Q/Esc] Quit",
+        crate::mouse::TAB_BAR_HINTS,
         Style::default()
             .fg(Color::Yellow)
             .add_modifier(Modifier::BOLD),
@@ -52,6 +52,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .block(Block::default().borders(Borders::ALL).title(app.title))
         .select(app.tabs.index);
     f.render_widget(tabs, main_chunks[1]);
+    app.tab_bar = crate::mouse::tab_bar_targets(main_chunks[1], &app.tabs.titles);
 
     app.pane_area = main_chunks[2];
     render_current_query(f, app, main_chunks[2]);

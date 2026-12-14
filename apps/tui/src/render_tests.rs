@@ -49,7 +49,7 @@ pub(crate) fn app_with(remote: &RemoteConfig, name: &str) -> App<'static> {
 
 /// A result for `query` as its rows would arrive: one row of `cell` per
 /// column, with the generated row type's column names.
-fn canned(query: PredefinedQuery, cell: &str) -> QueryResult {
+pub(crate) fn canned(query: PredefinedQuery, cell: &str) -> QueryResult {
     let fields = crate::catalog::field_metadata(query);
     QueryResult::success(
         vec![vec![cell.to_string(); fields.len()]],
@@ -59,7 +59,7 @@ fn canned(query: PredefinedQuery, cell: &str) -> QueryResult {
 }
 
 /// The screen as text, one line per row.
-fn draw(app: &mut App) -> String {
+pub(crate) fn draw(app: &mut App) -> String {
     let mut terminal = Terminal::new(TestBackend::new(240, 60)).expect("terminal");
     terminal.draw(|f| crate::ui::draw(f, app)).expect("draw");
     let buffer = terminal.backend().buffer();
