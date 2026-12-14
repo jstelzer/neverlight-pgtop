@@ -52,9 +52,9 @@ opened in one place, where their safety settings live.
 - **No lint suppression.** `#[allow(...)]` and `#[expect(...)]` fail the
   check unless listed in the recipe's exceptions, each with its reason. There
   are none. The generated crate is cornucopia's and exempt.
-- **File size.** No `.rs` file over 500 lines (`just file-size`). `app.rs`
-  and `ui.rs` predate the rule: they're exempt at their current size and
-  may only shrink.
+- **File size.** No `.rs` file over 500 lines (`just file-size`), with no
+  exceptions: `app.rs` and `ui.rs`, which predated the rule, were split
+  (`app/input.rs`; `ui/top_bar.rs`, `ui/help.rs`, `ui/table.rs`).
 
 **One catalog of queries.** `apps/tui/src/catalog.rs` names every query
 the TUI shows once: variant, row type, display name, `DbClient` method and
