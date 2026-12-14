@@ -5,6 +5,7 @@ mod jobs;
 mod keys;
 mod layout;
 mod layout_mode;
+mod mouse;
 mod password;
 mod query_system;
 #[cfg(test)]
@@ -54,7 +55,7 @@ async fn run_monitor_command(
     app.keys = keys;
     app.layout_name = layout_name.to_string();
 
-    crossterm::run(&mut app, tick_rate).await?;
+    crossterm::run(&mut app, tick_rate, config.mouse).await?;
 
     // Save timing settings before exiting
     if let Err(e) = app.save_timing_settings(remote) {

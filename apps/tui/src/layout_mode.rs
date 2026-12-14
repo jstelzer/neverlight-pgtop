@@ -172,7 +172,10 @@ fn act(app: &mut App, action: Action) -> Mode {
 
 /// Apply `change` to the layout as saved and show the result, focusing
 /// the pane it returns. False, with a notice, if it didn't apply.
-fn edit(app: &mut App, change: impl FnOnce(&mut saved::Layout) -> Result<usize, String>) -> bool {
+pub fn edit(
+    app: &mut App,
+    change: impl FnOnce(&mut saved::Layout) -> Result<usize, String>,
+) -> bool {
     let mut source = app.layout.source.clone();
     let applied = change(&mut source).and_then(|focus| {
         source.check()?;

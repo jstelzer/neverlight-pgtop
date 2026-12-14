@@ -45,7 +45,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .select(app.tabs.index);
     f.render_widget(tabs, main_chunks[1]);
 
-    // Render current query data
+    app.pane_area = main_chunks[2];
     render_current_query(f, app, main_chunks[2]);
 
     // Render modal if open

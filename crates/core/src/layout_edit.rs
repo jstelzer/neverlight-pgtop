@@ -14,6 +14,14 @@ pub enum Axis {
     Columns,
 }
 
+/// A step from a split to one of its halves: a split's path from its tab's
+/// root is the steps that reach it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    First,
+    Second,
+}
+
 /// How far one resize moves a split, in percent of its area.
 pub const RESIZE_STEP: u16 = 5;
 /// No resize makes a pane smaller than this share of its split.
@@ -190,6 +198,26 @@ impl Layout {
             }
             .to_string())
         }
+    }
+
+    /// Set the ratio of the split at `path` in tab `tab` (a dragged border),
+    /// kept within `MIN_SHARE` of either end.
+    pub fn set_ratio(&mut self, tab: usize, path: &[Side], ratio: u16) -> Result<(), String> {
+        let mut node = &mut self.tab_mut(tab)?.root;
+        for side in path {
+            let (Node::Rows(split) | Node::Columns(split)) = node else {
+                return Err("no split there".to_string());
+            };
+            node = match side {
+                Side::First => &mut split.first,
+                Side::Second => &mut split.second,
+            };
+        }
+        let (Node::Rows(split) | Node::Columns(split)) = node else {
+            return Err("no split there".to_string());
+        };
+        split.ratio = ratio.clamp(MIN_SHARE, 100 - MIN_SHARE);
+        Ok(())
     }
 
     /// Add a tab after the others, one pane. Its index.

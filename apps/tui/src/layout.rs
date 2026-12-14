@@ -5,6 +5,7 @@
 
 use crate::query_system::PredefinedQuery;
 use pgtop_core::layout::{self as saved, Node};
+use pgtop_core::layout_edit::Side;
 use ratatui::layout::{Constraint, Direction, Layout as Split, Rect};
 use std::path::Path;
 
@@ -49,6 +50,41 @@ pub struct Layout {
     pub source: saved::Layout,
 }
 
+/// Where a split's halves meet, for the mouse to drag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Border {
+    /// The split's path from its tab's root.
+    pub path: Vec<Side>,
+    pub direction: Direction,
+    /// The whole split.
+    pub area: Rect,
+    /// The two lines that meet: first's last and second's first (rows for
+    /// stacked halves, columns for side-by-side ones).
+    pub lines: (u16, u16),
+}
+
+impl Border {
+    fn holds(&self, x: u16, y: u16) -> bool {
+        let (along, across, start, end) = match self.direction {
+            Direction::Vertical => (y, x, self.area.x, self.area.right()),
+            Direction::Horizontal => (x, y, self.area.y, self.area.bottom()),
+        };
+        (along == self.lines.0 || along == self.lines.1) && (start..end).contains(&across)
+    }
+
+    /// The ratio that puts this border at `(x, y)`: first's share, to the
+    /// line the pointer is on.
+    pub fn ratio_at(&self, x: u16, y: u16) -> u16 {
+        let (at, start, extent) = match self.direction {
+            Direction::Vertical => (y, self.area.y, self.area.height),
+            Direction::Horizontal => (x, self.area.x, self.area.width),
+        };
+        let first = u32::from(at.saturating_sub(start)) + 1;
+        let extent = u32::from(extent.max(1));
+        ((first * 100 + extent / 2) / extent).min(100) as u16
+    }
+}
+
 impl Tab {
     /// Each pane's area within `area`, by pane index.
     pub fn areas(&self, area: Rect) -> Vec<Rect> {
@@ -56,6 +92,34 @@ impl Tab {
         place(&self.tree, area, &mut areas);
         areas
     }
+
+    /// Every split's border within `area`, a split before the ones inside it.
+    pub fn borders(&self, area: Rect) -> Vec<Border> {
+        let mut borders = Vec::new();
+        collect_borders(&self.tree, area, &mut Vec::new(), &mut borders);
+        borders
+    }
+
+    /// The innermost border at `(x, y)`, if any.
+    pub fn border_at(&self, area: Rect, x: u16, y: u16) -> Option<Border> {
+        self.borders(area).into_iter().rev().find(|b| b.holds(x, y))
+    }
+
+    pub fn pane_at(&self, area: Rect, x: u16, y: u16) -> Option<usize> {
+        let point = ratatui::layout::Position::new(x, y);
+        self.areas(area).iter().position(|a| a.contains(point))
+    }
+}
+
+fn halves(direction: Direction, ratio: u16, area: Rect) -> (Rect, Rect) {
+    let parts = Split::default()
+        .direction(direction)
+        .constraints([
+            Constraint::Percentage(ratio),
+            Constraint::Percentage(100 - ratio),
+        ])
+        .split(area);
+    (parts[0], parts[1])
 }
 
 fn place(tree: &Tree, area: Rect, areas: &mut [Rect]) {
@@ -67,16 +131,38 @@ fn place(tree: &Tree, area: Rect, areas: &mut [Rect]) {
             first,
             second,
         } => {
-            let parts = Split::default()
-                .direction(*direction)
-                .constraints([
-                    Constraint::Percentage(*ratio),
-                    Constraint::Percentage(100 - *ratio),
-                ])
-                .split(area);
-            place(first, parts[0], areas);
-            place(second, parts[1], areas);
+            let (a, b) = halves(*direction, *ratio, area);
+            place(first, a, areas);
+            place(second, b, areas);
         }
+    }
+}
+
+fn collect_borders(tree: &Tree, area: Rect, path: &mut Vec<Side>, out: &mut Vec<Border>) {
+    let Tree::Split {
+        direction,
+        ratio,
+        first,
+        second,
+    } = tree
+    else {
+        return;
+    };
+    let (a, b) = halves(*direction, *ratio, area);
+    let lines = match direction {
+        Direction::Vertical => (a.bottom().saturating_sub(1), b.y),
+        Direction::Horizontal => (a.right().saturating_sub(1), b.x),
+    };
+    out.push(Border {
+        path: path.clone(),
+        direction: *direction,
+        area,
+        lines,
+    });
+    for (side, half, area) in [(Side::First, first, a), (Side::Second, second, b)] {
+        path.push(side);
+        collect_borders(half, area, path, out);
+        path.pop();
     }
 }
 

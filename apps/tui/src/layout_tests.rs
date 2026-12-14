@@ -159,3 +159,48 @@ fn a_missing_or_broken_layout_is_an_error_not_the_default() {
     );
     assert!(load_in(dir.path(), "../config").is_err());
 }
+
+#[test]
+fn borders_are_where_the_halves_meet_innermost_first() {
+    let main = &default().tabs[0];
+    let area = Rect::new(0, 4, 100, 40);
+    let panes = main.areas(area);
+    let borders = main.borders(area);
+    assert_eq!(borders.len(), 2);
+    let (root, bottom) = (&borders[0], &borders[1]);
+    assert_eq!(root.path, []);
+    assert_eq!(root.lines, (panes[0].bottom() - 1, panes[1].y));
+    assert_eq!(bottom.path, [Side::Second]);
+    assert_eq!(bottom.lines, (panes[1].right() - 1, panes[2].x));
+
+    // On the top pane's bottom edge: the root split.
+    assert_eq!(main.border_at(area, 10, root.lines.0), Some(root.clone()));
+    // Where the bottom panes meet, even on the row they share with the
+    // root's border: the inner split.
+    assert_eq!(
+        main.border_at(area, bottom.lines.1, root.lines.1),
+        Some(bottom.clone())
+    );
+    // The bottom split's column runs only through the bottom panes: on it
+    // inside the top pane is the top pane.
+    assert_eq!(main.border_at(area, bottom.lines.1, 10), None);
+    assert_eq!(main.pane_at(area, bottom.lines.1, 10), Some(0));
+    // Inside a pane: no border, and the pane.
+    assert_eq!(main.border_at(area, 10, 10), None);
+    assert_eq!(main.pane_at(area, 10, 10), Some(0));
+    assert_eq!(main.pane_at(area, 99, 43), Some(2));
+    assert_eq!(main.pane_at(area, 10, 2), None);
+}
+
+#[test]
+fn a_border_moved_to_a_line_gives_first_that_share() {
+    let main = &default().tabs[0];
+    let area = Rect::new(0, 4, 100, 40);
+    let root = main.borders(area).remove(0);
+    // 10 rows of 40 down: a quarter.
+    assert_eq!(root.ratio_at(0, 4 + 9), 25);
+    assert_eq!(root.ratio_at(0, 4), 3);
+    assert_eq!(root.ratio_at(0, 100), 100);
+    let bottom = main.borders(area).remove(1);
+    assert_eq!(bottom.ratio_at(69, 0), 70);
+}

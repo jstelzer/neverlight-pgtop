@@ -175,6 +175,13 @@ never reach pgtop's keys. Bindings with an unknown action, a key bound
 twice, or a tab key to enter the mode fail at startup. Unit tests cover
 each edit and each action's key; each guard was broken and its test failed.
 
+**The mouse is the terminal's unless asked for.** pgtop enables mouse
+capture only with `"mouse": true` (a test reads the escape sequences it
+writes: no capture mode without it), so text selection works by default. A
+drag sets the grabbed split's ratio through the same edit path and bounds
+as layout mode; it's dropped on release, on a tab change, and under a
+prompt, list or modal. Each guard was broken and its test failed.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a

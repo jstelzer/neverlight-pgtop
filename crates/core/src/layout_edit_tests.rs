@@ -156,3 +156,28 @@ fn saved_layouts_are_listed_and_deleted() {
     assert_eq!(crate::layout::list_in(&dir).unwrap(), ["alpha"]);
     assert!(crate::layout::delete_in(&dir, "../config").is_err());
 }
+
+#[test]
+fn a_split_is_set_by_its_path_within_bounds() {
+    let mut layout = three();
+    layout.set_ratio(0, &[], 70).expect("the root");
+    layout
+        .set_ratio(0, &[Side::Second], 30)
+        .expect("the columns");
+    assert_eq!(ratios(&layout.tabs[0].root), [70, 30]);
+    layout.set_ratio(0, &[Side::Second], 0).expect("clamped");
+    layout.set_ratio(0, &[], 100).expect("clamped");
+    assert_eq!(ratios(&layout.tabs[0].root), [100 - MIN_SHARE, MIN_SHARE]);
+    let before = layout.clone();
+    assert!(
+        layout.set_ratio(0, &[Side::First], 50).is_err(),
+        "a is a pane"
+    );
+    assert!(
+        layout
+            .set_ratio(0, &[Side::Second, Side::First, Side::First], 50)
+            .is_err()
+    );
+    assert!(layout.set_ratio(1, &[], 50).is_err());
+    assert_eq!(layout, before);
+}

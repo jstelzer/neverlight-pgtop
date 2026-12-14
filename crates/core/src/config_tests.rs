@@ -19,6 +19,7 @@ fn sample_config() -> Config {
     Config {
         remotes: vec![sample_remote("prod")],
         layout_keys: [("split_below".to_string(), "x".to_string())].into(),
+        mouse: true,
     }
 }
 
