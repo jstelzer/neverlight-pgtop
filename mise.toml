@@ -20,3 +20,7 @@ cargo-deny = "0.22.3"
 # cornucopia: generates crates/queries from queries/*.sql (`just queries`,
 # `just check-queries`). Built from crates.io with its lockfile.
 "cargo:cornucopia" = "1.0.1"
+
+# java: runs TLC, the TLA+ model checker (`just check-specs`). The
+# tla2tools.jar itself is pinned by version and SHA-256 in the justfile.
+java = "temurin-25.0.5.1+2.0.LTS"

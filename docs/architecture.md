@@ -123,17 +123,31 @@ file and renamed, so never half-written; no fallback to a shared directory.
 No password is ever written to it: PGPASSWORD or the keyring, and a
 `password` entry left by an older pgtop is removed on load.
 
+**The scheduler, modelled first.** `specs/Scheduler.tla` is the query
+scheduler as a state machine; `just check-specs` (CI's `just check-specs`
+job) has TLC check every behaviour of a small model (three queries, three
+consumers, two slots): at most `Budget` runs on the server counting
+cancelled ones not yet confirmed ended; one run per query however many
+panes show it; a query queued at most once and never while running; an
+interval set by its own query's cost only; nothing unwanted queued or left
+running; only a query's latest run delivered; under fairness every
+query that stays wanted refreshes forever and every run ends. Each guard
+was removed in turn and TLC produced a counterexample for the property it
+guards. `pgtop_core::scheduler` implements it as a pure state machine (no
+clock, no I/O); its tests check the same invariants after every step of
+tens of thousands of random behaviours, and each guard removed fails them.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a
 test shown to fail without it.
 
-- **Bounded load.** At most one in-flight run per (query, pane), and
-  results applied only if newer than what's on screen. Specified in TLA+ first (`specs/`), checked by TLC in CI; each
-  counterexample becomes a regression test. Today's scheduler violates the
-  first: `App::current_query_task` holds one query while a tab runs three, so
-  a slow database accumulates duplicate runs (the pool caps how many reach
-  the server; the scheduler still queues them).
+- **Bounded load, in the TUI.** The scheduler above isn't wired in yet:
+  the TUI still spawns every pane's query on each refresh, so a slow
+  database accumulates duplicate runs (the pool caps how many reach the
+  server; nothing stops them queueing). The TUI moving onto
+  `pgtop_core::scheduler`, with server-side cancel and the stale marker,
+  closes #35, with a live test that a slow query doesn't pile up.
 - **Plaintext is visible.** A session without TLS is marked in the status
   bar (`verify_session` already reports it).
 - **Each pane earns its place, for the older queries.** The health
