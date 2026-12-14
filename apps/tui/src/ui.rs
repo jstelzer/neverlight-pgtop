@@ -62,6 +62,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
     if app.search_state.mode || app.search_state.is_active() {
         draw_search_status(f, app);
     }
+    crate::layout_mode::draw(f, app);
 }
 
 fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
@@ -491,11 +492,9 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .fg(Color::Green)
                 .add_modifier(Modifier::BOLD),
         )]),
-        Line::from("  Main        ActiveConns | Lock/DB Sizes"),
-        Line::from("  Activity    SlowQueries | LongTx/IdleTx"),
-        Line::from("  Stats       HighIO      | Checkpoint/IO"),
-        Line::from("  Health      Wraparound  | Slots/Xmin horizon"),
-        Line::from("  Queries     Specialized queries (modal)"),
+        Line::from("  The layout's tabs (--layout), then Queries (modal)"),
+        Line::from("  w           Layout mode: edit tabs and panes, save,"),
+        Line::from("              load; ? there lists its keys, Esc leaves"),
         Line::from(""),
         Line::from(vec![Span::styled(
             "Navigation:",

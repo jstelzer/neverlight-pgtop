@@ -140,3 +140,32 @@ fn every_catalog_query_is_reachable() {
         );
     }
 }
+
+#[test]
+fn a_resized_pane_is_drawn_resized() {
+    let remote = remote();
+    let mut app = app(&remote);
+    for query in PredefinedQuery::ALL {
+        app.query_results.insert(*query, canned(*query, "cell"));
+    }
+    let row_of = |screen: &str, title: &str| {
+        screen
+            .lines()
+            .position(|l| l.contains(title))
+            .expect("title on screen")
+    };
+    let before = row_of(&draw(&mut app), "Lock Info");
+    for key in ['w', '^', '^'] {
+        app.on_key_code(crossterm::event::KeyCode::Char(key));
+    }
+    let taller = draw(&mut app);
+    assert!(
+        taller.contains("-- LAYOUT default --"),
+        "mode line:\n{taller}"
+    );
+    assert_eq!(
+        row_of(&taller, "Lock Info"),
+        before + 5,
+        "two steps of 5% of 56 rows: 5.6, rounded down"
+    );
+}

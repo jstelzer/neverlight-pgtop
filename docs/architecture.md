@@ -165,6 +165,16 @@ with the old hand-written split at several sizes, and the render tests draw
 every tab of every built-in layout. Each check was broken in turn and its
 test failed.
 
+**Layout mode can't break a layout.** Every edit (`layout_edit.rs`) runs on
+a copy of the layout as saved, is checked and resolved, and only then shown:
+one that can't apply (a tab's last pane, the last tab, no split to resize, a
+pane on the Queries tab) changes nothing and says why. Resizing stops at 5%
+so no pane disappears. Saving goes through the same checks and private
+writer as any layout; deleting a saved one asks y/n. Ctrl and Alt chords
+never reach pgtop's keys. Bindings with an unknown action, a key bound
+twice, or a tab key to enter the mode fail at startup. Unit tests cover
+each edit and each action's key; each guard was broken and its test failed.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a

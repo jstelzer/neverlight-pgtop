@@ -45,6 +45,8 @@ pub struct Tab {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layout {
     pub tabs: Vec<Tab>,
+    /// As saved: what layout mode edits and saves.
+    pub source: saved::Layout,
 }
 
 impl Tab {
@@ -118,7 +120,10 @@ pub fn resolve(layout: &saved::Layout) -> Result<Layout, String> {
             })
         })
         .collect::<Result<_, String>>()?;
-    Ok(Layout { tabs })
+    Ok(Layout {
+        tabs,
+        source: layout.clone(),
+    })
 }
 
 pub fn built_in(name: &str) -> Option<Result<Layout, String>> {

@@ -2,11 +2,14 @@ mod app;
 mod catalog;
 mod crossterm;
 mod jobs;
+mod keys;
 mod layout;
+mod layout_mode;
 mod password;
 mod query_system;
 #[cfg(test)]
 mod render_tests;
+mod state;
 mod ui;
 use clap::Parser;
 use pgtop_core::config::{
@@ -33,6 +36,7 @@ async fn run_monitor_command(
     // reported without touching the server.
     let layout_name = layout.or(rcfg.layout.as_deref()).unwrap_or("default");
     let layout = layout::load(layout_name).map_err(|e| format!("layout: {e}"))?;
+    let keys = keys::LayoutKeys::from_config(&config.layout_keys)?;
     let password = password::get_or_prompt_password(rcfg)
         .map_err(|e| format!("failed to get password: {e}"))?;
     let dbclient = pgtop_core::db::DbClient::new(rcfg, &password)
@@ -47,6 +51,8 @@ async fn run_monitor_command(
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
     let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg, layout);
+    app.keys = keys;
+    app.layout_name = layout_name.to_string();
 
     crossterm::run(&mut app, tick_rate).await?;
 

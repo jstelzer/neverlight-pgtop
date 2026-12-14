@@ -64,6 +64,34 @@ too long; it keeps showing the last rows it had.
 - `+` / `-` - Adjust query refresh interval (±1 second)
 - `=` / `_` - Adjust stats refresh interval (±1 second)
 
+### Layout Mode
+`w` enters layout mode; plain keys act on the current tab until `Esc`
+(Emacs's window keys without the `C-x`; pgtop ignores Ctrl and Alt chords,
+which belong to your editor or terminal):
+
+| Key | Action | Key | Action |
+|-----|--------|-----|--------|
+| `2` | split the pane, new one below | `t` | new tab (title, then query) |
+| `3` | split the pane, new one right | `T` | delete the tab |
+| `0` | delete the pane | `s` | save the layout (asks a name) |
+| `1` | delete the tab's other panes | `l` | load a layout |
+| `o` / `O` | next / previous pane | `d` | delete a saved layout (asks y/n) |
+| `^` / `v` | taller / shorter | `?` | these keys |
+| `}` / `{` | wider / narrower | `Esc` | back to the tabs |
+
+Edits change what's on screen; only `s` writes a file. Rebind any key in
+the config's `layout_keys`, by action name (`enter_layout_mode`,
+`split_below`, `split_right`, `delete_pane`, `only_pane`, `next_pane`,
+`previous_pane`, `taller`, `shorter`, `wider`, `narrower`, `new_tab`,
+`delete_tab`, `save`, `load`, `delete_layout`, `help`):
+
+```json
+{"remotes": [...], "layout_keys": {"split_below": "-", "split_right": "|"}}
+```
+
+An unknown action, a key bound twice, or a tab key (`q Q / s S ? + - = _`)
+to enter layout mode stops pgtop at startup.
+
 ### Other
 - `?` - Show help
 - `/` - Search within focused pane

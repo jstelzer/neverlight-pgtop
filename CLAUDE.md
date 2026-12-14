@@ -36,8 +36,8 @@ the keyring only through core.
 - **`main` takes PRs only.** A ruleset rejects direct pushes, force-pushes
   and deletion, with no bypass. Work on a branch and open a PR; it merges
   once `just all (Linux)`, `just check-queries`, `just check-security`,
-  `just test-live (17)`, `just test-live (18)` and `release build (musl)`
-  pass.
+  `just check-specs`, `just test-live (17)`, `just test-live (18)` and
+  `release build (musl)` pass.
 - **Rails before features.** A rule that can be checked mechanically goes in
   `just check-architecture`, a test or CI, not only in this file. When you add
   a check, break the thing it guards and watch it fail before calling it done.

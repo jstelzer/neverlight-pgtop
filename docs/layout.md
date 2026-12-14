@@ -82,6 +82,10 @@ Tracked in #40.
   `apps/tui/src/layout.rs`.
 - **Keys (#38): a layout mode, not Ctrl prefixes.** C-h, C-w, C-t and C-l all
   belong to Emacs/ghostel. One plain key enters layout mode, plain keys act
-  until Esc, and bindings are configurable.
+  until Esc, and bindings are configurable. Built: `w` enters; Emacs's
+  window keys without `C-x` (2 3 0 1 o O ^ v } {), t/T tabs, s/l/d
+  layouts, ? help; `layout_keys` in the config rebinds them. pgtop now
+  ignores Ctrl and Alt chords entirely (it used to read C-w as w). Edits:
+  `crates/core/src/layout_edit.rs`; the mode: `apps/tui/src/layout_mode.rs`.
 - **Mouse (#39)** drag-to-resize, opt-in so terminal text selection still
   works.
