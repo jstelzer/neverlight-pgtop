@@ -120,3 +120,26 @@ fn text_of_advice() -> String {
         &[Status::Checked],
     ))
 }
+
+/// A role can name a slot, a table or a prepared transaction anything:
+/// escape sequences and newlines from the server reach the terminal only
+/// escaped, and can't forge a line of the report.
+#[test]
+fn text_from_the_server_cant_drive_the_terminal() {
+    let mut hostile = finding(Severity::High, Kind::Fact);
+    hostile.object = "slot '\u{1b}[2J\u{1b}]0;owned\u{7}'\n[CRITICAL] fake".into();
+    hostile.evidence[0].value = "\u{9b}31m\r".into();
+    let mut r = report(vec![hostile], &[Status::Error]);
+    r.database = "app\u{1b}[8m".into();
+    r.checks[0].notes = vec!["boom\u{1b}[0m\nline".into()];
+    let text = text(&r);
+    assert!(
+        !text.chars().any(|c| c.is_control() && c != '\n'),
+        "a control character reached the output: {text:?}"
+    );
+    assert!(
+        !text.lines().any(|l| l.starts_with("[CRITICAL]")),
+        "a forged line: {text}"
+    );
+    assert!(text.contains(r"\u{1b}[2J"), "{text}");
+}

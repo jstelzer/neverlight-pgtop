@@ -56,7 +56,7 @@ pub async fn run(remote: &str, options: &Options, aws_profile: Option<&str>) -> 
             exit_code(&report, options)
         }
         Err(e) => {
-            eprintln!("pgtop hunt: {e}");
+            eprintln!("pgtop hunt: {}", clean(&e.to_string()));
             INCOMPLETE
         }
     }
@@ -87,6 +87,22 @@ pub fn exit_code(report: &Report, options: &Options) -> i32 {
     }
 }
 
+/// `text` from the server, safe to print: object names, evidence and
+/// errors can hold anything a role could put in a name or a query, terminal
+/// escape sequences and newlines included. Control characters are printed
+/// escaped (`\u{1b}`, `\n`), never sent to the terminal.
+pub fn clean(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() {
+                c.escape_default().to_string()
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
+}
+
 /// The report for a terminal: findings worst first, then every check.
 pub fn text(report: &Report) -> String {
     let mut out = String::new();
@@ -99,7 +115,8 @@ pub fn text(report: &Report) -> String {
     let _ = writeln!(
         out,
         "pgtop hunt: database {} on PostgreSQL {} ({role}{aurora})\n",
-        report.database, report.server_version
+        clean(&report.database),
+        clean(&report.server_version)
     );
     for finding in &report.findings {
         out.push_str(&finding_text(finding));
@@ -114,7 +131,7 @@ pub fn text(report: &Report) -> String {
             Status::NotApplicable => ("-", "not applicable: "),
             Status::Error => ("!", "error: "),
         };
-        let notes = check.notes.join("; ");
+        let notes = clean(&check.notes.join("; "));
         if notes.is_empty() {
             let _ = writeln!(out, "  {mark} {}", check.title);
         } else {
@@ -134,14 +151,14 @@ fn finding_text(f: &Finding) -> String {
     let evidence: Vec<String> = f
         .evidence
         .iter()
-        .map(|e| format!("{}={}", e.name, e.value))
+        .map(|e| format!("{}={}", clean(&e.name), clean(&e.value)))
         .collect();
     format!(
         "[{}{advice}] {}  ({})\n  Object:   {}\n  Evidence: {}\n  Risk:     {}\n  Fix:      {}\n",
         f.severity.label(),
         f.title,
         f.rule,
-        f.object,
+        clean(&f.object),
         evidence.join(", "),
         f.risk,
         f.remediation
