@@ -4,7 +4,7 @@ use pgtop_queries::deadpool_postgres::{
 use std::error::Error;
 use tokio_postgres::NoTls;
 
-use crate::remote::RemoteConfig;
+use crate::config::RemoteConfig;
 
 // Re-export types from per-tab modules
 pub use pgtop_queries::queries::activity::ActiveConnections;

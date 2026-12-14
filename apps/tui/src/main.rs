@@ -1,70 +1,17 @@
 mod app;
 mod crossterm;
-mod pgutils;
+mod password;
 mod query_system;
-mod remote;
 mod ui;
-use crate::remote::{add_remote, list_remotes, remove_remote, PasswordConfig, RemoteConfig};
 use clap::Parser;
+use pgtop_core::config::{add_remote, list_remotes, remove_remote, PasswordConfig, RemoteConfig};
 use std::error::Error;
 
-#[allow(dead_code)]
-async fn fetch_query_with_timeout<F, Fut, T>(
-    query_fn: F,
-    timeout: std::time::Duration,
-    description: &str,
-) -> Option<Vec<T>>
-where
-    F: FnOnce() -> Fut + Clone,
-    Fut: std::future::Future<Output = Result<Vec<T>, Box<dyn Error>>>,
-{
-    match tokio::time::timeout(timeout, query_fn()).await {
-        Ok(Ok(result)) => Some(result),
-        Ok(Err(e)) => {
-            eprintln!("Error fetching {}: {}", description, e);
-            None
-        }
-        Err(_) => {
-            eprintln!("Timeout fetching {} after {:?}", description, timeout);
-            None
-        }
-    }
-}
-
-#[allow(dead_code)]
-async fn fetch_query_with_error_tracking<F, Fut, T>(
-    query_fn: F,
-    timeout: std::time::Duration,
-    description: &str,
-) -> (Option<Vec<T>>, Option<String>)
-where
-    F: FnOnce() -> Fut + Clone,
-    Fut: std::future::Future<Output = Result<Vec<T>, Box<dyn Error>>>,
-{
-    match tokio::time::timeout(timeout, query_fn()).await {
-        Ok(Ok(result)) => (Some(result), None),
-        Ok(Err(e)) => {
-            let error_msg = format!("Error fetching {}: {}", description, e);
-            eprintln!("{}", error_msg);
-            (None, Some(e.to_string()))
-        }
-        Err(_) => {
-            let error_msg = format!("Timeout fetching {} after {:?}", description, timeout);
-            eprintln!("{}", error_msg);
-            (None, Some(error_msg))
-        }
-    }
-}
-
-async fn run_monitor_command(
-    remote: &str,
-    tick_rate: u64,
-    _use_v2: bool,
-) -> Result<(), Box<dyn Error>> {
+async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn Error>> {
     // Use new simplified system
     use crate::app::App;
 
-    let config = match remote::load_config() {
+    let config = match pgtop_core::config::load_config() {
         Ok(cfg) => cfg,
         Err(e) => {
             eprintln!("Failed to load config: {}", e);
@@ -81,7 +28,7 @@ async fn run_monitor_command(
         }
     };
 
-    let password = match remote::get_or_prompt_password(rcfg) {
+    let password = match password::get_or_prompt_password(rcfg) {
         Ok(pw) => pw,
         Err(e) => {
             eprintln!("Failed to get password: {}", e);
@@ -89,7 +36,7 @@ async fn run_monitor_command(
         }
     };
 
-    let dbclient = match pgutils::DbClient::new(rcfg, &password) {
+    let dbclient = match pgtop_core::db::DbClient::new(rcfg, &password) {
         Ok(client) => client,
         Err(e) => {
             eprintln!("Failed to create DbClient: {}", e);
@@ -106,7 +53,7 @@ async fn run_monitor_command(
     crossterm::run(&mut app, tick_rate).await?;
 
     // Save timing settings before exiting
-    if let Err(e) = app.save_timing_settings(&remote) {
+    if let Err(e) = app.save_timing_settings(remote) {
         eprintln!("Warning: Failed to save timing settings: {}", e);
     }
 
@@ -130,9 +77,6 @@ pub enum Commands {
         /// time in ms between two ticks. Used when running the main UI.
         #[clap(long, default_value_t = 1000)]
         tick_rate: u64,
-        /// Use the new simplified architecture (proof-of-concept)
-        #[clap(long)]
-        v2: bool,
     },
     /// Manage remotes (database connection profiles)
     Remote {
@@ -176,11 +120,7 @@ pub enum RemoteAction {
 async fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
-        Commands::Monitor {
-            remote,
-            tick_rate,
-            v2,
-        } => run_monitor_command(remote, *tick_rate, *v2).await?,
+        Commands::Monitor { remote, tick_rate } => run_monitor_command(remote, *tick_rate).await?,
         Commands::Remote { action } => match action {
             RemoteAction::Add {
                 name,
@@ -205,7 +145,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     user: user.clone(),
                     database: database.clone(),
                     password: password_config,
-                    timing: crate::remote::TimingConfig::default(),
+                    timing: pgtop_core::config::TimingConfig::default(),
                 };
                 add_remote(remote)?;
             }

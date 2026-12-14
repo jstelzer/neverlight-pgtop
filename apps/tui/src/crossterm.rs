@@ -45,7 +45,10 @@ async fn run_app<'a, B: Backend>(
     terminal: &mut Terminal<B>,
     app: &mut App<'a>,
     tick_rate: Duration,
-) -> io::Result<()> {
+) -> io::Result<()>
+where
+    io::Error: From<B::Error>,
+{
     let mut last_tick = Instant::now();
     // Trigger an initial background fetch immediately
     app.maybe_start_fetch();

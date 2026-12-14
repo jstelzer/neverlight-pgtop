@@ -1,5 +1,5 @@
-use crate::pgutils::DbClient;
 use crate::ui::TableRenderable;
+use pgtop_core::db::DbClient;
 use std::any::Any;
 use std::collections::HashMap;
 use std::error::Error;
@@ -13,12 +13,6 @@ pub struct QueryResult {
     pub rows: Vec<Box<dyn Any + Send + Sync>>,
     pub error: Option<String>,
     pub query_name: String,
-    #[allow(dead_code)]
-    pub supports_search: bool,
-    #[allow(dead_code)]
-    pub supports_selection: bool,
-    #[allow(dead_code)]
-    pub column_widths: Vec<u16>,
     pub field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
 }
 
@@ -26,9 +20,6 @@ impl QueryResult {
     pub fn success<T: 'static + Send + Sync>(
         rows: Vec<T>,
         query_name: String,
-        supports_search: bool,
-        supports_selection: bool,
-        column_widths: Vec<u16>,
         field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
     ) -> Self {
         Self {
@@ -38,9 +29,6 @@ impl QueryResult {
                 .collect(),
             error: None,
             query_name,
-            supports_search,
-            supports_selection,
-            column_widths,
             field_metadata,
         }
     }
@@ -50,9 +38,6 @@ impl QueryResult {
             rows: vec![],
             error: Some(error),
             query_name,
-            supports_search: false,
-            supports_selection: false,
-            column_widths: vec![],
             field_metadata: vec![],
         }
     }
@@ -165,9 +150,6 @@ type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub struct QueryInfo {
     pub name: &'static str,
     pub loading_message: &'static str,
-    pub supports_search: bool,
-    pub supports_selection: bool,
-    pub column_widths: Vec<u16>,
 }
 
 // Registry to manage all available queries
@@ -209,9 +191,6 @@ impl QueryRegistry {
                         Ok(QueryResult::success(
                             rows,
                             info.name.to_string(),
-                            info.supports_search,
-                            info.supports_selection,
-                            info.column_widths.clone(),
                             field_metadata,
                         ))
                     }

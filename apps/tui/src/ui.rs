@@ -14,7 +14,6 @@ use ratatui::{
 pub enum ColumnKind {
     Text,
     Number,
-    Bytes,
     Duration,
     Bool,
 }
@@ -35,24 +34,6 @@ pub struct CellFormatter;
 impl CellFormatter {
     pub fn fmt(kind: &ColumnKind, raw: &str) -> String {
         match kind {
-            ColumnKind::Bytes => {
-                // Parse bytes and format with humansize
-                raw.parse::<u64>()
-                    .map(|bytes| {
-                        if bytes == 0 {
-                            "0 B".to_string()
-                        } else if bytes < 1024 {
-                            format!("{} B", bytes)
-                        } else if bytes < 1024 * 1024 {
-                            format!("{:.1} KB", bytes as f64 / 1024.0)
-                        } else if bytes < 1024 * 1024 * 1024 {
-                            format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
-                        } else {
-                            format!("{:.1} GB", bytes as f64 / (1024.0 * 1024.0 * 1024.0))
-                        }
-                    })
-                    .unwrap_or_else(|_| raw.to_string())
-            }
             ColumnKind::Duration => {
                 // Format duration strings (e.g., "00:01:23.456" or raw milliseconds)
                 if raw.contains(':') {
@@ -223,8 +204,7 @@ impl<'a> DataTable<'a> {
             let abs_index = start + i;
             let cells: Vec<Cell> = row
                 .iter()
-                .enumerate()
-                .map(|(_col_idx, cell)| {
+                .map(|cell| {
                     let cell_widget = Cell::from(cell.as_str());
                     // Apply right alignment for numbers (note: ratatui doesn't support cell-level alignment)
                     // We'll handle this in the CellFormatter instead
@@ -276,21 +256,17 @@ pub trait TableRenderable: std::fmt::Debug {
 
 // Query dispatch macro for rendering
 macro_rules! dispatch_query_rendering {
-    ($f:expr, $area:expr, $result:expr, $header:expr, $visible_rows:expr,
-     $table_scroll:expr, $selected_row:expr, $is_focused:expr, $query_type:expr,
+    ($f:expr, $area:expr, $result:expr, $header:expr, $view:expr, $query_type:expr,
      { $($variant:path => ($rust_type:ty, $title:literal)),* }) => {
         match $query_type {
             $(
                 $variant => {
-                    render_typed_rows::<$rust_type>(
-                        $f, $area, $result, $header, $visible_rows,
-                        $table_scroll, $selected_row, $is_focused, $title
-                    );
+                    render_typed_rows::<$rust_type>($f, $area, $result, $header, $view, $title);
                 }
             )*
             _ => {
                 // Fallback for unimplemented queries
-                let title = if $is_focused {
+                let title = if $view.is_focused {
                     format!("🔍 {} (not implemented)", $result.query_name)
                 } else {
                     format!("{} (not implemented)", $result.query_name)
@@ -300,7 +276,7 @@ macro_rules! dispatch_query_rendering {
                         Block::default()
                             .borders(Borders::ALL)
                             .title(title)
-                            .border_style(if $is_focused {
+                            .border_style(if $view.is_focused {
                                 Style::default().fg(Color::Yellow)
                             } else {
                                 Style::default().fg(Color::Gray)
@@ -327,13 +303,6 @@ macro_rules! dispatch_single_query_rendering {
                     );
                 }
             )*
-            _ => {
-                // Fallback if no metadata available
-                let para = Paragraph::new("Query type not supported")
-                    .block(Block::default().borders(Borders::ALL).title("Unsupported"))
-                    .alignment(Alignment::Center);
-                $f.render_widget(para, $area);
-            }
         }
     };
 }
@@ -343,17 +312,13 @@ macro_rules! format_query_rows {
     ($result:expr, $rust_type:ty, $specs:expr, [$($field:ident),*]) => {
         if let Some(rows) = $result.get_rows::<$rust_type>() {
             rows.iter()
-                .enumerate()
-                .map(|(_, row)| {
-                    let specs = $specs;
-                    let mut field_idx = 0;
-                    vec![$(
-                        {
-                            let formatted = CellFormatter::fmt(&specs[field_idx].kind, &row.$field.to_string());
-                            field_idx += 1;
-                            formatted
-                        }
-                    ),*]
+                .map(|row| {
+                    let values = [$(row.$field.to_string()),*];
+                    values
+                        .iter()
+                        .zip($specs.iter())
+                        .map(|(value, spec)| CellFormatter::fmt(&spec.kind, value))
+                        .collect::<Vec<String>>()
                 })
                 .collect::<Vec<Vec<String>>>()
         } else {
@@ -363,7 +328,7 @@ macro_rules! format_query_rows {
 }
 
 // Add TableRenderable implementations for the types we use
-impl TableRenderable for crate::pgutils::LockInfo {
+impl TableRenderable for pgtop_core::db::LockInfo {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.pid.to_string()),
@@ -443,7 +408,7 @@ impl TableRenderable for crate::pgutils::LockInfo {
 }
 
 // Basic TableRenderable implementations (simplified)
-impl TableRenderable for crate::pgutils::SchemaBySize {
+impl TableRenderable for pgtop_core::db::SchemaBySize {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.schema_name.as_str()),
@@ -457,7 +422,7 @@ impl TableRenderable for crate::pgutils::SchemaBySize {
     }
 }
 
-impl TableRenderable for crate::pgutils::ActiveConnections {
+impl TableRenderable for pgtop_core::db::ActiveConnections {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.datname.as_str()),
@@ -475,7 +440,7 @@ impl TableRenderable for crate::pgutils::ActiveConnections {
     }
 }
 
-impl TableRenderable for crate::pgutils::DatabaseSizes {
+impl TableRenderable for pgtop_core::db::DatabaseSizes {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.datname.as_str()),
@@ -488,7 +453,7 @@ impl TableRenderable for crate::pgutils::DatabaseSizes {
     }
 }
 
-impl TableRenderable for crate::pgutils::TableBloat {
+impl TableRenderable for pgtop_core::db::TableBloat {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.schema.as_str()),
@@ -504,7 +469,7 @@ impl TableRenderable for crate::pgutils::TableBloat {
     }
 }
 
-impl TableRenderable for crate::pgutils::LongRunningTransactions {
+impl TableRenderable for pgtop_core::db::LongRunningTransactions {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.datname.as_str()),
@@ -521,7 +486,7 @@ impl TableRenderable for crate::pgutils::LongRunningTransactions {
     }
 }
 
-impl TableRenderable for crate::pgutils::IdleInTransaction {
+impl TableRenderable for pgtop_core::db::IdleInTransaction {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.datname.as_str()),
@@ -540,7 +505,7 @@ impl TableRenderable for crate::pgutils::IdleInTransaction {
     }
 }
 
-impl TableRenderable for crate::pgutils::SlowQueries {
+impl TableRenderable for pgtop_core::db::SlowQueries {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.pid.to_string()),
@@ -558,7 +523,7 @@ impl TableRenderable for crate::pgutils::SlowQueries {
     }
 }
 
-impl TableRenderable for crate::pgutils::HighIoTables {
+impl TableRenderable for pgtop_core::db::HighIoTables {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.table.as_str()),
@@ -575,7 +540,7 @@ impl TableRenderable for crate::pgutils::HighIoTables {
     }
 }
 
-impl TableRenderable for crate::pgutils::TempFileUsage {
+impl TableRenderable for pgtop_core::db::TempFileUsage {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.datname.as_str()),
@@ -592,7 +557,7 @@ impl TableRenderable for crate::pgutils::TempFileUsage {
     }
 }
 
-impl TableRenderable for crate::pgutils::AutoVacuumStats {
+impl TableRenderable for pgtop_core::db::AutoVacuumStats {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.database_name.as_str()),
@@ -615,7 +580,7 @@ impl TableRenderable for crate::pgutils::AutoVacuumStats {
     }
 }
 
-impl TableRenderable for crate::pgutils::ConfigCheck {
+impl TableRenderable for pgtop_core::db::ConfigCheck {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.name.as_str()),
@@ -634,7 +599,7 @@ impl TableRenderable for crate::pgutils::ConfigCheck {
     }
 }
 
-impl TableRenderable for crate::pgutils::CheckpointStatsPg17 {
+impl TableRenderable for pgtop_core::db::CheckpointStatsPg17 {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.checkpoints_timed.to_string()),
@@ -651,7 +616,7 @@ impl TableRenderable for crate::pgutils::CheckpointStatsPg17 {
     }
 }
 
-impl TableRenderable for crate::pgutils::IndexBloat {
+impl TableRenderable for pgtop_core::db::IndexBloat {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.index_name.as_str()),
@@ -664,7 +629,7 @@ impl TableRenderable for crate::pgutils::IndexBloat {
     }
 }
 
-impl TableRenderable for crate::pgutils::ToastStats {
+impl TableRenderable for pgtop_core::db::ToastStats {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.schema_name.as_str()),
@@ -688,7 +653,7 @@ impl TableRenderable for crate::pgutils::ToastStats {
     }
 }
 
-impl TableRenderable for crate::pgutils::BlockingChains {
+impl TableRenderable for pgtop_core::db::BlockingChains {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.waiting_pid.to_string()),
@@ -707,7 +672,7 @@ impl TableRenderable for crate::pgutils::BlockingChains {
     }
 }
 
-impl TableRenderable for crate::pgutils::LargestTables {
+impl TableRenderable for pgtop_core::db::LargestTables {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.schema.as_str()),
@@ -724,7 +689,7 @@ impl TableRenderable for crate::pgutils::LargestTables {
     }
 }
 
-impl TableRenderable for crate::pgutils::LargestIndexes {
+impl TableRenderable for pgtop_core::db::LargestIndexes {
     fn to_cells(&self) -> Vec<Cell<'_>> {
         vec![
             Cell::from(self.schema.as_str()),
@@ -876,7 +841,7 @@ fn render_pane(f: &mut Frame<'_>, app: &App, area: Rect, pane: PanePosition) {
                 .unwrap_or("Loading...");
 
             let title = if app.focused_pane == pane {
-                format!("🔍 Loading...")
+                "🔍 Loading...".to_string()
             } else {
                 "Loading...".to_string()
             };
@@ -1067,24 +1032,24 @@ fn render_generic_table_single(
     let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
 
     dispatch_single_query_rendering!(f, area, result, header, visible_rows, selected_row, query_type, {
-        crate::query_system::PredefinedQuery::LockInfo => (crate::pgutils::LockInfo, "Lock Info"),
-        crate::query_system::PredefinedQuery::SchemaBySize => (crate::pgutils::SchemaBySize, "Schema Sizes"),
-        crate::query_system::PredefinedQuery::ActiveConnections => (crate::pgutils::ActiveConnections, "Active Connections"),
-        crate::query_system::PredefinedQuery::DatabaseSizes => (crate::pgutils::DatabaseSizes, "Database Sizes"),
-        crate::query_system::PredefinedQuery::TableBloat => (crate::pgutils::TableBloat, "Table Bloat"),
-        crate::query_system::PredefinedQuery::LongRunningTransactions => (crate::pgutils::LongRunningTransactions, "Long Running Transactions"),
-        crate::query_system::PredefinedQuery::IdleInTransaction => (crate::pgutils::IdleInTransaction, "Idle in Transaction"),
-        crate::query_system::PredefinedQuery::SlowQueries => (crate::pgutils::SlowQueries, "Slow Queries"),
-        crate::query_system::PredefinedQuery::HighIOTables => (crate::pgutils::HighIoTables, "High IO Tables"),
-        crate::query_system::PredefinedQuery::TempFileUsage => (crate::pgutils::TempFileUsage, "Temp File Usage"),
-        crate::query_system::PredefinedQuery::AutovacuumStats => (crate::pgutils::AutoVacuumStats, "Autovacuum Stats"),
-        crate::query_system::PredefinedQuery::ConfigCheck => (crate::pgutils::ConfigCheck, "Config Check"),
-        crate::query_system::PredefinedQuery::CheckpointStats => (crate::pgutils::CheckpointStatsPg17, "Checkpoint Stats"),
-        crate::query_system::PredefinedQuery::IndexBloat => (crate::pgutils::IndexBloat, "Index Bloat"),
-        crate::query_system::PredefinedQuery::ToastUsage => (crate::pgutils::ToastStats, "Toast Usage"),
-        crate::query_system::PredefinedQuery::BlockingChains => (crate::pgutils::BlockingChains, "Blocking Chains"),
-        crate::query_system::PredefinedQuery::LargestTables => (crate::pgutils::LargestTables, "Largest Tables"),
-        crate::query_system::PredefinedQuery::LargestIndexes => (crate::pgutils::LargestIndexes, "Largest Indexes")
+        crate::query_system::PredefinedQuery::LockInfo => (pgtop_core::db::LockInfo, "Lock Info"),
+        crate::query_system::PredefinedQuery::SchemaBySize => (pgtop_core::db::SchemaBySize, "Schema Sizes"),
+        crate::query_system::PredefinedQuery::ActiveConnections => (pgtop_core::db::ActiveConnections, "Active Connections"),
+        crate::query_system::PredefinedQuery::DatabaseSizes => (pgtop_core::db::DatabaseSizes, "Database Sizes"),
+        crate::query_system::PredefinedQuery::TableBloat => (pgtop_core::db::TableBloat, "Table Bloat"),
+        crate::query_system::PredefinedQuery::LongRunningTransactions => (pgtop_core::db::LongRunningTransactions, "Long Running Transactions"),
+        crate::query_system::PredefinedQuery::IdleInTransaction => (pgtop_core::db::IdleInTransaction, "Idle in Transaction"),
+        crate::query_system::PredefinedQuery::SlowQueries => (pgtop_core::db::SlowQueries, "Slow Queries"),
+        crate::query_system::PredefinedQuery::HighIOTables => (pgtop_core::db::HighIoTables, "High IO Tables"),
+        crate::query_system::PredefinedQuery::TempFileUsage => (pgtop_core::db::TempFileUsage, "Temp File Usage"),
+        crate::query_system::PredefinedQuery::AutovacuumStats => (pgtop_core::db::AutoVacuumStats, "Autovacuum Stats"),
+        crate::query_system::PredefinedQuery::ConfigCheck => (pgtop_core::db::ConfigCheck, "Config Check"),
+        crate::query_system::PredefinedQuery::CheckpointStats => (pgtop_core::db::CheckpointStatsPg17, "Checkpoint Stats"),
+        crate::query_system::PredefinedQuery::IndexBloat => (pgtop_core::db::IndexBloat, "Index Bloat"),
+        crate::query_system::PredefinedQuery::ToastUsage => (pgtop_core::db::ToastStats, "Toast Usage"),
+        crate::query_system::PredefinedQuery::BlockingChains => (pgtop_core::db::BlockingChains, "Blocking Chains"),
+        crate::query_system::PredefinedQuery::LargestTables => (pgtop_core::db::LargestTables, "Largest Tables"),
+        crate::query_system::PredefinedQuery::LargestIndexes => (pgtop_core::db::LargestIndexes, "Largest Indexes")
     });
 }
 
@@ -1154,45 +1119,45 @@ fn render_pane_table(
     let visible_rows = area.height.saturating_sub(header_and_borders).max(1) as usize;
 
     // Dispatch to render typed rows
-    render_typed_rows_for_pane(
-        f,
-        app,
-        area,
-        result,
-        query_type,
-        header,
+    let view = PaneView {
         visible_rows,
         table_scroll,
         selected_row,
         is_focused,
-    );
+    };
+    render_typed_rows_for_pane(f, area, result, query_type, header, &view);
 }
 
-fn render_typed_rows_for_pane(
-    f: &mut Frame<'_>,
-    _app: &App,
-    area: Rect,
-    result: &crate::query_system::QueryResult,
-    query_type: crate::query_system::PredefinedQuery,
-    header: Row,
+/// Where a pane's table is scrolled to, and whether it has focus.
+#[derive(Clone, Copy)]
+struct PaneView {
     visible_rows: usize,
     table_scroll: usize,
     selected_row: usize,
     is_focused: bool,
+}
+
+fn render_typed_rows_for_pane(
+    f: &mut Frame<'_>,
+    area: Rect,
+    result: &crate::query_system::QueryResult,
+    query_type: crate::query_system::PredefinedQuery,
+    header: Row,
+    view: &PaneView,
 ) {
-    dispatch_query_rendering!(f, area, result, header, visible_rows, table_scroll, selected_row, is_focused, query_type, {
-        crate::query_system::PredefinedQuery::LockInfo => (crate::pgutils::LockInfo, "Lock Info"),
-        crate::query_system::PredefinedQuery::ActiveConnections => (crate::pgutils::ActiveConnections, "Active Connections"),
-        crate::query_system::PredefinedQuery::DatabaseSizes => (crate::pgutils::DatabaseSizes, "Database Sizes"),
-        crate::query_system::PredefinedQuery::SlowQueries => (crate::pgutils::SlowQueries, "Slow Queries"),
-        crate::query_system::PredefinedQuery::LongRunningTransactions => (crate::pgutils::LongRunningTransactions, "Long Running Transactions"),
-        crate::query_system::PredefinedQuery::IdleInTransaction => (crate::pgutils::IdleInTransaction, "Idle in Transaction"),
-        crate::query_system::PredefinedQuery::HighIOTables => (crate::pgutils::HighIoTables, "High IO Tables"),
-        crate::query_system::PredefinedQuery::CheckpointStats => (crate::pgutils::CheckpointStatsPg17, "Checkpoint Stats"),
-        crate::query_system::PredefinedQuery::AutovacuumStats => (crate::pgutils::AutoVacuumStats, "Autovacuum Stats"),
-        crate::query_system::PredefinedQuery::BlockingChains => (crate::pgutils::BlockingChains, "Blocking Chains"),
-        crate::query_system::PredefinedQuery::LargestTables => (crate::pgutils::LargestTables, "Largest Tables"),
-        crate::query_system::PredefinedQuery::LargestIndexes => (crate::pgutils::LargestIndexes, "Largest Indexes")
+    dispatch_query_rendering!(f, area, result, header, view, query_type, {
+        crate::query_system::PredefinedQuery::LockInfo => (pgtop_core::db::LockInfo, "Lock Info"),
+        crate::query_system::PredefinedQuery::ActiveConnections => (pgtop_core::db::ActiveConnections, "Active Connections"),
+        crate::query_system::PredefinedQuery::DatabaseSizes => (pgtop_core::db::DatabaseSizes, "Database Sizes"),
+        crate::query_system::PredefinedQuery::SlowQueries => (pgtop_core::db::SlowQueries, "Slow Queries"),
+        crate::query_system::PredefinedQuery::LongRunningTransactions => (pgtop_core::db::LongRunningTransactions, "Long Running Transactions"),
+        crate::query_system::PredefinedQuery::IdleInTransaction => (pgtop_core::db::IdleInTransaction, "Idle in Transaction"),
+        crate::query_system::PredefinedQuery::HighIOTables => (pgtop_core::db::HighIoTables, "High IO Tables"),
+        crate::query_system::PredefinedQuery::CheckpointStats => (pgtop_core::db::CheckpointStatsPg17, "Checkpoint Stats"),
+        crate::query_system::PredefinedQuery::AutovacuumStats => (pgtop_core::db::AutoVacuumStats, "Autovacuum Stats"),
+        crate::query_system::PredefinedQuery::BlockingChains => (pgtop_core::db::BlockingChains, "Blocking Chains"),
+        crate::query_system::PredefinedQuery::LargestTables => (pgtop_core::db::LargestTables, "Largest Tables"),
+        crate::query_system::PredefinedQuery::LargestIndexes => (pgtop_core::db::LargestIndexes, "Largest Indexes")
     });
 }
 
@@ -1201,12 +1166,15 @@ fn render_typed_rows<T: TableRenderable + Clone + 'static>(
     area: Rect,
     result: &crate::query_system::QueryResult,
     header: Row,
-    visible_rows: usize,
-    table_scroll: usize,
-    selected_row: usize,
-    is_focused: bool,
+    view: &PaneView,
     title: &str,
 ) {
+    let PaneView {
+        visible_rows,
+        table_scroll,
+        selected_row,
+        is_focused,
+    } = *view;
     if let Some(rows) = result.get_rows::<T>() {
         let start = table_scroll.min(rows.len().saturating_sub(visible_rows));
         let end = (start + visible_rows).min(rows.len());
@@ -1546,7 +1514,7 @@ fn render_modern_table(
         crate::query_system::PredefinedQuery::LockInfo => {
             format_query_rows!(
                 result,
-                crate::pgutils::LockInfo,
+                pgtop_core::db::LockInfo,
                 specs,
                 [pid, age, usename, query, mode, locktype, granted]
             )
@@ -1554,7 +1522,7 @@ fn render_modern_table(
         crate::query_system::PredefinedQuery::SchemaBySize => {
             format_query_rows!(
                 result,
-                crate::pgutils::SchemaBySize,
+                pgtop_core::db::SchemaBySize,
                 specs,
                 [schema_name, total_size, total_size_bytes]
             )
@@ -1562,7 +1530,7 @@ fn render_modern_table(
         crate::query_system::PredefinedQuery::ActiveConnections => {
             format_query_rows!(
                 result,
-                crate::pgutils::ActiveConnections,
+                pgtop_core::db::ActiveConnections,
                 specs,
                 [
                     datname,
@@ -1578,7 +1546,7 @@ fn render_modern_table(
         crate::query_system::PredefinedQuery::DatabaseSizes => {
             format_query_rows!(
                 result,
-                crate::pgutils::DatabaseSizes,
+                pgtop_core::db::DatabaseSizes,
                 specs,
                 [datname, size_bytes]
             )
@@ -1603,15 +1571,15 @@ fn get_column_specs_for_query(
     query_type: crate::query_system::PredefinedQuery,
 ) -> &'static [ColumnSpec] {
     match query_type {
-        crate::query_system::PredefinedQuery::LockInfo => crate::pgutils::LockInfo::column_specs(),
+        crate::query_system::PredefinedQuery::LockInfo => pgtop_core::db::LockInfo::column_specs(),
         crate::query_system::PredefinedQuery::SchemaBySize => {
-            crate::pgutils::SchemaBySize::column_specs()
+            pgtop_core::db::SchemaBySize::column_specs()
         }
         crate::query_system::PredefinedQuery::ActiveConnections => {
-            crate::pgutils::ActiveConnections::column_specs()
+            pgtop_core::db::ActiveConnections::column_specs()
         }
         crate::query_system::PredefinedQuery::DatabaseSizes => {
-            crate::pgutils::DatabaseSizes::column_specs()
+            pgtop_core::db::DatabaseSizes::column_specs()
         }
         // For other queries without column specs, use simplified rendering
         _ => &[],

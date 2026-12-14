@@ -1,22 +1,19 @@
-use crate::pgutils::DbClient;
 use crate::query_system::{PredefinedQuery, QueryInfo, QueryRegistry, QueryResult, QueryUpdate};
 use crossterm::event::KeyCode;
+use pgtop_core::db::DbClient;
 use rust_decimal::prelude::*;
 use std::collections::HashMap;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 // Macro to reduce query registration boilerplate
 macro_rules! register_queries {
-    ($registry:expr, [$(($variant:ident, $name:literal, $loading:literal, $search:expr, $select:expr, $widths:expr, $method:ident)),*]) => {
+    ($registry:expr, [$(($variant:ident, $name:literal, $loading:literal, $method:ident)),*]) => {
         $(
             $registry.register(
                 PredefinedQuery::$variant,
                 QueryInfo {
                     name: $name,
                     loading_message: $loading,
-                    supports_search: $search,
-                    supports_selection: $select,
-                    column_widths: $widths,
                 },
                 |client| async move {
                     client.$method().await.map_err(|e| format!("Query error: {}", e).into())
@@ -86,12 +83,11 @@ pub struct ConnectionInfo {
     pub database: String,
     pub user: String,
     pub version: Option<String>,
-    pub tps: Option<f64>,             // Transactions per second
-    pub qps: Option<f64>,             // Rows per second (from tup_returned)
-    pub cache_hit_ratio: Option<f64>, // Cache hit percentage
-    pub wal_mb_per_sec: Option<f64>,  // WAL MB/s
-    pub db_size_mb: Option<f64>,      // Database size in MB
-    pub total_connections: Option<i32>, // Total connections
+    pub tps: Option<f64>,                     // Transactions per second
+    pub qps: Option<f64>,                     // Rows per second (from tup_returned)
+    pub cache_hit_ratio: Option<f64>,         // Cache hit percentage
+    pub db_size_mb: Option<f64>,              // Database size in MB
+    pub total_connections: Option<i32>,       // Total connections
     pub replication_lag_seconds: Option<i32>, // Replication lag for replicas
 }
 
@@ -106,7 +102,6 @@ impl Default for ConnectionInfo {
             tps: None,
             qps: None,
             cache_hit_ratio: None,
-            wal_mb_per_sec: None,
             db_size_mb: None,
             total_connections: None,
             replication_lag_seconds: None,
@@ -235,14 +230,14 @@ pub struct App<'a> {
     // Track ticks for periodic query refresh
     pub query_refresh_counter: u32,
     // Configurable timing settings
-    pub timing_config: crate::remote::TimingConfig,
+    pub timing_config: pgtop_core::config::TimingConfig,
 }
 
 impl<'a> App<'a> {
     pub fn new(
         title: &'a str,
         dbclient: DbClient,
-        remote_config: &crate::remote::RemoteConfig,
+        remote_config: &pgtop_core::config::RemoteConfig,
     ) -> App<'a> {
         let connection_info = ConnectionInfo {
             host: remote_config.host.clone(),
@@ -253,7 +248,6 @@ impl<'a> App<'a> {
             tps: None,
             qps: None,
             cache_hit_ratio: None,
-            wal_mb_per_sec: None,
             db_size_mb: None,
             total_connections: None,
             replication_lag_seconds: None,
@@ -302,166 +296,107 @@ impl<'a> App<'a> {
         register_queries!(
             registry,
             [
-                (
-                    LockInfo,
-                    "Lock Info",
-                    "Loading lock info...",
-                    false,
-                    true,
-                    vec![16; 7],
-                    lock_info
-                ),
+                (LockInfo, "Lock Info", "Loading lock info...", lock_info),
                 (
                     SchemaBySize,
                     "Schema Sizes",
                     "Loading schema sizes...",
-                    false,
-                    true,
-                    vec![20, 15, 20],
                     schema_by_size
                 ),
                 (
                     ActiveConnections,
                     "Active Connections",
                     "Loading active connections...",
-                    true,
-                    true,
-                    vec![16; 7],
                     active_connections
                 ),
                 (
                     DatabaseSizes,
                     "Database Sizes",
                     "Loading database sizes...",
-                    false,
-                    false,
-                    vec![20, 15],
                     database_sizes
                 ),
                 (
                     TableBloat,
                     "Table Bloat",
                     "Loading table bloat...",
-                    false,
-                    true,
-                    vec![15, 20, 15, 15, 12],
                     table_bloat
                 ),
                 (
                     LongRunningTransactions,
                     "Long Running Transactions",
                     "Loading long running transactions...",
-                    false,
-                    true,
-                    vec![12, 8, 12, 10, 12, 20],
                     long_running_transactions
                 ),
                 (
                     IdleInTransaction,
                     "Idle in Transaction",
                     "Loading idle in transaction...",
-                    false,
-                    true,
-                    vec![12, 8, 12, 15, 15, 10, 20, 30],
                     idle_in_transaction
                 ),
                 (
                     SlowQueries,
                     "Slow Queries",
                     "Loading slow queries...",
-                    true,
-                    true,
-                    vec![8, 12, 12, 10, 20, 15, 30],
                     slow_queries
                 ),
                 (
                     HighIOTables,
                     "High IO Tables",
                     "Loading high IO tables...",
-                    false,
-                    true,
-                    vec![15, 20, 12, 12, 12, 12],
                     high_io_tables
                 ),
                 (
                     TempFileUsage,
                     "Temp File Usage",
                     "Loading temp file usage...",
-                    false,
-                    true,
-                    vec![15, 20, 12, 12, 12],
                     temp_file_usage
                 ),
                 (
                     AutovacuumStats,
                     "Autovacuum Stats",
                     "Loading autovacuum stats...",
-                    false,
-                    true,
-                    vec![15, 20, 12, 15, 15, 15],
                     auto_vacuum_stats
                 ),
                 (
                     ConfigCheck,
                     "Config Check",
                     "Loading config check...",
-                    false,
-                    true,
-                    vec![25, 15, 30],
                     config_check
                 ),
                 (
                     CheckpointStats,
                     "Checkpoint Stats",
                     "Loading checkpoint stats...",
-                    false,
-                    false,
-                    vec![15, 15, 15, 15, 15, 15],
                     checkpoint_stats_pg17
                 ),
                 (
                     IndexBloat,
                     "Index Bloat",
                     "Loading index bloat...",
-                    false,
-                    true,
-                    vec![15, 20, 20, 12, 12, 12],
                     index_bloat
                 ),
                 (
                     ToastUsage,
                     "Toast Usage",
                     "Loading toast usage...",
-                    false,
-                    true,
-                    vec![15, 20, 12, 12, 12, 15],
                     toast_stats
                 ),
                 (
                     BlockingChains,
                     "Blocking Chains",
                     "Loading blocking chains...",
-                    false,
-                    true,
-                    vec![12, 15, 15, 15, 12, 15, 15, 30],
                     blocking_chains
                 ),
                 (
                     LargestTables,
                     "Largest Tables",
                     "Loading largest tables...",
-                    false,
-                    true,
-                    vec![15, 20, 15, 15, 15, 15],
                     largest_tables
                 ),
                 (
                     LargestIndexes,
                     "Largest Indexes",
                     "Loading largest indexes...",
-                    false,
-                    true,
-                    vec![15, 20, 15, 20],
                     largest_indexes
                 )
             ]
@@ -816,12 +751,12 @@ impl<'a> App<'a> {
         &self,
         remote_name: &str,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let mut config = crate::remote::load_config()?;
+        let mut config = pgtop_core::config::load_config()?;
 
         // Find and update the remote with the current timing settings
         if let Some(remote) = config.remotes.iter_mut().find(|r| r.name == remote_name) {
             remote.timing = self.timing_config.clone();
-            crate::remote::save_config(&config)?;
+            pgtop_core::config::save_config(&config)?;
         }
 
         Ok(())
@@ -881,11 +816,12 @@ impl<'a> App<'a> {
 
                         // Update cache hit ratio (convert Decimal to f64)
                         connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
-                        
+
                         // Update new metrics
                         connection_info.db_size_mb = stats.db_size_mb.to_f64();
                         connection_info.total_connections = Some(stats.active_connections);
-                        connection_info.replication_lag_seconds = Some(stats.replication_lag_seconds);
+                        connection_info.replication_lag_seconds =
+                            Some(stats.replication_lag_seconds);
 
                         // Calculate TPS (Transactions Per Second)
                         if let (Some(current_epoch), Some(stats_reset_epoch)) = (
@@ -950,23 +886,8 @@ impl<'a> App<'a> {
         }
     }
 
-    // Method to fetch and update connection info (PostgreSQL version, etc.)
+    // Fetch the top bar's connection info (PostgreSQL version, live stats).
     pub async fn update_connection_info(&mut self) {
-        // Try to get PostgreSQL version
-        if let Ok(client) = self.dbclient.pool.get().await {
-            if let Ok(rows) = client.query("SELECT version()", &[]).await {
-                if let Some(row) = rows.first() {
-                    if let Ok(version_str) = row.try_get::<_, String>(0) {
-                        // Extract just the version number (e.g., "PostgreSQL 15.4" -> "15.4")
-                        if let Some(version_part) = version_str.split_whitespace().nth(1) {
-                            self.connection_info.version = Some(version_part.to_string());
-                        }
-                    }
-                }
-            }
-        }
-
-        // Get live statistics for the top bar
         self.update_live_stats().await;
     }
 
@@ -983,11 +904,12 @@ impl<'a> App<'a> {
 
                     // Update cache hit ratio (convert Decimal to f64)
                     self.connection_info.cache_hit_ratio = stats.cache_hit_ratio.to_f64();
-                    
+
                     // Update new metrics
                     self.connection_info.db_size_mb = stats.db_size_mb.to_f64();
                     self.connection_info.total_connections = Some(stats.active_connections);
-                    self.connection_info.replication_lag_seconds = Some(stats.replication_lag_seconds);
+                    self.connection_info.replication_lag_seconds =
+                        Some(stats.replication_lag_seconds);
 
                     // Calculate TPS (Transactions Per Second)
                     if let (Some(current_epoch), Some(stats_reset_epoch)) = (

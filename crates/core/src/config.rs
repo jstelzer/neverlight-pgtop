@@ -1,13 +1,12 @@
 use dirs_next::config_dir;
 use keyring::Entry;
-use rpassword::read_password;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
 const CONFIG_FILE: &str = "pgtop/config.json";
-const KEYRING_PREFIX: &str = "pgtop:";
+pub(crate) const KEYRING_PREFIX: &str = "pgtop:";
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Config {
@@ -125,48 +124,4 @@ pub fn remove_remote(name: &str) -> io::Result<()> {
 pub fn list_remotes() -> io::Result<Vec<RemoteConfig>> {
     let config = load_config()?;
     Ok(config.remotes)
-}
-
-/// Attempts to retrieve the password for a remote, prompting and storing in keyring if not found.
-pub fn get_or_prompt_password(rcfg: &RemoteConfig) -> io::Result<String> {
-    match &rcfg.password {
-        PasswordConfig::Plaintext { value } => Ok(value.clone()),
-        PasswordConfig::Keyring {
-            keyring_service,
-            keyring_name,
-        } => {
-            // Prefer namespaced entry, fallback to legacy, then prompt and store namespaced.
-            let ns_name = format!("{}{}", KEYRING_PREFIX, keyring_name);
-            let ns_entry = Entry::new(keyring_service, &ns_name)
-                .map_err(|e| io::Error::other(format!("keyring error: {e}")))?;
-
-            match ns_entry.get_password() {
-                Ok(password) => Ok(password),
-                Err(_) => {
-                    // Legacy lookup
-                    match Entry::new(keyring_service, keyring_name)
-                        .map_err(|e| io::Error::other(format!("keyring error: {e}")))?
-                        .get_password()
-                    {
-                        Ok(password) => {
-                            // Migrate to namespaced entry
-                            let _ = ns_entry.set_password(&password);
-                            Ok(password)
-                        }
-                        Err(_) => {
-                            // Prompt and store in namespaced entry
-                            eprint!("Password for remote '{}': ", rcfg.name);
-                            io::stdout().flush()?;
-                            let password = read_password()
-                                .map_err(|e| io::Error::other(format!("prompt error: {e}")))?;
-                            ns_entry
-                                .set_password(&password)
-                                .map_err(|e| io::Error::other(format!("keyring set error: {e}")))?;
-                            Ok(password)
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
