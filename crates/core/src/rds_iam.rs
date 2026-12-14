@@ -50,10 +50,22 @@ struct Minted {
     reuse_until: SystemTime,
 }
 
+/// What to tell the user when the credentials run out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refresh {
+    /// The profile's credentials come from IAM Identity Center (its own
+    /// settings or its `source_profile` chain's): `aws sso login`.
+    Sso(String),
+    /// Some other profile (`credential_process`, an assumed role, keys).
+    Profile(String),
+    /// No profile in the files: the environment or an instance role.
+    Chain,
+}
+
 /// The tokens for one remote, shared by every connection its pool opens.
 pub struct IamTokens {
     target: Target,
-    profile: Option<String>,
+    refresh: Refresh,
     credentials: SharedCredentialsProvider,
     clock: Arc<dyn Clock>,
     minted: tokio::sync::Mutex<Option<Minted>>,
@@ -79,6 +91,7 @@ impl IamTokens {
             }
             loader = loader.profile_name(profile);
         }
+        let refresh = refresh_for(profile, &aws_files());
         let sdk = loader.load().await;
         let Some(credentials) = sdk.credentials_provider() else {
             return Err(CredentialError::new(
@@ -102,7 +115,7 @@ impl IamTokens {
         };
         Ok(IamTokens::new(
             target,
-            profile,
+            refresh,
             credentials,
             Arc::new(SystemClock),
         ))
@@ -110,13 +123,13 @@ impl IamTokens {
 
     pub fn new(
         target: Target,
-        profile: Option<&str>,
+        refresh: Refresh,
         credentials: SharedCredentialsProvider,
         clock: Arc<dyn Clock>,
     ) -> IamTokens {
         IamTokens {
             target,
-            profile: profile.map(str::to_string),
+            refresh,
             credentials,
             clock,
             minted: tokio::sync::Mutex::new(None),
@@ -159,54 +172,129 @@ impl IamTokens {
     }
 
     fn no_credentials(&self, e: &(dyn std::error::Error + 'static)) -> CredentialError {
-        let login = match &self.profile {
-            Some(profile) => format!("aws sso login --profile {profile}"),
-            None => "aws sso login".to_string(),
+        let what = match &self.refresh {
+            Refresh::Sso(profile) => {
+                format!("AWS credentials expired or missing: aws sso login --profile {profile}")
+            }
+            Refresh::Profile(profile) => {
+                format!("AWS credentials for profile {profile} expired or missing: refresh them")
+            }
+            Refresh::Chain => "no AWS credentials from the environment or instance role".into(),
         };
         CredentialError::new(format!(
-            "AWS credentials expired or missing: {login} ({})",
+            "{what}; pgtop picks new ones up by itself ({})",
             crate::db::describe(e)
         ))
     }
 }
 
-/// The profiles in the AWS config and credentials files (`AWS_CONFIG_FILE`,
+/// The AWS config and credentials files' text (`AWS_CONFIG_FILE`,
 /// `AWS_SHARED_CREDENTIALS_FILE`, else `~/.aws/config` and
-/// `~/.aws/credentials`), for completion. Reads only section names.
-pub fn profile_names() -> Vec<String> {
+/// `~/.aws/credentials`); a missing one is empty.
+pub struct AwsFiles {
+    pub config: String,
+    pub credentials: String,
+}
+
+fn aws_files() -> AwsFiles {
     let home = dirs::home_dir().unwrap_or_default();
-    let file = |var: &str, default: &str| {
-        std::env::var_os(var)
+    let read = |var: &str, default: &str| {
+        let path = std::env::var_os(var)
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| home.join(".aws").join(default))
+            .unwrap_or_else(|| home.join(".aws").join(default));
+        std::fs::read_to_string(path).unwrap_or_default()
     };
-    let config = std::fs::read_to_string(file("AWS_CONFIG_FILE", "config")).unwrap_or_default();
-    let credentials = std::fs::read_to_string(file("AWS_SHARED_CREDENTIALS_FILE", "credentials"))
-        .unwrap_or_default();
-    let mut names = profiles_in(&config, Some("profile"));
-    names.extend(profiles_in(&credentials, None));
+    AwsFiles {
+        config: read("AWS_CONFIG_FILE", "config"),
+        credentials: read("AWS_SHARED_CREDENTIALS_FILE", "credentials"),
+    }
+}
+
+/// The profiles in the AWS files, for completion and to check a name.
+pub fn profile_names() -> Vec<String> {
+    let files = aws_files();
+    let mut names: Vec<String> = profiles_in(&files.config, Some("profile"))
+        .into_iter()
+        .chain(profiles_in(&files.credentials, None))
+        .map(|(name, _)| name)
+        .collect();
     names.sort();
     names.dedup();
     names
 }
 
-/// Section names that are profiles: `[default]` and `[<prefix> name]` in
-/// the config file, `[name]` in the credentials file.
-fn profiles_in(text: &str, prefix: Option<&str>) -> Vec<String> {
-    text.lines()
-        .filter_map(|line| {
-            let section = line.trim().strip_prefix('[')?.strip_suffix(']')?.trim();
+/// How `profile`'s credentials are renewed (`AWS_PROFILE`, else `default`,
+/// when none is given): SSO if it or a profile in its `source_profile`
+/// chain uses IAM Identity Center.
+pub fn refresh_for(profile: Option<&str>, files: &AwsFiles) -> Refresh {
+    let env_profile = std::env::var("AWS_PROFILE").ok();
+    let named = profile.or(env_profile.as_deref());
+    let config = profiles_in(&files.config, Some("profile"));
+    let in_files = |name: &str| {
+        config.iter().any(|(n, _)| n == name)
+            || profiles_in(&files.credentials, None)
+                .iter()
+                .any(|(n, _)| n == name)
+    };
+    let start = named.unwrap_or("default");
+    if !in_files(start) {
+        return match named {
+            Some(name) => Refresh::Profile(name.to_string()),
+            None => Refresh::Chain,
+        };
+    }
+    let mut current = start.to_string();
+    for _ in 0..8 {
+        let Some((_, keys)) = config.iter().find(|(n, _)| *n == current) else {
+            break;
+        };
+        if keys
+            .iter()
+            .any(|(k, _)| k == "sso_session" || k == "sso_start_url")
+        {
+            return Refresh::Sso(start.to_string());
+        }
+        let Some((_, source)) = keys.iter().find(|(k, _)| k == "source_profile") else {
+            break;
+        };
+        current = source.clone();
+    }
+    Refresh::Profile(start.to_string())
+}
+
+type Section = (String, Vec<(String, String)>);
+
+/// The profile sections and their `key = value`s: `[default]` and
+/// `[<prefix> name]` in the config file, `[name]` in the credentials file.
+fn profiles_in(text: &str, prefix: Option<&str>) -> Vec<Section> {
+    let mut sections: Vec<Section> = Vec::new();
+    let mut in_profile = false;
+    for line in text.lines() {
+        let line = line.trim();
+        if let Some(header) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+            let header = header.trim();
             let name = match prefix {
-                Some(_) if section == "default" => section,
-                Some(prefix) => section
-                    .strip_prefix(prefix)?
-                    .strip_prefix(char::is_whitespace)?
-                    .trim(),
-                None => section,
+                Some(_) if header == "default" => Some(header),
+                Some(prefix) => header
+                    .strip_prefix(prefix)
+                    .and_then(|h| h.strip_prefix(char::is_whitespace))
+                    .map(str::trim),
+                None => Some(header),
             };
-            (!name.is_empty()).then(|| name.to_string())
-        })
-        .collect()
+            in_profile = name.is_some_and(|n| !n.is_empty());
+            if let Some(name) = name.filter(|n| !n.is_empty()) {
+                sections.push((name.to_string(), Vec::new()));
+            }
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if in_profile && let Some((_, keys)) = sections.last_mut() {
+            keys.push((key.trim().to_string(), value.trim().to_string()));
+        }
+    }
+    sections
 }
 
 /// The region in an RDS endpoint (`<name>.<id>.<region>.rds.amazonaws.com`,

@@ -161,7 +161,9 @@ tokens `aws-sdk-rds` 1.169.0 made from the same keys and time, including an
 upper-case host and a user that needs encoding. A token is reused for 10
 minutes of its 15, and not within 2 minutes of its credentials' expiry
 (fake clock). When the credential chain fails, nothing is cached: the error
-says `aws sso login --profile <p>` and the next connection asks again; the
+says how to renew the credentials (`aws sso login --profile <p>` only for a
+profile that uses SSO, itself or through `source_profile`; `refresh_for`)
+and the next connection asks again; the
 TUI shows it in the top bar until a sample works. `rds-iam` below
 `sslmode=verify-full` is refused when the remote is added and when the pool
 is built: `require` encrypts without checking the certificate, and would
