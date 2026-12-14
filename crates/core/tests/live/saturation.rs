@@ -250,14 +250,16 @@ async fn maintenance_progress_shows_an_index_build_waiting_for_writers() {
     assert!(row.phase.starts_with("waiting for"), "{row:#?}");
 }
 
-/// The top bar's rates (#31) are differences between two top_bar_info
+/// The top bar's rates (#31) are differences between two top bar
 /// samples: its counters must move with the work the server does. A write
 /// on another session shows as more transactions and more WAL.
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn top_bar_counters_move_with_writes() {
     let db = pgtop();
-    let before = db.top_bar_info().await.expect("top bar").remove(0);
+    let before = db.top_bar_sample().await.expect("top bar");
+    assert!(!before.aurora, "stock Postgres");
+    let wal = |sample: &pgtop_core::top_bar::TopBarSample| sample.wal_bytes.expect("a WAL counter");
     let writer = setup_session().await;
     let table = unique("pgtop_rates");
     writer
@@ -270,23 +272,44 @@ async fn top_bar_counters_move_with_writes() {
         .expect("write");
     writer.batch_execute("SELECT 1").await.expect("flush");
     let after = eventually("the write in the top bar's counters", || async {
-        let now = db.top_bar_info().await.expect("top bar").remove(0);
-        let moved =
-            now.total_transactions > before.total_transactions && now.wal_bytes > before.wal_bytes;
+        let now = db.top_bar_sample().await.expect("top bar");
+        let moved = now.info.total_transactions > before.info.total_transactions
+            && wal(&now) > wal(&before);
         moved.then_some(now)
     })
     .await;
     assert!(
-        after.current_epoch > before.current_epoch,
+        after.info.current_epoch > before.info.current_epoch,
         "the server clock moved"
     );
-    let written = after.wal_bytes - before.wal_bytes;
-    assert!(
-        written > 100_000.into(),
-        "20000 rows wrote {written} bytes of WAL"
-    );
+    let written = wal(&after) - wal(&before);
+    assert!(written > 100_000, "20000 rows wrote {written} bytes of WAL");
     writer
         .batch_execute(&format!("DROP TABLE {table}"))
         .await
         .expect("drop");
+}
+
+/// Aurora (`aurora_version()` resolves) refuses `pg_stat_get_wal()`: the
+/// top bar sample doesn't ask it, and has no WAL counter, the rest intact.
+/// Faked here with a function of that name.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn on_aurora_the_top_bar_skips_wal() {
+    let admin = setup_session().await;
+    admin
+        .batch_execute(
+            "CREATE FUNCTION public.aurora_version() RETURNS text LANGUAGE sql AS $$SELECT '17.11'$$",
+        )
+        .await
+        .expect("fake aurora_version()");
+    let sample = pgtop().top_bar_sample().await;
+    admin
+        .batch_execute("DROP FUNCTION public.aurora_version()")
+        .await
+        .expect("drop it");
+    let sample = sample.expect("top bar on Aurora");
+    assert!(sample.aurora);
+    assert_eq!(sample.wal_bytes, None);
+    assert!(sample.info.total_transactions > 0);
 }

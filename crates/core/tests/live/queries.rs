@@ -70,6 +70,7 @@ async fn run_every_query(db: &DbClient) -> (Vec<&'static str>, Vec<String>) {
         io_stats,
         toast_stats,
         top_bar_info,
+        top_bar_sample,
         config_check,
         schema_by_size,
         blocking_chains,

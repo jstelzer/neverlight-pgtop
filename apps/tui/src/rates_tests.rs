@@ -1,6 +1,7 @@
 use super::*;
 use crate::app::App;
 use crate::render_tests::{app_with, remote};
+use pgtop_core::top_bar::TopBarSample;
 use std::time::Duration;
 
 #[test]
@@ -112,8 +113,8 @@ fn rates_read_well() {
     assert_eq!(format_bytes_rate(3.0 * 1024.0 * 1024.0), "3.00 MB/s");
 }
 
-pub(crate) fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> pgtop_core::db::TopBarInfo {
-    pgtop_core::db::TopBarInfo {
+pub(crate) fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> TopBarSample {
+    let info = pgtop_core::db::TopBarInfo {
         pg_version: "PostgreSQL 18.1".to_string(),
         cache_hit_ratio: 99.into(),
         active_connections: 3,
@@ -125,9 +126,27 @@ pub(crate) fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> pgtop_co
         stats_reset_epoch: 0.into(),
         current_epoch: epoch.into(),
         replication_lag_seconds: None,
-        wal_bytes: wal.into(),
         ssl: true,
+    };
+    TopBarSample {
+        info,
+        wal_bytes: Some(wal),
+        aurora: false,
     }
+}
+
+#[test]
+fn without_a_wal_counter_there_is_no_wal_rate_and_the_rest_still_is() {
+    let mut info = crate::state::ConnectionInfo::default();
+    let aurora = |epoch, xacts| TopBarSample {
+        wal_bytes: None,
+        aurora: true,
+        ..top_bar(epoch, xacts, 0, 0)
+    };
+    crate::jobs::apply_top_bar(&mut info, &aurora(1000, 100));
+    crate::jobs::apply_top_bar(&mut info, &aurora(1010, 200));
+    assert_eq!(info.tps, Some(10.0));
+    assert_eq!(info.wal_per_s, None);
 }
 
 #[test]

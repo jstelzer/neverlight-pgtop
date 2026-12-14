@@ -7,6 +7,7 @@
 
 use crate::credentials::Password;
 use std::error::Error;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio_postgres::CancelToken;
 
@@ -87,6 +88,9 @@ pub struct DbClient {
     pub pool: Pool,
     tls: TlsConfig,
     limits_via: Resolution,
+    /// Whether the server is Aurora: asked once, on the first top bar
+    /// sample (top_bar.rs).
+    pub(crate) aurora: Arc<OnceLock<bool>>,
 }
 
 pub use crate::connect::session_options;
@@ -121,6 +125,7 @@ impl DbClient {
             pool,
             tls: remote.tls.clone(),
             limits_via,
+            aurora: Arc::new(OnceLock::new()),
         })
     }
 

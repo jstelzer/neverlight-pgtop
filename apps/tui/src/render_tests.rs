@@ -225,7 +225,7 @@ fn a_plaintext_session_is_marked_in_the_top_bar() {
     let mut sample = crate::rates::tests::top_bar(1000, 0, 0, 0);
     crate::jobs::apply_top_bar(&mut app.connection_info, &sample);
     assert!(!top_line(&mut app).contains("PLAINTEXT"));
-    sample.ssl = false;
+    sample.info.ssl = false;
     crate::jobs::apply_top_bar(&mut app.connection_info, &sample);
     assert!(top_line(&mut app).contains("PLAINTEXT"));
 }
@@ -242,6 +242,6 @@ fn a_failed_top_bar_sample_says_why_until_one_works() {
         "{line}"
     );
     let sample = crate::rates::tests::top_bar(1000, 0, 0, 0);
-    crate::jobs::apply_top_bar_sample(&mut app.connection_info, &Ok(vec![sample]));
+    crate::jobs::apply_top_bar_sample(&mut app.connection_info, &Ok(sample));
     assert!(!top_line(&mut app).contains("AWS"));
 }
