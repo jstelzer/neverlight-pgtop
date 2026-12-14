@@ -1,6 +1,7 @@
-# Pinned Rust toolchain for the workspace. rustup reads this for every cargo
-# invocation (shell, rust-analyzer, CI). Bump deliberately: a new stable can
-# bring clippy lints that fail `-D warnings`.
+# The newest stable Rust, pinned. rustup reads this for every cargo
+# invocation (shell, rust-analyzer, CI). Bump it with `rust-version` in the
+# root Cargo.toml when a new stable ships; a new stable can bring clippy lints
+# that fail `-D warnings`.
 [toolchain]
 channel = "1.100.1"
 components = ["clippy", "rustfmt"]

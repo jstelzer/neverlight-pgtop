@@ -15,7 +15,7 @@ SELECT
   p.heap_blks_vacuumed,
   p.index_vacuum_count,
   p.num_dead_item_ids        AS dead_item_ids,   
-  a.backend_start,
+  a.backend_start::text      AS backend_start,
   EXTRACT(EPOCH FROM (now() - a.backend_start))::bigint as backend_age
 FROM pg_stat_progress_vacuum AS p
 JOIN pg_stat_activity       AS a ON a.pid = p.pid
@@ -93,10 +93,10 @@ SELECT
   t.toast_index_bytes::bigint                         AS toast_index_bytes,
   s.n_live_tup::bigint                                AS toast_live_tuples,
   s.n_dead_tup::bigint                                AS toast_dead_tuples,
-  s.last_autovacuum,
-  s.last_vacuum,
-  s.last_analyze,
-  s.last_autoanalyze
+  COALESCE(s.last_autovacuum::text, 'never')  AS last_autovacuum,
+  COALESCE(s.last_vacuum::text, 'never')      AS last_vacuum,
+  COALESCE(s.last_analyze::text, 'never')     AS last_analyze,
+  COALESCE(s.last_autoanalyze::text, 'never') AS last_autoanalyze
 FROM toast t
 LEFT JOIN tstats s USING (toast_oid)
 ORDER BY toast_total_bytes DESC NULLS LAST, t.schema_name, t.table_name;

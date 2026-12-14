@@ -3,7 +3,7 @@ use crossterm::event::KeyCode;
 use pgtop_core::db::DbClient;
 use rust_decimal::prelude::*;
 use std::collections::HashMap;
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 // Macro to reduce query registration boilerplate
 macro_rules! register_queries {
@@ -655,11 +655,7 @@ impl<'a> App<'a> {
             }
             KeyCode::End => {
                 handle_navigation!(self, |_current: usize, len: usize| {
-                    if len > 0 {
-                        len - 1
-                    } else {
-                        0
-                    }
+                    if len > 0 { len - 1 } else { 0 }
                 });
             }
             // Pane navigation
@@ -890,7 +886,7 @@ impl<'a> App<'a> {
         self.update_live_stats().await;
     }
 
-    // Method to update live statistics for the top bar using clorinde-generated query
+    // Method to update live statistics for the top bar using cornucopia-generated query
     pub async fn update_live_stats(&mut self) {
         // Use the new top_bar_info query via DbClient
         match self.dbclient.top_bar_info().await {

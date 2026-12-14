@@ -12,7 +12,7 @@ check: file-size check-architecture fmt clippy test
 # Fail on a tracked .rs file over 500 lines (docs/code-conventions.md).
 # Files already over when the check arrived are exempt at their size that
 # day: they may shrink, not grow, and come off the list in the change that
-# splits them. The generated crates/queries is clorinde's, not ours.
+# splits them. The generated crates/queries is cornucopia's, not ours.
 file-size:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -42,7 +42,7 @@ file-size:
             }'
 
 # crates/queries is generated: formatting it would only make it differ from
-# what clorinde writes (`just check-queries`).
+# what cornucopia writes (`just check-queries`).
 fmt:
     cargo fmt -p pgtop -p pgtop-core -- --check
 
@@ -65,7 +65,7 @@ test:
 # - SQL: the TUI runs none; queries live in queries/*.sql and run through
 #   pgtop-core.
 # - Lint suppressions: no #[allow(...)] or #[expect(...)] but the listed
-#   exceptions (docs/code-conventions.md). The generated crate is clorinde's.
+#   exceptions (docs/code-conventions.md). The generated crate is cornucopia's.
 check-architecture:
     #!/usr/bin/env bash
     set -uo pipefail
@@ -127,24 +127,21 @@ check-architecture:
 check-security:
     cargo deny --locked check
 
-# The Postgres clorinde generates against: the oldest supported major, by
-# digest, so codegen doesn't move under us.
-codegen_image := "docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9"
-
 # Regenerate crates/queries from queries/*.sql (needs Docker). Commit the
-# result. clorinde replaces the whole directory, so the crate's deny.toml
-# (ours, not generated) is put back afterwards.
+# result. cornucopia.toml sets the destination and the digest-pinned Postgres
+# it generates against. cornucopia replaces the whole directory, so the
+# crate's deny.toml (ours, not generated) is put back afterwards.
 queries:
     #!/usr/bin/env bash
     set -euo pipefail
     keep=$(mktemp)
     trap 'rm -f "$keep"' EXIT
     cp crates/queries/deny.toml "$keep"
-    clorinde schema schema.sql --container-image "{{codegen_image}}"
+    cornucopia schema schema.sql
     cp "$keep" crates/queries/deny.toml
     echo "regenerated crates/queries: commit it with the queries/*.sql change"
 
-# crates/queries is what clorinde makes from queries/*.sql, byte for byte
+# crates/queries is what cornucopia makes from queries/*.sql, byte for byte
 # (needs Docker). The generated crate is committed so a query change shows in
 # its PR as Rust; this fails when someone edits one without the other.
 check-queries:
@@ -152,9 +149,9 @@ check-queries:
     set -euo pipefail
     dir=$(mktemp -d)
     trap 'rm -rf "$dir"' EXIT
-    clorinde schema schema.sql --container-image "{{codegen_image}}" -d "$dir/queries"
+    cornucopia schema schema.sql -d "$dir/queries"
     if ! diff -r -x deny.toml "$dir/queries" crates/queries; then
-        echo "crates/queries differs from what clorinde generates from queries/*.sql (above): run \`just queries\` and commit the result" >&2
+        echo "crates/queries differs from what cornucopia generates from queries/*.sql (above): run \`just queries\` and commit the result" >&2
         exit 1
     fi
     echo "crates/queries matches queries/*.sql"

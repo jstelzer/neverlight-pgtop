@@ -4,7 +4,7 @@ mod password;
 mod query_system;
 mod ui;
 use clap::Parser;
-use pgtop_core::config::{add_remote, list_remotes, remove_remote, PasswordConfig, RemoteConfig};
+use pgtop_core::config::{PasswordConfig, RemoteConfig, add_remote, list_remotes, remove_remote};
 use std::error::Error;
 
 async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn Error>> {

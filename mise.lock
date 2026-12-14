@@ -19,10 +19,10 @@ checksum_source = "mise-versions"
 url = "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-aarch64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/EmbarkStudios/cargo-deny/releases/assets/826475150"
 
-[[tools."cargo:clorinde"]]
-version = "2.0.0"
-backend = "cargo:clorinde"
-specifiers = ["2.0.0"]
+[[tools."cargo:cornucopia"]]
+version = "1.0.1"
+backend = "cargo:cornucopia"
+specifiers = ["1.0.1"]
 
 [[tools.jq]]
 version = "1.8.2"

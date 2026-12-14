@@ -73,13 +73,6 @@ jobs:
       - name: Install Rust toolchain
         run: rustup toolchain install && rustup target add ${{ matrix.targets }} && rustc --version
 
-      - name: Install Linux build dependencies
-        if: matrix.kind != 'mac-universal'
-        run: |
-          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | sudo xargs -0r rm -f
-          sudo apt-get update
-          sudo apt-get install -y libdbus-1-dev pkg-config musl-tools
-
       - name: Build Linux
         if: matrix.kind != 'mac-universal'
         run: cargo build --release --locked -p pgtop --target ${{ matrix.targets }}

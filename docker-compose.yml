@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:17.4
+    # Same Postgres as codegen (cornucopia.toml), by digest. A 17.x patch
+    # bump keeps .pg_data usable; a new major needs a dump and restore.
+    image: docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     container_name: postgres
     environment:
       - POSTGRES_USER=postgres

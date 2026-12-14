@@ -22,6 +22,6 @@ deny = [
     { crate = "tokio-postgres", wrappers = ["pgtop-core", "pgtop-queries", "deadpool-postgres", "postgres"], reason = "every database call goes through pgtop-core, so session settings and safety limits are applied in one place (docs/architecture.md)" },
     { crate = "deadpool-postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
     { crate = "postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
-    { crate = "keyring", wrappers = ["pgtop-core"], reason = "credential storage belongs to pgtop-core (docs/architecture.md)" },
-    { crate = "dirs-next", wrappers = ["pgtop-core"], reason = "config storage belongs to pgtop-core (docs/architecture.md)" },
+    { crate = "keyring-core", wrappers = ["pgtop-core", "apple-native-keyring-store", "zbus-secret-service-keyring-store"], reason = "credential storage belongs to pgtop-core (docs/architecture.md)" },
+    { crate = "dirs", wrappers = ["pgtop-core"], reason = "config storage belongs to pgtop-core (docs/architecture.md)" },
 ]

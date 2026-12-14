@@ -1,0 +1,7 @@
+# Resolve every dependency to its newest version, whatever rust-version it
+# declares. The toolchain is pinned to the newest stable (rust-toolchain.toml),
+# but resolver 3 resolves for the lowest rust-version in the workspace, and the
+# generated crates/queries carries cornucopia's fixed 1.85: that held 19 crates
+# back, one with an advisory (ctutils, RUSTSEC-2026-0385).
+[resolver]
+incompatible-rust-versions = "allow"

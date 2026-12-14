@@ -1,5 +1,4 @@
-use dirs_next::config_dir;
-use keyring::Entry;
+use dirs::config_dir;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{self, Write};
@@ -93,24 +92,8 @@ pub fn add_remote(new_remote: RemoteConfig) -> io::Result<()> {
 
 pub fn remove_remote(name: &str) -> io::Result<()> {
     let mut config = load_config()?;
-    // Find the remote to remove (if any)
     if let Some(to_remove) = config.remotes.iter().find(|r| r.name == name) {
-        // If the password backend is keyring, remove from keyring
-        if let PasswordConfig::Keyring {
-            keyring_service,
-            keyring_name,
-        } = &to_remove.password
-        {
-            // Delete namespaced entry first
-            let ns_name = format!("{}{}", KEYRING_PREFIX, keyring_name);
-            if let Ok(entry) = Entry::new(keyring_service, &ns_name) {
-                let _ = entry.delete_credential();
-            }
-            // Then legacy entry for backward compatibility
-            if let Ok(entry) = Entry::new(keyring_service, keyring_name) {
-                let _ = entry.delete_credential();
-            }
-        }
+        crate::credentials::delete_password(to_remove)?;
     }
     let before = config.remotes.len();
     config.remotes.retain(|r| r.name != name);

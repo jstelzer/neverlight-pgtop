@@ -142,7 +142,7 @@ Specialized analysis queries accessed via modal:
 Requires [rustup](https://rustup.rs), [mise](https://mise.jdx.dev) and Docker.
 
 ```bash
-mise install   # just, jq, cargo-deny, clorinde: pinned in mise.lock
+mise install   # just, jq, cargo-deny, cornucopia: pinned in mise.lock
 just all       # what CI runs
 ```
 
@@ -152,7 +152,7 @@ enforce, and the code conventions are in [CLAUDE.md](CLAUDE.md),
 [docs/code-conventions.md](docs/code-conventions.md).
 
 Built with Rust, [Ratatui](https://ratatui.rs), Tokio, and
-[clorinde](https://github.com/halcyonnouveau/clorinde), which generates
+[cornucopia](https://github.com/cornucopia-rs/cornucopia), which generates
 typed Rust (`crates/queries`) from the SQL in `queries/`.
 
 ## Shout outs

@@ -1,4 +1,4 @@
-// This file was generated with `clorinde`. Do not modify.
+// This file was generated with `cornucopia`. Do not modify.
 
 use crate::types::FieldMetadata;
 #[derive(Debug, Clone, PartialEq)]
@@ -51,7 +51,7 @@ pub struct AutoVacuumStats {
     pub heap_blks_vacuumed: i64,
     pub index_vacuum_count: i64,
     pub dead_item_ids: i64,
-    pub backend_start: chrono::DateTime<chrono::FixedOffset>,
+    pub backend_start: String,
     pub backend_age: i64,
 }
 pub struct AutoVacuumStatsBorrowed<'a> {
@@ -65,7 +65,7 @@ pub struct AutoVacuumStatsBorrowed<'a> {
     pub heap_blks_vacuumed: i64,
     pub index_vacuum_count: i64,
     pub dead_item_ids: i64,
-    pub backend_start: chrono::DateTime<chrono::FixedOffset>,
+    pub backend_start: &'a str,
     pub backend_age: i64,
 }
 impl<'a> From<AutoVacuumStatsBorrowed<'a>> for AutoVacuumStats {
@@ -96,7 +96,7 @@ impl<'a> From<AutoVacuumStatsBorrowed<'a>> for AutoVacuumStats {
             heap_blks_vacuumed,
             index_vacuum_count,
             dead_item_ids,
-            backend_start,
+            backend_start: backend_start.into(),
             backend_age,
         }
     }
@@ -156,8 +156,8 @@ impl AutoVacuumStats {
             },
             FieldMetadata {
                 name: "backend_start",
-                rust_type: "chrono::DateTime<chrono::FixedOffset>",
-                pg_type: "pg_catalog.timestamptz",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
             },
             FieldMetadata {
                 name: "backend_age",
@@ -261,10 +261,10 @@ pub struct ToastStats {
     pub toast_index_bytes: i64,
     pub toast_live_tuples: i64,
     pub toast_dead_tuples: i64,
-    pub last_autovacuum: chrono::DateTime<chrono::FixedOffset>,
-    pub last_vacuum: chrono::DateTime<chrono::FixedOffset>,
-    pub last_analyze: chrono::DateTime<chrono::FixedOffset>,
-    pub last_autoanalyze: chrono::DateTime<chrono::FixedOffset>,
+    pub last_autovacuum: String,
+    pub last_vacuum: String,
+    pub last_analyze: String,
+    pub last_autoanalyze: String,
 }
 pub struct ToastStatsBorrowed<'a> {
     pub schema_name: &'a str,
@@ -276,10 +276,10 @@ pub struct ToastStatsBorrowed<'a> {
     pub toast_index_bytes: i64,
     pub toast_live_tuples: i64,
     pub toast_dead_tuples: i64,
-    pub last_autovacuum: chrono::DateTime<chrono::FixedOffset>,
-    pub last_vacuum: chrono::DateTime<chrono::FixedOffset>,
-    pub last_analyze: chrono::DateTime<chrono::FixedOffset>,
-    pub last_autoanalyze: chrono::DateTime<chrono::FixedOffset>,
+    pub last_autovacuum: &'a str,
+    pub last_vacuum: &'a str,
+    pub last_analyze: &'a str,
+    pub last_autoanalyze: &'a str,
 }
 impl<'a> From<ToastStatsBorrowed<'a>> for ToastStats {
     fn from(
@@ -309,10 +309,10 @@ impl<'a> From<ToastStatsBorrowed<'a>> for ToastStats {
             toast_index_bytes,
             toast_live_tuples,
             toast_dead_tuples,
-            last_autovacuum,
-            last_vacuum,
-            last_analyze,
-            last_autoanalyze,
+            last_autovacuum: last_autovacuum.into(),
+            last_vacuum: last_vacuum.into(),
+            last_analyze: last_analyze.into(),
+            last_autoanalyze: last_autoanalyze.into(),
         }
     }
 }
@@ -366,23 +366,23 @@ impl ToastStats {
             },
             FieldMetadata {
                 name: "last_autovacuum",
-                rust_type: "chrono::DateTime<chrono::FixedOffset>",
-                pg_type: "pg_catalog.timestamptz",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
             },
             FieldMetadata {
                 name: "last_vacuum",
-                rust_type: "chrono::DateTime<chrono::FixedOffset>",
-                pg_type: "pg_catalog.timestamptz",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
             },
             FieldMetadata {
                 name: "last_analyze",
-                rust_type: "chrono::DateTime<chrono::FixedOffset>",
-                pg_type: "pg_catalog.timestamptz",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
             },
             FieldMetadata {
                 name: "last_autoanalyze",
-                rust_type: "chrono::DateTime<chrono::FixedOffset>",
-                pg_type: "pg_catalog.timestamptz",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
             },
         ]
     }
@@ -1167,7 +1167,7 @@ impl DatabaseSizesStmt {
 pub struct AutoVacuumStatsStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn auto_vacuum_stats() -> AutoVacuumStatsStmt {
     AutoVacuumStatsStmt(
-        "SELECT a.datname::text            AS database_name, n.nspname::text            AS schema_name, c.relname::text            AS table_name, p.pid, p.phase, p.heap_blks_total, p.heap_blks_scanned, p.heap_blks_vacuumed, p.index_vacuum_count, p.num_dead_item_ids        AS dead_item_ids, a.backend_start, EXTRACT(EPOCH FROM (now() - a.backend_start))::bigint as backend_age FROM pg_stat_progress_vacuum AS p JOIN pg_stat_activity       AS a ON a.pid = p.pid JOIN pg_class               AS c ON c.oid = p.relid JOIN pg_namespace           AS n ON n.oid = c.relnamespace WHERE a.backend_type LIKE 'autovacuum%' ORDER BY a.datname::text, n.nspname::text, c.relname::text",
+        "SELECT a.datname::text            AS database_name, n.nspname::text            AS schema_name, c.relname::text            AS table_name, p.pid, p.phase, p.heap_blks_total, p.heap_blks_scanned, p.heap_blks_vacuumed, p.index_vacuum_count, p.num_dead_item_ids        AS dead_item_ids, a.backend_start::text      AS backend_start, EXTRACT(EPOCH FROM (now() - a.backend_start))::bigint as backend_age FROM pg_stat_progress_vacuum AS p JOIN pg_stat_activity       AS a ON a.pid = p.pid JOIN pg_class               AS c ON c.oid = p.relid JOIN pg_namespace           AS n ON n.oid = c.relnamespace WHERE a.backend_type LIKE 'autovacuum%' ORDER BY a.datname::text, n.nspname::text, c.relname::text",
         None,
     )
 }
@@ -1287,7 +1287,7 @@ impl IndexBloatStmt {
 pub struct ToastStatsStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn toast_stats() -> ToastStatsStmt {
     ToastStatsStmt(
-        "WITH base AS ( SELECT n.nspname::text AS schema_name, c.relname::text AS table_name, c.oid           AS table_oid, c.reltoastrelid AS toast_oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND c.reltoastrelid <> 0 ), toast AS ( SELECT b.schema_name, b.table_name, b.table_oid, b.toast_oid, tn.nspname::text  AS toast_schema, tc.relname::text  AS toast_table_name, pg_relation_size(b.toast_oid) AS toast_table_bytes, pg_indexes_size(b.toast_oid)  AS toast_index_bytes FROM base b JOIN pg_class tc      ON tc.oid = b.toast_oid JOIN pg_namespace tn  ON tn.oid = tc.relnamespace ), tstats AS ( SELECT relid            AS toast_oid, n_live_tup, n_dead_tup, last_autovacuum, last_vacuum, last_analyze, last_autoanalyze FROM pg_stat_all_tables ) SELECT t.schema_name, t.table_name, t.toast_schema, t.toast_table_name, (t.toast_table_bytes + t.toast_index_bytes)::bigint AS toast_total_bytes, t.toast_table_bytes::bigint                         AS toast_table_bytes, t.toast_index_bytes::bigint                         AS toast_index_bytes, s.n_live_tup::bigint                                AS toast_live_tuples, s.n_dead_tup::bigint                                AS toast_dead_tuples, s.last_autovacuum, s.last_vacuum, s.last_analyze, s.last_autoanalyze FROM toast t LEFT JOIN tstats s USING (toast_oid) ORDER BY toast_total_bytes DESC NULLS LAST, t.schema_name, t.table_name",
+        "WITH base AS ( SELECT n.nspname::text AS schema_name, c.relname::text AS table_name, c.oid           AS table_oid, c.reltoastrelid AS toast_oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND c.reltoastrelid <> 0 ), toast AS ( SELECT b.schema_name, b.table_name, b.table_oid, b.toast_oid, tn.nspname::text  AS toast_schema, tc.relname::text  AS toast_table_name, pg_relation_size(b.toast_oid) AS toast_table_bytes, pg_indexes_size(b.toast_oid)  AS toast_index_bytes FROM base b JOIN pg_class tc      ON tc.oid = b.toast_oid JOIN pg_namespace tn  ON tn.oid = tc.relnamespace ), tstats AS ( SELECT relid            AS toast_oid, n_live_tup, n_dead_tup, last_autovacuum, last_vacuum, last_analyze, last_autoanalyze FROM pg_stat_all_tables ) SELECT t.schema_name, t.table_name, t.toast_schema, t.toast_table_name, (t.toast_table_bytes + t.toast_index_bytes)::bigint AS toast_total_bytes, t.toast_table_bytes::bigint                         AS toast_table_bytes, t.toast_index_bytes::bigint                         AS toast_index_bytes, s.n_live_tup::bigint                                AS toast_live_tuples, s.n_dead_tup::bigint                                AS toast_dead_tuples, COALESCE(s.last_autovacuum::text, 'never')  AS last_autovacuum, COALESCE(s.last_vacuum::text, 'never')      AS last_vacuum, COALESCE(s.last_analyze::text, 'never')     AS last_analyze, COALESCE(s.last_autoanalyze::text, 'never') AS last_autoanalyze FROM toast t LEFT JOIN tstats s USING (toast_oid) ORDER BY toast_total_bytes DESC NULLS LAST, t.schema_name, t.table_name",
         None,
     )
 }

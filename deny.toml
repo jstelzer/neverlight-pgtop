@@ -27,14 +27,7 @@ feature-depth = 1
 version = 2
 yanked = "deny"
 unsound = "all"
-ignore = [
-    # chrono marked unmaintained, with no safe upgrade. clorinde's generated
-    # crates/queries depends on it for timestamp columns, and so do
-    # tokio-postgres/postgres-types (with-chrono-0_4). An unmaintained
-    # notice, not a vulnerability. Remove once clorinde can generate
-    # another time crate (jiff, time) and the queries crate moves to it.
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; required by clorinde-generated queries and postgres-types, no replacement in the generator yet" },
-]
+ignore = []
 
 # pgtop ships as an MIT binary: everything linked in must allow that.
 [licenses]
@@ -44,11 +37,11 @@ allow = [
     "MIT",
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
-    "BSD-2-Clause",
-    "BSD-3-Clause",
-    "ISC",
     "Zlib",
     "Unicode-3.0",
+    # File-level copyleft: MPL-2.0 files stay MPL, the rest of the binary
+    # doesn't. option-ext, via dirs.
+    "MPL-2.0",
 ]
 
 [licenses.private]

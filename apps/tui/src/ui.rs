@@ -2,11 +2,11 @@ use crate::app::{App, PanePosition};
 use crate::query_system::PredefinedQuery;
 use pgtop_queries::types::FieldMetadata;
 use ratatui::{
+    Frame,
     layout::{Alignment, Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Cell, Paragraph, Row, Table, Tabs},
-    Frame,
 };
 
 // Column specification system as described in TODO.md
@@ -570,7 +570,7 @@ impl TableRenderable for pgtop_core::db::AutoVacuumStats {
             Cell::from(self.heap_blks_vacuumed.to_string()),
             Cell::from(self.index_vacuum_count.to_string()),
             Cell::from(self.dead_item_ids.to_string()),
-            Cell::from(self.backend_start.to_rfc3339()),
+            Cell::from(self.backend_start.as_str()),
             Cell::from(self.backend_age.to_string()),
         ]
     }
@@ -641,10 +641,10 @@ impl TableRenderable for pgtop_core::db::ToastStats {
             Cell::from(self.toast_index_bytes.to_string()),
             Cell::from(self.toast_live_tuples.to_string()),
             Cell::from(self.toast_dead_tuples.to_string()),
-            Cell::from(self.last_autovacuum.to_rfc3339()),
-            Cell::from(self.last_vacuum.to_rfc3339()),
-            Cell::from(self.last_analyze.to_rfc3339()),
-            Cell::from(self.last_autoanalyze.to_rfc3339()),
+            Cell::from(self.last_autovacuum.as_str()),
+            Cell::from(self.last_vacuum.as_str()),
+            Cell::from(self.last_analyze.as_str()),
+            Cell::from(self.last_autoanalyze.as_str()),
         ]
     }
 

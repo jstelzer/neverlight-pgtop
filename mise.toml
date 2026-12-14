@@ -17,6 +17,6 @@ jq = "1.8.2"
 # check-security`, deny.toml).
 cargo-deny = "0.22.3"
 
-# clorinde: generates crates/queries from queries/*.sql (`just queries`,
+# cornucopia: generates crates/queries from queries/*.sql (`just queries`,
 # `just check-queries`). Built from crates.io with its lockfile.
-"cargo:clorinde" = "2.0.0"
+"cargo:cornucopia" = "1.0.1"
