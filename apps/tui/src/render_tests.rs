@@ -20,6 +20,7 @@ pub(crate) fn remote() -> RemoteConfig {
         tls: TlsConfig::default(),
         limits: SessionLimits::default(),
         limits_via: pgtop_core::config::LimitsVia::default(),
+        auth: pgtop_core::config::Auth::default(),
         timing: TimingConfig::default(),
         layout: None,
     }
@@ -38,7 +39,11 @@ fn layout(name: &str) -> Layout {
 }
 
 pub(crate) fn app_with(remote: &RemoteConfig, name: &str) -> App<'static> {
-    let client = DbClient::new(remote, "unused").expect("pool");
+    let client = DbClient::new(
+        remote,
+        pgtop_core::credentials::Password::Fixed("unused".into()),
+    )
+    .expect("pool");
     App::new("render test", client, remote, layout(name))
 }
 

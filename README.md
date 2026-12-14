@@ -196,8 +196,16 @@ expected. For a hard guarantee, connect
 as a role that can't write, such as one granted only `pg_monitor`.
 
 ### Passwords and config
-Passwords live in the system keyring (Keychain on macOS, the Secret Service
-on Linux) or come from `PGPASSWORD`; never in the config file.
+A remote's password comes from its `auth` source (`--auth` on `remote add`),
+never from the config file:
+- `keyring` (default): `PGPASSWORD` if set, else the system keyring
+  (Keychain on macOS, the Secret Service on Linux), asked for once and kept
+  there.
+- `env`: `PGPASSWORD`, which must be set.
+- `command`: a shell command that prints the password (`--password-command
+  'vault read -field=password secret/db'`), run for each new connection.
+  Its output is never shown or stored; when it fails, pgtop shows its
+  stderr.
 
 The config file is private to you (directory 0700, file 0600):
 - `~/.config/pgtop/config.json` on Linux and macOS (`$XDG_CONFIG_HOME/pgtop/config.json` if that is set)

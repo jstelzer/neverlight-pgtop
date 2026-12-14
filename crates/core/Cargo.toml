@@ -23,7 +23,8 @@ serde_json.workspace = true
 tokio-postgres = { workspace = true, features = ["runtime"] }
 tokio-postgres-rustls.workspace = true
 # The runner spawns runs and collects them over a channel.
-tokio = { workspace = true, features = ["rt", "sync"] }
+tokio = { workspace = true, features = ["rt", "sync", "process", "time", "io-util"] }
+deadpool.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

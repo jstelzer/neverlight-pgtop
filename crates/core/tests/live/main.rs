@@ -7,6 +7,7 @@
 
 mod activity;
 mod common;
+mod credentials;
 mod health;
 mod pooler;
 mod queries;

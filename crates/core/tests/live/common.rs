@@ -2,6 +2,7 @@
 //! superuser session for setting up conditions.
 
 use pgtop_core::config::{RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig};
+use pgtop_core::credentials::Password;
 use pgtop_core::db::DbClient;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -24,6 +25,7 @@ pub fn remote(host: &str, tls: TlsConfig, limits: SessionLimits) -> RemoteConfig
         tls,
         limits,
         limits_via: pgtop_core::config::LimitsVia::default(),
+        auth: pgtop_core::config::Auth::default(),
         timing: TimingConfig::default(),
         layout: None,
     }
@@ -44,7 +46,7 @@ pub fn test_ca() -> TlsConfig {
 }
 
 pub fn client(remote: &RemoteConfig) -> DbClient {
-    DbClient::new(remote, &env("PGTOP_LIVE_PASSWORD")).expect("pool")
+    DbClient::new(remote, Password::Fixed(env("PGTOP_LIVE_PASSWORD"))).expect("pool")
 }
 
 pub fn sql_state(e: &tokio_postgres::Error) -> Option<&SqlState> {

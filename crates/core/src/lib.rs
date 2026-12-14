@@ -12,4 +12,5 @@ pub mod layout_edit;
 pub mod rates;
 pub mod runner;
 pub mod scheduler;
+mod session_client;
 mod tls;
