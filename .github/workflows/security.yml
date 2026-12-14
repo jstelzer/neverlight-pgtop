@@ -2,6 +2,8 @@ name: Security
 
 # Dependency checks (deny.toml): RustSec advisories, licenses, bans and
 # sources. Weekly too, since an advisory can land without a code change.
+# No GitHub dependency review: on a private repo it needs a Code Security
+# license, and cargo deny already fails on any advisory in the tree.
 
 on:
   push:
@@ -39,16 +41,3 @@ jobs:
           version: 2026.12.6
 
       - run: just check-security
-
-  # On PRs: flag a dependency change that brings in a known vulnerability,
-  # in the PR itself. Licenses are deny.toml's job (the deny job above).
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with:
-          fail-on-severity: low
-          license-check: false

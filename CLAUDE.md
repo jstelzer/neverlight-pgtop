@@ -86,8 +86,9 @@ just release-gate v0.1.0
 - `.github/workflows/linux.yml` (pushes to master, PRs): `just all`, and
   `just check-queries` as its own job.
 - `.github/workflows/security.yml` (pushes, PRs, weekly): `just
-  check-security`; on PRs, GitHub's dependency review. `deny.toml` is the
-  policy: every exception in it carries its reason.
+  check-security`. `deny.toml` is the policy: every exception in it carries
+  its reason. No GitHub dependency review: the repo is private, where that
+  needs a Code Security license, and cargo deny covers advisories.
 - `.github/workflows/release.yml` (`v*.*.*` tags): first job is
   `dist/release-gate.sh`: the tagged commit must be on master with every
   check master's ruleset requires passed. Then builds (Linux gnu/musl, macOS

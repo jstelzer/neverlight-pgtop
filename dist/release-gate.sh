@@ -5,8 +5,8 @@
 #
 # Passes when REF's commit is on master and every check master's ruleset requires
 # finished on that commit with success. A required check that GitHub skipped
-# there also passes: Dependency review runs on PRs only, so it's skipped on
-# master's own runs. A check missing, still running or failed fails the gate.
+# there also passes (a PR-only check is skipped on master's own runs). A
+# check missing, still running or failed fails the gate.
 #
 # release.yml runs it before building, in place of running `just all`
 # again: master only takes PRs whose required checks passed, and its pushes run
