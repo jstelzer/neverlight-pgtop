@@ -53,8 +53,17 @@ opened in one place, where their safety settings live.
   check unless listed in the recipe's exceptions, each with its reason. There
   are none. The generated crate is cornucopia's and exempt.
 - **File size.** No `.rs` file over 500 lines (`just file-size`). `app.rs`
-  and `ui.rs` predate the rule: they're exempt at their size when it arrived
-  and may only shrink.
+  and `ui.rs` predate the rule: they're exempt at their current size and
+  may only shrink.
+
+**One catalog of queries.** `apps/tui/src/catalog.rs` names every query
+the TUI shows once: variant, row type, display name, `DbClient` method and
+the row's fields. Results become display strings when they arrive, so
+rendering has no per-query code. Its tests (`just test`) check each entry's
+fields are its generated row's columns in order, that every tab pane and
+every Queries-modal entry draws its query's name, header and rows
+(ratatui's `TestBackend`), and that every catalog query is reachable from a
+tab or the modal.
 
 **Generated code matches its source.** `just check-queries` (CI's
 `just check-queries` job) regenerates `crates/queries` from `queries/*.sql`

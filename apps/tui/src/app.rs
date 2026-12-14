@@ -1,27 +1,9 @@
-use crate::query_system::{PredefinedQuery, QueryInfo, QueryRegistry, QueryResult, QueryUpdate};
+use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult, QueryUpdate};
 use crossterm::event::KeyCode;
 use pgtop_core::db::DbClient;
 use rust_decimal::prelude::*;
 use std::collections::HashMap;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
-
-// Macro to reduce query registration boilerplate
-macro_rules! register_queries {
-    ($registry:expr, [$(($variant:ident, $name:literal, $loading:literal, $method:ident)),*]) => {
-        $(
-            $registry.register(
-                PredefinedQuery::$variant,
-                QueryInfo {
-                    name: $name,
-                    loading_message: $loading,
-                },
-                |client| async move {
-                    client.$method().await.map_err(|e| format!("Query error: {}", e).into())
-                },
-            );
-        )*
-    };
-}
 
 // Macro for updating pane state
 macro_rules! update_pane_state {
@@ -59,19 +41,6 @@ macro_rules! timing_adjusters {
                 self.$counter = 0;
             }
         )*
-    };
-}
-
-// Macro to implement query name mapping
-macro_rules! impl_query_names {
-    ($(($variant:ident, $name:literal)),*) => {
-        impl PredefinedQueryExt for PredefinedQuery {
-            fn name(&self) -> &'static str {
-                match self {
-                    $(PredefinedQuery::$variant => $name),*
-                }
-            }
-        }
     };
 }
 
@@ -263,8 +232,7 @@ impl<'a> App<'a> {
         let (tx, rx) = unbounded_channel();
         let mut registry = QueryRegistry::new();
 
-        // Register the LockInfo query as proof-of-concept
-        Self::register_queries(&mut registry);
+        crate::catalog::register_all(&mut registry);
 
         App {
             title,
@@ -290,117 +258,6 @@ impl<'a> App<'a> {
             query_refresh_counter: 0,
             timing_config: remote_config.timing.clone(),
         }
-    }
-
-    fn register_queries(registry: &mut QueryRegistry) {
-        register_queries!(
-            registry,
-            [
-                (LockInfo, "Lock Info", "Loading lock info...", lock_info),
-                (
-                    SchemaBySize,
-                    "Schema Sizes",
-                    "Loading schema sizes...",
-                    schema_by_size
-                ),
-                (
-                    ActiveConnections,
-                    "Active Connections",
-                    "Loading active connections...",
-                    active_connections
-                ),
-                (
-                    DatabaseSizes,
-                    "Database Sizes",
-                    "Loading database sizes...",
-                    database_sizes
-                ),
-                (
-                    TableBloat,
-                    "Table Bloat",
-                    "Loading table bloat...",
-                    table_bloat
-                ),
-                (
-                    LongRunningTransactions,
-                    "Long Running Transactions",
-                    "Loading long running transactions...",
-                    long_running_transactions
-                ),
-                (
-                    IdleInTransaction,
-                    "Idle in Transaction",
-                    "Loading idle in transaction...",
-                    idle_in_transaction
-                ),
-                (
-                    SlowQueries,
-                    "Slow Queries",
-                    "Loading slow queries...",
-                    slow_queries
-                ),
-                (
-                    HighIOTables,
-                    "High IO Tables",
-                    "Loading high IO tables...",
-                    high_io_tables
-                ),
-                (
-                    TempFileUsage,
-                    "Temp File Usage",
-                    "Loading temp file usage...",
-                    temp_file_usage
-                ),
-                (
-                    AutovacuumStats,
-                    "Autovacuum Stats",
-                    "Loading autovacuum stats...",
-                    auto_vacuum_stats
-                ),
-                (
-                    ConfigCheck,
-                    "Config Check",
-                    "Loading config check...",
-                    config_check
-                ),
-                (
-                    CheckpointStats,
-                    "Checkpoint Stats",
-                    "Loading checkpoint stats...",
-                    checkpoint_stats_pg17
-                ),
-                (
-                    IndexBloat,
-                    "Index Bloat",
-                    "Loading index bloat...",
-                    index_bloat
-                ),
-                (
-                    ToastUsage,
-                    "Toast Usage",
-                    "Loading toast usage...",
-                    toast_stats
-                ),
-                (
-                    BlockingChains,
-                    "Blocking Chains",
-                    "Loading blocking chains...",
-                    blocking_chains
-                ),
-                (
-                    LargestTables,
-                    "Largest Tables",
-                    "Loading largest tables...",
-                    largest_tables
-                ),
-                (
-                    LargestIndexes,
-                    "Largest Indexes",
-                    "Loading largest indexes...",
-                    largest_indexes
-                )
-            ]
-        );
     }
 
     // Get the query for a specific pane in the current tab
@@ -467,10 +324,7 @@ impl<'a> App<'a> {
                     }
                 }
                 QueryUpdate::Error(query_type, error) => {
-                    let result = QueryResult::error(error, {
-                        use PredefinedQueryExt;
-                        query_type.name().to_string()
-                    });
+                    let result = QueryResult::error(error, query_type.name().to_string());
                     self.query_results.insert(query_type, result);
                     // Clear the running task if it matches
                     if self.current_query_task == Some(query_type) {
@@ -937,29 +791,3 @@ impl<'a> App<'a> {
         }
     }
 }
-
-// Extension trait to add name method to PredefinedQuery
-trait PredefinedQueryExt {
-    fn name(&self) -> &'static str;
-}
-
-impl_query_names!(
-    (ActiveConnections, "Active Connections"),
-    (LockInfo, "Lock Info"),
-    (DatabaseSizes, "Database Sizes"),
-    (SlowQueries, "Slow Queries"),
-    (LongRunningTransactions, "Long Running Transactions"),
-    (IdleInTransaction, "Idle in Transaction"),
-    (HighIOTables, "High IO Tables"),
-    (CheckpointStats, "Checkpoint Stats"),
-    (AutovacuumStats, "Autovacuum Stats"),
-    (TableBloat, "Table Bloat"),
-    (IndexBloat, "Index Bloat"),
-    (ToastUsage, "Toast Usage"),
-    (TempFileUsage, "Temp File Usage"),
-    (ConfigCheck, "Config Check"),
-    (SchemaBySize, "Schema By Size"),
-    (BlockingChains, "Blocking Chains"),
-    (LargestTables, "Largest Tables"),
-    (LargestIndexes, "Largest Indexes")
-);

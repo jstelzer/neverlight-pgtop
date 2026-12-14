@@ -22,6 +22,7 @@ crates/
   core/                 pgtop-core: headless engine (remotes/config, credentials, DB client)
 apps/
   tui/                  pgtop: ratatui terminal client (the binary)
+    src/catalog.rs      every query the TUI shows, one entry each
 ```
 
 Dependency flow: `queries -> core -> tui`. The TUI reaches the database and
