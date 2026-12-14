@@ -3,3 +3,4 @@
 .envrc
 flamegraph.svg
 .pg_data
+mise.local.toml

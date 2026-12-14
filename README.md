@@ -67,14 +67,15 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | 
 ## Installation
 
 ```bash
-# Clone and build
-git clone https://github.com/your-repo/pgtop.git
-cd pgtop
-cargo build --release
+git clone https://github.com/jstelzer/pg-top.git
+cd pg-top
+cargo build --release --locked -p pgtop
 
-# Run
 ./target/release/pgtop monitor mydb
 ```
+
+Release binaries (Linux glibc/musl, macOS universal) are on the GitHub
+releases page, with build provenance: `gh attestation verify FILE -R jstelzer/pg-top`.
 
 ## Configuration
 
@@ -138,11 +139,21 @@ Specialized analysis queries accessed via modal:
 
 ## Development
 
-Built with:
-- **Rust** - Core application
-- **Ratatui** - Terminal UI framework
-- **Tokio** - Async runtime
-- **Clorinde** - SQL query code generation
+Requires [rustup](https://rustup.rs), [mise](https://mise.jdx.dev) and Docker.
+
+```bash
+mise install   # just, jq, cargo-deny, clorinde: pinned in mise.lock
+just all       # what CI runs
+```
+
+`rust-toolchain.toml` pins Rust. The layout, the invariants the checks
+enforce, and the code conventions are in [CLAUDE.md](CLAUDE.md),
+[docs/architecture.md](docs/architecture.md) and
+[docs/code-conventions.md](docs/code-conventions.md).
+
+Built with Rust, [Ratatui](https://ratatui.rs), Tokio, and
+[clorinde](https://github.com/halcyonnouveau/clorinde), which generates
+typed Rust (`crates/queries`) from the SQL in `queries/`.
 
 ## Shout outs
 

@@ -1,0 +1,27 @@
+# Architecture rules for pgtop (the terminal UI).
+# `just check-architecture` runs `cargo deny check bans` with this file on this
+# crate's manifest, so the graph is this crate's own dependency tree, not the
+# workspace's. Each ban's reason names the rule it enforces
+# (docs/architecture.md); a failure shows it with the path that pulled the
+# crate in. Licenses, advisories and sources are the root deny.toml's.
+
+[graph]
+all-features = true
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+
+[bans]
+multiple-versions = "allow"
+# `wrappers` names the only crates allowed to depend on the banned crate
+# directly: anything else that does, this crate included, fails.
+deny = [
+    { crate = "tokio-postgres", wrappers = ["pgtop-core", "pgtop-queries", "deadpool-postgres", "postgres"], reason = "every database call goes through pgtop-core, so session settings and safety limits are applied in one place (docs/architecture.md)" },
+    { crate = "deadpool-postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
+    { crate = "postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
+    { crate = "keyring", wrappers = ["pgtop-core"], reason = "credential storage belongs to pgtop-core (docs/architecture.md)" },
+    { crate = "dirs-next", wrappers = ["pgtop-core"], reason = "config storage belongs to pgtop-core (docs/architecture.md)" },
+]

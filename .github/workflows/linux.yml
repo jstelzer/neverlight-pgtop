@@ -1,0 +1,75 @@
+name: Linux
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+env:
+  CARGO_TERM_COLOR: always
+
+# A newer push to the same PR replaces its running checks; runs on master
+# always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  all:
+    name: just all (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # keyring's sync-secret-service backend links libdbus.
+      - name: Install system dependencies
+        run: |
+          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | sudo xargs -0r rm -f
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev pkg-config
+
+      # Toolchain, components and profile come from rust-toolchain.toml.
+      - name: Install Rust toolchain
+        run: rustup toolchain install && rustc --version
+
+      # Pinned tools from mise.toml / mise.lock (checksummed).
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.6
+
+      # PRs restore master's cache but don't save their own.
+      - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      # Same entry point as local: everything this host can build and test.
+      - run: just all
+
+  queries:
+    name: just check-queries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install && rustc --version
+
+      # clorinde is built from source by mise (cargo backend); the cache
+      # keeps that to the first run.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.6
+
+      # The generated crate must be what clorinde makes from queries/*.sql
+      # against the pinned Postgres image (Docker is on the runner).
+      - run: just check-queries
