@@ -40,6 +40,11 @@ the keyring only through core.
   `deny.toml` lists what its tree must not contain. A new member needs one.
   Code rules: no SQL in `apps/`, no lint suppression outside the recipe's
   exception list (empty), no `.rs` file over 500 lines.
+- **The observer's limits are tested, not assumed.** Read-only sessions,
+  timeouts, the pool cap and `sslmode` semantics each have a test in
+  `crates/core/tests/live.rs` (`just test-live`). A `pg_stat_activity` text
+  column can be NULL for background workers: COALESCE it, and
+  `every_query_runs_and_decodes` runs every query on a busy server.
 - **SQL lives in `queries/*.sql`.** Change a query there, run `just queries`
   (needs Docker), and commit the regenerated `crates/queries` in the same
   commit. `just check-queries` fails if they disagree.
@@ -79,6 +84,7 @@ just check            # file sizes, architecture, fmt --check, clippy -D warning
 just check-architecture
 just check-security   # cargo deny: advisories, licenses, bans, sources (needs network)
 just check-queries    # crates/queries == cornucopia(queries/*.sql) (Docker)
+just test-live 17     # live-server guarantees on Postgres 17 (or 18) (Docker)
 just queries          # regenerate crates/queries (Docker)
 just db-up            # local Postgres (docker-compose.yml)
 just run monitor <remote>
@@ -87,8 +93,9 @@ just release-gate v0.1.0
 
 ## CI
 
-- `.github/workflows/linux.yml` (pushes to main, PRs): `just all`, and
-  `just check-queries` as its own job.
+- `.github/workflows/linux.yml` (pushes to main, PRs): `just all`;
+  `just check-queries`; `just test-live` on Postgres 17 and 18; and the
+  release musl build (aws-lc-sys compiles C), so a tag doesn't find it broken.
 - `.github/workflows/security.yml` (pushes, PRs, weekly): `just
   check-security`. `deny.toml` is the policy: every exception in it carries
   its reason. No GitHub dependency review: the repo is private, where that

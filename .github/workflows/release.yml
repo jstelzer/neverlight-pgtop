@@ -73,6 +73,11 @@ jobs:
       - name: Install Rust toolchain
         run: rustup toolchain install && rustup target add ${{ matrix.targets }} && rustc --version
 
+      # aws-lc-sys (rustls's crypto) compiles C: musl needs musl-gcc.
+      - name: Install musl-tools
+        if: matrix.kind == 'linux-musl'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+
       - name: Build Linux
         if: matrix.kind != 'mac-universal'
         run: cargo build --release --locked -p pgtop --target ${{ matrix.targets }}

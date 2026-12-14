@@ -4,45 +4,33 @@ mod password;
 mod query_system;
 mod ui;
 use clap::Parser;
-use pgtop_core::config::{PasswordConfig, RemoteConfig, add_remote, list_remotes, remove_remote};
+use pgtop_core::config::{
+    RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig, add_remote, list_remotes,
+    remove_remote,
+};
 use std::error::Error;
+use std::path::PathBuf;
 
 async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn Error>> {
     // Use new simplified system
     use crate::app::App;
 
-    let config = match pgtop_core::config::load_config() {
-        Ok(cfg) => cfg,
-        Err(e) => {
-            eprintln!("Failed to load config: {}", e);
-            return Ok(());
-        }
+    let config =
+        pgtop_core::config::load_config().map_err(|e| format!("failed to load config: {e}"))?;
+    let Some(rcfg) = config.remotes.iter().find(|r| r.name == remote) else {
+        return Err(format!("remote '{remote}' not found in config").into());
     };
-
-    let remote_cfg = config.remotes.iter().find(|r| r.name == remote);
-    let rcfg = match remote_cfg {
-        Some(cfg) => cfg,
-        None => {
-            eprintln!("Remote '{}' not found in config.", remote);
-            return Ok(());
-        }
-    };
-
-    let password = match password::get_or_prompt_password(rcfg) {
-        Ok(pw) => pw,
-        Err(e) => {
-            eprintln!("Failed to get password: {}", e);
-            return Ok(());
-        }
-    };
-
-    let dbclient = match pgtop_core::db::DbClient::new(rcfg, &password) {
-        Ok(client) => client,
-        Err(e) => {
-            eprintln!("Failed to create DbClient: {}", e);
-            return Ok(());
-        }
-    };
+    let password = password::get_or_prompt_password(rcfg)
+        .map_err(|e| format!("failed to get password: {e}"))?;
+    let dbclient = pgtop_core::db::DbClient::new(rcfg, &password)
+        .map_err(|e| format!("failed to set up the connection: {e}"))?;
+    // Connect once before the UI starts: a bad password or TLS failure shows
+    // here, and so does a server (or pooler) that didn't apply the session
+    // limits, in which case pgtop doesn't run.
+    dbclient
+        .verify_session(&rcfg.limits)
+        .await
+        .map_err(|e| format!("{remote}: {e}"))?;
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
     let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg);
@@ -103,9 +91,14 @@ pub enum RemoteAction {
         /// Database name (default: postgres)
         #[clap(long, default_value = "postgres")]
         database: String,
-        /// Store password in keyring (default) or plaintext
+        /// TLS: disable, prefer (default), require or verify-full. Only
+        /// verify-full checks the server's certificate.
+        #[clap(long, default_value = "prefer")]
+        sslmode: SslMode,
+        /// PEM bundle of the CAs to trust for verify-full, instead of the
+        /// OS trust store
         #[clap(long)]
-        plaintext_password: Option<String>,
+        root_cert: Option<PathBuf>,
     },
     /// List all remotes
     List,
@@ -128,24 +121,21 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 port,
                 user,
                 database,
-                plaintext_password,
+                sslmode,
+                root_cert,
             } => {
-                let password_config = if let Some(pwd) = plaintext_password {
-                    PasswordConfig::Plaintext { value: pwd.clone() }
-                } else {
-                    PasswordConfig::Keyring {
-                        keyring_service: "pgtop".to_string(),
-                        keyring_name: name.clone(),
-                    }
-                };
                 let remote = RemoteConfig {
                     name: name.clone(),
                     host: host.clone(),
                     port: *port,
                     user: user.clone(),
                     database: database.clone(),
-                    password: password_config,
-                    timing: pgtop_core::config::TimingConfig::default(),
+                    tls: TlsConfig {
+                        mode: *sslmode,
+                        root_cert: root_cert.clone(),
+                    },
+                    limits: SessionLimits::default(),
+                    timing: TimingConfig::default(),
                 };
                 add_remote(remote)?;
             }
@@ -153,8 +143,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 let remotes = list_remotes()?;
                 for remote in remotes {
                     println!(
-                        "{}: {}@{}:{}/{}",
-                        remote.name, remote.user, remote.host, remote.port, remote.database
+                        "{}: {}@{}:{}/{} sslmode={}",
+                        remote.name,
+                        remote.user,
+                        remote.host,
+                        remote.port,
+                        remote.database,
+                        remote.tls.mode
                     );
                 }
             }

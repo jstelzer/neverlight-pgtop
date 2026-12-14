@@ -1,0 +1,130 @@
+use super::*;
+use std::os::unix::fs::PermissionsExt;
+
+fn sample_remote(name: &str) -> RemoteConfig {
+    RemoteConfig {
+        name: name.to_string(),
+        host: "db.example.com".to_string(),
+        port: 5432,
+        user: "postgres".to_string(),
+        database: "postgres".to_string(),
+        tls: TlsConfig::default(),
+        limits: SessionLimits::default(),
+        timing: TimingConfig::default(),
+    }
+}
+
+fn sample_config() -> Config {
+    Config {
+        remotes: vec![sample_remote("prod")],
+    }
+}
+
+/// The permission bits, in octal: "600".
+fn mode(path: &Path) -> String {
+    format!(
+        "{:o}",
+        fs::metadata(path).unwrap().permissions().mode() & 0o777
+    )
+}
+
+#[test]
+fn saved_config_is_private_to_its_owner() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().join("pgtop").join("config.json");
+    save_config_to(&path, &sample_config()).unwrap();
+    assert_eq!(mode(path.parent().unwrap()), "700", "config directory");
+    assert_eq!(mode(&path), "600", "config file");
+}
+
+#[test]
+fn save_tightens_an_existing_open_file_and_directory() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join("pgtop");
+    let path = dir.join("config.json");
+    fs::create_dir(&dir).unwrap();
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(&path, "{\"remotes\": []}").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+
+    save_config_to(&path, &sample_config()).unwrap();
+    assert_eq!(mode(&dir), "700", "config directory");
+    assert_eq!(mode(&path), "600", "config file");
+}
+
+#[test]
+fn save_leaves_no_temporary_file_behind() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().join("pgtop").join("config.json");
+    save_config_to(&path, &sample_config()).unwrap();
+    let names: Vec<_> = fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["config.json"]);
+}
+
+#[test]
+fn config_round_trips() {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().join("pgtop").join("config.json");
+    let mut config = sample_config();
+    config.remotes[0].tls = TlsConfig {
+        mode: SslMode::VerifyFull,
+        root_cert: Some(PathBuf::from("/etc/ssl/rds.pem")),
+    };
+    save_config_to(&path, &config).unwrap();
+    assert_eq!(load_config_from(&path).unwrap(), config);
+}
+
+#[test]
+fn missing_config_is_empty() {
+    let home = tempfile::tempdir().unwrap();
+    let config = load_config_from(&home.path().join("pgtop").join("config.json")).unwrap();
+    assert!(config.remotes.is_empty());
+}
+
+#[test]
+fn legacy_plaintext_password_is_dropped_from_the_file() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join("pgtop");
+    let path = dir.join("config.json");
+    fs::create_dir(&dir).unwrap();
+    fs::write(
+        &path,
+        r#"{"remotes": [{"name": "old", "host": "localhost", "port": 5432,
+            "user": "postgres", "database": "postgres",
+            "password": {"backend": "plaintext", "value": "hunter2"}}]}"#,
+    )
+    .unwrap();
+
+    let config = load_config_from(&path).unwrap();
+    assert_eq!(config.remotes[0].name, "old");
+    assert_eq!(
+        config.remotes[0].tls.mode,
+        SslMode::Prefer,
+        "older remotes get the default"
+    );
+    let on_disk = fs::read_to_string(&path).unwrap();
+    assert!(
+        !on_disk.contains("hunter2"),
+        "plaintext password still on disk:\n{on_disk}"
+    );
+    assert!(
+        !on_disk.contains("password"),
+        "password entry still on disk:\n{on_disk}"
+    );
+    assert_eq!(mode(&path), "600", "rewritten file is private");
+}
+
+#[test]
+fn ssl_modes_use_libpq_names() {
+    for (mode, name) in [
+        (SslMode::Disable, "\"disable\""),
+        (SslMode::Prefer, "\"prefer\""),
+        (SslMode::Require, "\"require\""),
+        (SslMode::VerifyFull, "\"verify-full\""),
+    ] {
+        assert_eq!(serde_json::to_string(&mode).unwrap(), name);
+    }
+}

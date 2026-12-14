@@ -157,6 +157,46 @@ check-queries:
     echo "crates/queries matches queries/*.sql"
 
 # A local Postgres to point a remote at (docker-compose.yml).
+# The server runs TLS with a certificate for localhost from a CA made for
+# the run, so verify-full is tested both ways. Images are pinned by digest,
+# like cornucopia's.
+# Live tests (crates/core/tests/live.rs) on a throwaway Postgres: just test-live 17|18
+test-live pg:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{pg}}" in
+    17) image=docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 ;;
+    18) image=docker.io/library/postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 ;;
+    *) echo "test-live: Postgres 17 or 18, not {{pg}}" >&2; exit 2 ;;
+    esac
+    name="pgtop-live-{{pg}}-$$"
+    work=$(mktemp -d)
+    trap 'docker rm -f "$name" >/dev/null 2>&1; rm -rf "$work"' EXIT
+    docker run -d --name "$name" -e POSTGRES_PASSWORD=pgtop-live -p 127.0.0.1::5432 \
+        --entrypoint sh "$image" -c '
+            set -e
+            d=/etc/pgtop-tls; mkdir -p $d; cd $d
+            openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+                -subj /CN=pgtop-live-ca -keyout ca.key -out ca.crt 2>/dev/null
+            openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+                -subj /CN=localhost -keyout server.key -out server.csr 2>/dev/null
+            printf "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n" > ext
+            openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+                -days 1 -extfile ext -out server.crt 2>/dev/null
+            chown postgres server.key server.crt; chmod 600 server.key
+            exec docker-entrypoint.sh postgres -c ssl=on \
+                -c ssl_cert_file=$d/server.crt -c ssl_key_file=$d/server.key' >/dev/null
+    for _ in $(seq 60); do
+        docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres 2>/dev/null && break
+        sleep 1
+    done
+    docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres ||
+        { docker logs "$name" >&2; echo "test-live: Postgres {{pg}} didn't start" >&2; exit 1; }
+    docker cp -q "$name:/etc/pgtop-tls/ca.crt" "$work/ca.crt"
+    PGTOP_LIVE_PORT=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://') \
+    PGTOP_LIVE_PASSWORD=pgtop-live PGTOP_LIVE_CA="$work/ca.crt" PGTOP_LIVE_VERSION={{pg}} \
+        cargo test --locked -p pgtop-core --test live -- --ignored
+
 db-up:
     docker compose up -d
 

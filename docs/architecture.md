@@ -61,25 +61,54 @@ opened in one place, where their safety settings live.
 with the pinned cornucopia against a digest-pinned Postgres image, and fails
 if it differs from what's committed.
 
+**What pgtop does to a live server.** `just test-live 17` and
+`just test-live 18` (CI's `just test-live` jobs) run `crates/core/tests/live.rs`
+against a throwaway Postgres of that version, with TLS from a CA made for the
+run. Each guarantee is a test:
+
+- **Bounded sessions.** Every connection sends `default_transaction_read_only`,
+  `statement_timeout` (10 s), `lock_timeout` (1 s) and
+  `idle_in_transaction_session_timeout` (10 s) in its startup packet, and
+  `application_name = pgtop`; per remote in `limits`. A write fails; a slow
+  query is cancelled. `BEGIN READ WRITE` still escapes the read-only
+  default: pgtop never issues it, and a role without write privileges
+  (`pg_monitor`) makes read-only absolute.
+- **Checked, not assumed.** `pgtop monitor` connects and reads the settings
+  back (`DbClient::verify_session`) before the UI starts, and refuses to run
+  if any is missing, as when a pooler drops startup options.
+- **Bounded pool.** At most `pool_size` (4) connections; waiting for one,
+  or for a connect, gives up after `connect_timeout_ms` (5 s).
+- **TLS with libpq's `sslmode`.** `disable`, `prefer` (default), `require`
+  encrypt or not as libpq does, without checking the certificate;
+  `verify-full` checks the chain against the OS trust store, or the
+  remote's `root_cert` bundle, and the name against the host. Tested
+  against a trusted CA, an untrusted one and the wrong name.
+- **Every query on every version.** Each `DbClient` query runs through its
+  generated row type on a busy server (a lock holder idle in transaction,
+  a blocked waiter, a slow query). The test counts the queries `db.rs`
+  defines, so a new one can't be left out.
+
+**Config at rest.** Unit tests in `crates/core`: the config directory is
+0700 and the file 0600, tightened if found looser; written to a temporary
+file and renamed, so never half-written; no fallback to a shared directory.
+No password is ever written to it: PGPASSWORD or the keyring, and a
+`password` entry left by an older pgtop is removed on load.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a
 test shown to fail without it.
 
-- **Read-only monitoring sessions.** `default_transaction_read_only`,
-  `statement_timeout`, `lock_timeout` and `application_name = pgtop` set on
-  every monitoring connection; a test proves a write fails.
-- **Bounded load.** At most one in-flight run per (query, pane), a bounded
-  pool with a checkout timeout, and results applied only if newer than what's
-  on screen. Specified in TLA+ first (`specs/`), checked by TLC in CI; each
+- **Bounded load.** At most one in-flight run per (query, pane), and
+  results applied only if newer than what's on screen. Specified in TLA+ first (`specs/`), checked by TLC in CI; each
   counterexample becomes a regression test. Today's scheduler violates the
   first: `App::current_query_task` holds one query while a tab runs three, so
-  a slow database accumulates duplicate runs.
-- **TLS** per remote, libpq-style `sslmode`, default `prefer`; a plaintext
-  connection is marked in the status bar.
-- **No plaintext password at rest.** Keyring or `PGPASSWORD` only.
-- **Query matrix.** Every query runs against Postgres 17 and 18 in CI, and
-  each pane's query is shown to surface the condition it exists for.
+  a slow database accumulates duplicate runs (the pool caps how many reach
+  the server; the scheduler still queues them).
+- **Plaintext is visible.** A session without TLS is marked in the status
+  bar (`verify_session` already reports it).
+- **Each pane earns its place.** Each pane's query is shown to surface the
+  condition it exists for, not only to decode.
 - **Triage actions** (`pg_cancel_backend`, `pg_terminate_backend`): a
   separate, explicitly confirmed session. The target is a backend identified
   by pid *and* `backend_start` (pids are reused); a lost reply leaves the
