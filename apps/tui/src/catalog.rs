@@ -20,13 +20,23 @@ macro_rules! catalog {
         }
 
         impl PredefinedQuery {
-            #[cfg(test)]
             pub const ALL: &[PredefinedQuery] = &[$(Self::$variant),*];
 
             pub fn name(self) -> &'static str {
                 match self {
                     $(Self::$variant => $name),*
                 }
+            }
+
+            /// The name layouts use: the `DbClient` method's.
+            pub fn key(self) -> &'static str {
+                match self {
+                    $(Self::$variant => stringify!($method)),*
+                }
+            }
+
+            pub fn from_key(key: &str) -> Option<PredefinedQuery> {
+                Self::ALL.iter().copied().find(|q| q.key() == key)
             }
 
             /// The fields this entry renders, for the test that they're the

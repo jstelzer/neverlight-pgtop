@@ -120,6 +120,36 @@ on Linux) or come from `PGPASSWORD`; never in the config file.
 The config file is private to you (directory 0700, file 0600):
 - `~/.config/pgtop/config.json` on Linux and macOS (`$XDG_CONFIG_HOME/pgtop/config.json` if that is set)
 
+### Layouts
+The tabs below are the built-in `default` layout. `minimal` is one pane,
+Active Connections refreshed every 30 s, for a server already in trouble:
+
+```sh
+pgtop monitor prod --layout minimal
+```
+
+A remote's `"layout": "<name>"` in the config picks one without the flag.
+Your own go in `~/.config/pgtop/layouts/<name>.json` (one named `default`
+replaces the built-in). A tab is a tree of splits; `rows` stacks `first`
+above `second`, `columns` puts it to the left, `ratio` is `first`'s percent;
+a pane names a query by its catalog name and may refresh on its own
+interval:
+
+```json
+{"tabs": [{"title": "Triage", "root":
+  {"rows": {"ratio": 60,
+    "first": {"pane": {"query": "active_connections"}},
+    "second": {"columns": {"ratio": 50,
+      "first": {"pane": {"query": "blocking_chains"}},
+      "second": {"pane": {"query": "wait_events", "refresh_seconds": 15}}}}}}}]}
+```
+
+Query names are the ones in `apps/tui/layouts/default.json`, or any
+`DbClient` method listed in `apps/tui/src/catalog.rs`. A layout that doesn't
+parse, or names a query that doesn't exist, stops pgtop before it connects,
+with the file and the place in it. The Queries tab always follows the
+layout's tabs.
+
 ## Query Tabs
 
 ### Main Tab

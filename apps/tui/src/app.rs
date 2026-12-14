@@ -1,5 +1,6 @@
 use crate::jobs::{Consumer, Job, JobResult};
-use crate::query_system::{PredefinedQuery, QUERIES_TAB, QueryRegistry, QueryResult, TAB_TITLES};
+use crate::layout::{Layout, Tab};
+use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
 use crossterm::event::KeyCode;
 use pgtop_core::config::SessionLimits;
 use pgtop_core::db::DbClient;
@@ -19,12 +20,12 @@ macro_rules! update_pane_state {
 // Macro for navigation logic
 macro_rules! handle_navigation {
     ($self:expr, $delta_fn:expr) => {
-        if $self.tabs.index == QUERIES_TAB {
-            // Queries tab - use Top pane for navigation
+        if $self.on_queries_tab() {
+            // Queries tab: one table, navigated as pane 0
             let len = $self.get_modal_query_result().map(|r| r.len()).unwrap_or(0);
-            let current_row = *$self.selected_row.get(&PanePosition::Top).unwrap_or(&0);
+            let current_row = *$self.selected_row.get(&0).unwrap_or(&0);
             let new_row = $delta_fn(current_row, len);
-            update_pane_state!($self, PanePosition::Top, new_row);
+            update_pane_state!($self, 0, new_row);
         } else {
             // Multi-pane tabs
             let len = $self.focused_pane_rows_len();
@@ -81,13 +82,13 @@ impl Default for ConnectionInfo {
 }
 
 #[derive(Clone)]
-pub struct TabsState<'a> {
-    pub titles: Vec<&'a str>,
+pub struct TabsState {
+    pub titles: Vec<String>,
     pub index: usize,
 }
 
-impl<'a> TabsState<'a> {
-    pub fn new(titles: Vec<&'a str>) -> TabsState<'a> {
+impl TabsState {
+    pub fn new(titles: Vec<String>) -> TabsState {
         TabsState { titles, index: 0 }
     }
 
@@ -126,53 +127,22 @@ impl SearchState {
     }
 }
 
-// Multi-pane layout state
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum PanePosition {
-    Top,         // Top pane (high row count queries)
-    BottomLeft,  // Bottom left pane
-    BottomRight, // Bottom right pane
-}
-
-impl PanePosition {
-    pub fn all() -> &'static [PanePosition] {
-        &[
-            PanePosition::Top,
-            PanePosition::BottomLeft,
-            PanePosition::BottomRight,
-        ]
-    }
-
-    pub fn next(&self) -> PanePosition {
-        match self {
-            PanePosition::Top => PanePosition::BottomLeft,
-            PanePosition::BottomLeft => PanePosition::BottomRight,
-            PanePosition::BottomRight => PanePosition::Top,
-        }
-    }
-
-    pub fn previous(&self) -> PanePosition {
-        match self {
-            PanePosition::Top => PanePosition::BottomRight,
-            PanePosition::BottomLeft => PanePosition::Top,
-            PanePosition::BottomRight => PanePosition::BottomLeft,
-        }
-    }
-}
-
 // Enhanced App struct for multi-pane layout
 pub struct App<'a> {
     pub title: &'a str,
     pub should_quit: bool,
-    pub tabs: TabsState<'a>,
+    pub tabs: TabsState,
+    /// The pane tabs (`crate::layout`); the Queries tab follows them.
+    pub layout: Layout,
 
     // Multi-pane state
     pub query_results: HashMap<PredefinedQuery, QueryResult>,
-    pub focused_pane: PanePosition,
+    /// A pane of the current tab, by its index in the tab's layout.
+    pub focused_pane: usize,
 
     // UI state per pane (independent scrolling)
-    pub table_scroll: HashMap<PanePosition, usize>,
-    pub selected_row: HashMap<PanePosition, usize>,
+    pub table_scroll: HashMap<usize, usize>,
+    pub selected_row: HashMap<usize, usize>,
     pub search_state: SearchState,
 
     // New UI features from TODO.md
@@ -203,6 +173,7 @@ impl<'a> App<'a> {
         title: &'a str,
         dbclient: DbClient,
         remote_config: &pgtop_core::config::RemoteConfig,
+        layout: Layout,
     ) -> App<'a> {
         let connection_info = ConnectionInfo {
             host: remote_config.host.clone(),
@@ -217,13 +188,8 @@ impl<'a> App<'a> {
             total_connections: None,
             replication_lag_seconds: None,
         };
-        // Initialize pane state
-        let mut table_scroll = HashMap::new();
-        let mut selected_row = HashMap::new();
-        for pane in PanePosition::all() {
-            table_scroll.insert(*pane, 0);
-            selected_row.insert(*pane, 0);
-        }
+        let mut titles: Vec<String> = layout.tabs.iter().map(|t| t.title.clone()).collect();
+        titles.push("Queries".to_string());
 
         let mut registry = QueryRegistry::new();
         crate::catalog::register_all(&mut registry);
@@ -236,11 +202,12 @@ impl<'a> App<'a> {
         App {
             title,
             should_quit: false,
-            tabs: TabsState::new(TAB_TITLES.to_vec()),
+            tabs: TabsState::new(titles),
+            layout,
             query_results: HashMap::new(),
-            focused_pane: PanePosition::Top,
-            table_scroll,
-            selected_row,
+            focused_pane: 0,
+            table_scroll: HashMap::new(),
+            selected_row: HashMap::new(),
             search_state: SearchState::default(),
             sort_col: 0,
             sort_desc: false,
@@ -256,33 +223,58 @@ impl<'a> App<'a> {
         }
     }
 
-    // Get the query for a specific pane in the current tab
-    pub fn get_query_for_pane(&self, pane: PanePosition) -> Option<PredefinedQuery> {
-        let queries = PredefinedQuery::pane_tab_queries(self.tabs.index)?;
-        match pane {
-            PanePosition::Top => Some(queries[0]),
-            PanePosition::BottomLeft => Some(queries[1]),
-            PanePosition::BottomRight => Some(queries[2]),
-        }
+    /// The Queries tab: the one after the layout's tabs.
+    pub fn on_queries_tab(&self) -> bool {
+        self.tabs.index == self.layout.tabs.len()
     }
 
-    /// What each consumer should show now, and how often.
+    /// The current tab's layout; none on the Queries tab.
+    pub fn current_tab(&self) -> Option<&Tab> {
+        self.layout.tabs.get(self.tabs.index)
+    }
+
+    pub fn get_query_for_pane(&self, pane: usize) -> Option<PredefinedQuery> {
+        Some(self.current_tab()?.panes.get(pane)?.query)
+    }
+
+    /// What each consumer should show now, and how often. Panes sharing a
+    /// query share its run, at the shortest interval any of them asks for.
     fn desired(&self) -> Vec<(Consumer, Option<(Job, u32)>)> {
-        let mut desired: Vec<_> = PanePosition::all()
+        let base = self.timing_config.query_refresh_seconds;
+        let panes = self
+            .current_tab()
+            .map(|t| t.panes.as_slice())
+            .unwrap_or(&[]);
+        let every = |query: PredefinedQuery| {
+            panes
+                .iter()
+                .filter(|p| p.query == query)
+                .map(|p| p.refresh_seconds.unwrap_or(base))
+                .min()
+                .unwrap_or(base)
+        };
+        let mut desired: Vec<_> = panes
             .iter()
-            .map(|&pane| {
-                let query = self.get_query_for_pane(pane).map(Job::Query);
+            .enumerate()
+            .map(|(i, p)| {
                 (
-                    Consumer::Pane(pane),
-                    query.map(|q| (q, self.timing_config.query_refresh_seconds)),
+                    Consumer::Pane(i),
+                    Some((Job::Query(p.query), every(p.query))),
                 )
             })
             .collect();
+        // Panes of the last tab that this one doesn't have.
+        for consumer in self.wanted.keys() {
+            if let Consumer::Pane(i) = consumer
+                && *i >= panes.len()
+            {
+                desired.push((*consumer, None));
+            }
+        }
         let pick = self
             .get_selected_modal_query()
             .filter(|_| !self.query_modal_open);
-        let pick = pick.map(|q| (Job::Query(q), self.timing_config.query_refresh_seconds));
-        desired.push((Consumer::Modal, pick));
+        desired.push((Consumer::Modal, pick.map(|q| (Job::Query(q), base))));
         let stats = self.timing_config.stats_refresh_seconds;
         desired.push((Consumer::TopBar, Some((Job::TopBar, stats))));
         desired
@@ -376,7 +368,7 @@ impl<'a> App<'a> {
     }
 
     // Get result for specific pane
-    pub fn get_pane_result(&self, pane: PanePosition) -> Option<&QueryResult> {
+    pub fn get_pane_result(&self, pane: usize) -> Option<&QueryResult> {
         if let Some(query) = self.get_query_for_pane(pane) {
             self.query_results.get(&query)
         } else {
@@ -398,39 +390,41 @@ impl<'a> App<'a> {
     // Tab navigation
     pub fn on_right(&mut self) {
         self.tabs.next();
-        self.focused_pane = PanePosition::Top; // Reset to top pane
+        self.focused_pane = 0;
         self.reset_pane_scroll_states();
         self.search_state.clear();
     }
 
     pub fn on_left(&mut self) {
         self.tabs.previous();
-        self.focused_pane = PanePosition::Top; // Reset to top pane
+        self.focused_pane = 0;
         self.reset_pane_scroll_states();
         self.search_state.clear();
     }
 
     // Pane navigation
+    fn pane_count(&self) -> usize {
+        self.current_tab().map_or(0, |t| t.panes.len())
+    }
+
     pub fn focus_next_pane(&mut self) {
-        if self.tabs.index < QUERIES_TAB {
-            // Only for Main, Activity, Stats tabs
-            self.focused_pane = self.focused_pane.next();
+        let count = self.pane_count();
+        if count > 0 {
+            self.focused_pane = (self.focused_pane + 1) % count;
         }
     }
 
     pub fn focus_previous_pane(&mut self) {
-        if self.tabs.index < QUERIES_TAB {
-            // Only for Main, Activity, Stats tabs
-            self.focused_pane = self.focused_pane.previous();
+        let count = self.pane_count();
+        if count > 0 {
+            self.focused_pane = (self.focused_pane + count - 1) % count;
         }
     }
 
     // Reset scroll states for all panes
     fn reset_pane_scroll_states(&mut self) {
-        for pane in PanePosition::all() {
-            self.table_scroll.insert(*pane, 0);
-            self.selected_row.insert(*pane, 0);
-        }
+        self.table_scroll.clear();
+        self.selected_row.clear();
     }
 
     // Simplified key handling
@@ -453,7 +447,7 @@ impl<'a> App<'a> {
                 KeyCode::Enter => {
                     let selected_query = modal_queries[self.query_modal_index];
                     self.query_modal_open = false;
-                    self.tabs.index = QUERIES_TAB;
+                    self.tabs.index = self.layout.tabs.len();
                     self.reset_pane_scroll_states();
                     self.search_state.clear();
                     // Show it loading, not an old result; the scheduler
@@ -543,7 +537,7 @@ impl<'a> App<'a> {
             // New key bindings from TODO.md
             KeyCode::Char('s') => {
                 // Next sort column
-                let result = if self.tabs.index == QUERIES_TAB {
+                let result = if self.on_queries_tab() {
                     // Queries tab
                     self.get_modal_query_result()
                 } else {
@@ -637,7 +631,7 @@ impl<'a> App<'a> {
 
     // Get the currently selected query for Queries tab modal
     pub fn get_selected_modal_query(&self) -> Option<PredefinedQuery> {
-        if self.tabs.index == QUERIES_TAB {
+        if self.on_queries_tab() {
             let modal_queries = PredefinedQuery::modal_queries();
             modal_queries.get(self.query_modal_index).copied()
         } else {
@@ -654,3 +648,7 @@ impl<'a> App<'a> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "app_tests.rs"]
+mod tests;

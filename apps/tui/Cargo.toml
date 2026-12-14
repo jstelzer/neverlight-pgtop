@@ -24,3 +24,6 @@ ratatui.workspace = true
 rpassword.workspace = true
 rust_decimal.workspace = true
 tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

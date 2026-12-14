@@ -2,6 +2,7 @@ mod app;
 mod catalog;
 mod crossterm;
 mod jobs;
+mod layout;
 mod password;
 mod query_system;
 #[cfg(test)]
@@ -15,7 +16,11 @@ use pgtop_core::config::{
 use std::error::Error;
 use std::path::PathBuf;
 
-async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn Error>> {
+async fn run_monitor_command(
+    remote: &str,
+    layout: Option<&str>,
+    tick_rate: u64,
+) -> Result<(), Box<dyn Error>> {
     // Use new simplified system
     use crate::app::App;
 
@@ -24,6 +29,10 @@ async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn
     let Some(rcfg) = config.remotes.iter().find(|r| r.name == remote) else {
         return Err(format!("remote '{remote}' not found in config").into());
     };
+    // The layout before the password and the connection: a typo in it is
+    // reported without touching the server.
+    let layout_name = layout.or(rcfg.layout.as_deref()).unwrap_or("default");
+    let layout = layout::load(layout_name).map_err(|e| format!("layout: {e}"))?;
     let password = password::get_or_prompt_password(rcfg)
         .map_err(|e| format!("failed to get password: {e}"))?;
     let dbclient = pgtop_core::db::DbClient::new(rcfg, &password)
@@ -37,7 +46,7 @@ async fn run_monitor_command(remote: &str, tick_rate: u64) -> Result<(), Box<dyn
         .map_err(|e| format!("{remote}: {e}"))?;
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
-    let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg);
+    let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg, layout);
 
     crossterm::run(&mut app, tick_rate).await?;
 
@@ -66,6 +75,10 @@ pub enum Commands {
         /// time in ms between two ticks. Used when running the main UI.
         #[clap(long, default_value_t = 1000)]
         tick_rate: u64,
+        /// The layout to show: a saved one (~/.config/pgtop/layouts/<name>.json)
+        /// or a built-in (default, minimal). Overrides the remote's `layout`.
+        #[clap(long)]
+        layout: Option<String>,
     },
     /// Manage remotes (database connection profiles)
     Remote {
@@ -114,7 +127,11 @@ pub enum RemoteAction {
 async fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     match &cli.command {
-        Commands::Monitor { remote, tick_rate } => run_monitor_command(remote, *tick_rate).await?,
+        Commands::Monitor {
+            remote,
+            tick_rate,
+            layout,
+        } => run_monitor_command(remote, layout.as_deref(), *tick_rate).await?,
         Commands::Remote { action } => match action {
             RemoteAction::Add {
                 name,
@@ -137,6 +154,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     },
                     limits: SessionLimits::default(),
                     timing: TimingConfig::default(),
+                    layout: None,
                 };
                 add_remote(remote)?;
             }

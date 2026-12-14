@@ -73,6 +73,13 @@ Tracked in #40.
 - **Layout model (#37).** A tab is a tree of splits; each leaf pane shows one
   catalog query. Today's tabs become the built-in default. `--layout <name>`
   at startup, plus a built-in minimal layout for a server already in trouble.
+  Built: binary splits (`rows`/`columns`, `ratio` 1-99) so #38's grow/shrink
+  is a ratio change; a pane may set `refresh_seconds` (panes sharing a query
+  share one run at the shortest interval); `minimal` is Active Connections
+  every 30 s; the Queries tab always follows the layout's tabs; a saved
+  layout shadows the built-in of its name. Format and checks:
+  `crates/core/src/layout.rs`; query names and geometry:
+  `apps/tui/src/layout.rs`.
 - **Keys (#38): a layout mode, not Ctrl prefixes.** C-h, C-w, C-t and C-l all
   belong to Emacs/ghostel. One plain key enters layout mode, plain keys act
   until Esc, and bindings are configurable.

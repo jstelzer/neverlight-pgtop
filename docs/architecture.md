@@ -153,6 +153,18 @@ late cancel never hits the next run, a cancelled connection is never
 reused, and a run cancelled before its connection never queries. Breaking
 the cancel, the dedup, or each of the three cancel-slot guards fails them.
 
+**Layouts fail loudly.** A layout (`crates/core/src/layout.rs`, resolved in
+`apps/tui/src/layout.rs`) that doesn't parse, has a ratio outside 1-99, an
+untitled tab, a zero interval, an unknown field or a query the catalog
+doesn't have stops pgtop before it asks for a password or connects, naming
+the file and the node (`tabs[0].root.second`); a missing one isn't replaced
+by the default. Layout names can't leave the layouts directory, and saved
+layouts are written like the config (0700/0600, atomic). The built-in
+`default` reproduces the three-pane tabs: its tests compare its geometry
+with the old hand-written split at several sizes, and the render tests draw
+every tab of every built-in layout. Each check was broken in turn and its
+test failed.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a

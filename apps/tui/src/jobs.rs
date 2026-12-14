@@ -2,7 +2,7 @@
 //! what (consumers), what can run (jobs), and how a run's result comes back.
 //! The TUI starts no query itself.
 
-use crate::app::{ConnectionInfo, PanePosition};
+use crate::app::ConnectionInfo;
 use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
 use pgtop_core::db::TopBarInfo;
 use pgtop_core::runner::Exec;
@@ -13,7 +13,8 @@ use std::sync::Arc;
 /// from the modal, the top bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Consumer {
-    Pane(PanePosition),
+    /// A pane of the current tab, by index.
+    Pane(usize),
     Modal,
     TopBar,
 }

@@ -11,6 +11,7 @@ fn sample_remote(name: &str) -> RemoteConfig {
         tls: TlsConfig::default(),
         limits: SessionLimits::default(),
         timing: TimingConfig::default(),
+        layout: None,
     }
 }
 

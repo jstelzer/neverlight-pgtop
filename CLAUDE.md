@@ -25,6 +25,7 @@ crates/
 apps/
   tui/                  pgtop: ratatui terminal client (the binary)
     src/catalog.rs      every query the TUI shows, one entry each
+    layouts/*.json      built-in layouts (compiled in; render tests run each)
 ```
 
 Dependency flow: `queries -> core -> tui`. The TUI reaches the database and

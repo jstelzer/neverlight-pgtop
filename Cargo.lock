@@ -1883,6 +1883,7 @@ dependencies = [
  "ratatui",
  "rpassword",
  "rust_decimal",
+ "tempfile",
  "tokio",
 ]
 
