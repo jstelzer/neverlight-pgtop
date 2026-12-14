@@ -127,17 +127,43 @@ check-architecture:
 check-security:
     cargo deny --locked check
 
+# The Postgres cornucopia generates against: the oldest supported major, by
+# digest, so codegen doesn't move under us.
+codegen_image := "docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9"
+
+# Run cornucopia on queries/*.sql against schema.sql into DEST, on a server
+# this starts and waits for (#46). cornucopia's own `schema` mode connects as
+# soon as its container answers, which can be the image's init server just
+# before it shuts down: "Connection reset by peer". That server listens only
+# on the socket, so pg_isready over TCP inside the container means the real
+# one is up; then `cornucopia fresh` loads the schema into a new database.
+_codegen dest:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    name="pgtop-codegen-$$"
+    password=pgtop-codegen  # the port is bound to 127.0.0.1 only
+    trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+    docker run -d --name "$name" -e POSTGRES_PASSWORD="$password" -p 127.0.0.1::5432 \
+        "{{codegen_image}}" >/dev/null
+    for _ in $(seq 60); do
+        docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres 2>/dev/null && break
+        sleep 1
+    done
+    docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres ||
+        { echo "codegen: Postgres didn't come up" >&2; docker logs "$name" >&2; exit 1; }
+    port=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://')
+    cornucopia fresh schema.sql -u "postgresql://postgres:$password@127.0.0.1:$port" -d "{{dest}}"
+
 # Regenerate crates/queries from queries/*.sql (needs Docker). Commit the
-# result. cornucopia.toml sets the destination and the digest-pinned Postgres
-# it generates against. cornucopia replaces the whole directory, so the
-# crate's deny.toml (ours, not generated) is put back afterwards.
+# result. cornucopia replaces the whole directory, so the crate's deny.toml
+# (ours, not generated) is put back afterwards.
 queries:
     #!/usr/bin/env bash
     set -euo pipefail
     keep=$(mktemp)
     trap 'rm -f "$keep"' EXIT
     cp crates/queries/deny.toml "$keep"
-    cornucopia schema schema.sql
+    just _codegen crates/queries
     cp "$keep" crates/queries/deny.toml
     echo "regenerated crates/queries: commit it with the queries/*.sql change"
 
@@ -149,7 +175,7 @@ check-queries:
     set -euo pipefail
     dir=$(mktemp -d)
     trap 'rm -rf "$dir"' EXIT
-    cornucopia schema schema.sql -d "$dir/queries"
+    just _codegen "$dir/queries"
     if ! diff -r -x deny.toml "$dir/queries" crates/queries; then
         echo "crates/queries differs from what cornucopia generates from queries/*.sql (above): run \`just queries\` and commit the result" >&2
         exit 1
