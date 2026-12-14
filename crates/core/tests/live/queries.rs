@@ -68,7 +68,6 @@ async fn run_every_query(db: &DbClient) -> (Vec<&'static str>, Vec<String>) {
         auto_vacuum_stats,
         checkpoint_stats,
         io_stats,
-        index_bloat,
         toast_stats,
         top_bar_info,
         config_check,

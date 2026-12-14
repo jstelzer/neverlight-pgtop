@@ -5,7 +5,7 @@
 - **Activity Tab**: Slow Queries | Long Transactions + Idle Transactions  
 - **Stats Tab**: High I/O Tables | Checkpoint Stats + I/O by Backend
 - **Health Tab**: Wraparound Risk | Replication Slots + Xmin Horizon Holders
-- **Queries Tab**: Specialized analysis queries (Table Bloat, Index Bloat, etc.)
+- **Queries Tab**: Specialized analysis queries (Table Bloat, Blocking Chains, etc.)
 
 ### Real-Time Summary Bar
 
@@ -116,8 +116,8 @@ saves the result.
 ### Other
 - `r` - Flip the focused pane between totals and per-second rates (panes with
   counters: High IO Tables, I/O by Backend, Database Counters, Checkpoint
-  Stats, Database Sizes). Rates are between the last two refreshes; `-` until
-  there are two, for a new row, or after a stats reset
+  Stats, Database Sizes, Temp File Usage). Rates are between the last two
+  refreshes; `-` until there are two, for a new row, or after a stats reset
 - `?` - Show help
 - `/` - Search within focused pane
 - `Q` / `Esc` - Quit pgtop
@@ -254,11 +254,14 @@ The outage risks, without having to ask:
 
 ### Queries Tab
 Specialized analysis queries accessed via modal:
-- **Table Bloat**: Estimated table bloat analysis
-- **Index Bloat**: Index size and bloat estimates  
+- **Table Bloat**: Estimated heap bloat per table, from planner statistics
+  (cheap, as current as the last ANALYZE). Tables the role can't read
+  statistics for are counted in a last row, not left out silently
 - **Toast Usage**: TOAST table statistics
-- **Temp File Usage**: Queries generating temporary files
-- **Config Check**: PostgreSQL configuration review
+- **Temp File Usage**: Temp files per database: work that spilled past
+  `work_mem`. `r` shows the spill per second
+- **Config Check**: PostgreSQL configuration review. Limits pgtop sets on
+  its own session are marked as such, not judged
 - **Schema by Size**: Database schema size breakdown
 - **Blocking Chains**: who waits on whom, from `pg_blocking_pids()`, including
   the queue behind waiting DDL

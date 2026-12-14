@@ -59,7 +59,6 @@ impl PredefinedQuery {
     pub fn modal_queries() -> &'static [PredefinedQuery] {
         &[
             PredefinedQuery::TableBloat,
-            PredefinedQuery::IndexBloat,
             PredefinedQuery::ToastUsage,
             PredefinedQuery::TempFileUsage,
             PredefinedQuery::ConfigCheck,

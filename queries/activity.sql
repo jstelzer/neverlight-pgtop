@@ -36,9 +36,14 @@ ORDER BY seq_scan DESC
 LIMIT 10;
 
 --! temp_file_usage
-SELECT COALESCE(pg_stat_database.datname::text, '') AS datname, pid, COALESCE(usename::text, '') AS usename, COALESCE(query::text, '') AS query, temp_files, temp_bytes
-FROM pg_stat_activity
-JOIN pg_stat_database ON pg_stat_activity.datid = pg_stat_database.datid
-WHERE temp_files > 0 OR temp_bytes > 0
-ORDER BY temp_bytes DESC
-LIMIT 10;
+-- Temp files per database since its stats were reset: sorts, hashes and
+-- materializations that didn't fit in work_mem and spilled to disk. Both
+-- are counters: `r` shows the spill per second.
+SELECT
+  datname::text AS datname,
+  temp_files,
+  temp_bytes,
+  COALESCE(stats_reset::text, 'never') AS stats_reset
+FROM pg_stat_database
+WHERE datname IS NOT NULL
+ORDER BY temp_bytes DESC, datname;

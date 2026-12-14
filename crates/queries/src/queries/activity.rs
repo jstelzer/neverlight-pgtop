@@ -410,38 +410,30 @@ impl HighIoTables {
 #[derive(Debug, Clone, PartialEq)]
 pub struct TempFileUsage {
     pub datname: String,
-    pub pid: i32,
-    pub usename: String,
-    pub query: String,
     pub temp_files: i64,
     pub temp_bytes: i64,
+    pub stats_reset: String,
 }
 pub struct TempFileUsageBorrowed<'a> {
     pub datname: &'a str,
-    pub pid: i32,
-    pub usename: &'a str,
-    pub query: &'a str,
     pub temp_files: i64,
     pub temp_bytes: i64,
+    pub stats_reset: &'a str,
 }
 impl<'a> From<TempFileUsageBorrowed<'a>> for TempFileUsage {
     fn from(
         TempFileUsageBorrowed {
             datname,
-            pid,
-            usename,
-            query,
             temp_files,
             temp_bytes,
+            stats_reset,
         }: TempFileUsageBorrowed<'a>,
     ) -> Self {
         Self {
             datname: datname.into(),
-            pid,
-            usename: usename.into(),
-            query: query.into(),
             temp_files,
             temp_bytes,
+            stats_reset: stats_reset.into(),
         }
     }
 }
@@ -454,21 +446,6 @@ impl TempFileUsage {
                 pg_type: "pg_catalog.text",
             },
             FieldMetadata {
-                name: "pid",
-                rust_type: "i32",
-                pg_type: "pg_catalog.int4",
-            },
-            FieldMetadata {
-                name: "usename",
-                rust_type: "String",
-                pg_type: "pg_catalog.text",
-            },
-            FieldMetadata {
-                name: "query",
-                rust_type: "String",
-                pg_type: "pg_catalog.text",
-            },
-            FieldMetadata {
                 name: "temp_files",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
@@ -477,6 +454,11 @@ impl TempFileUsage {
                 name: "temp_bytes",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "stats_reset",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
             },
         ]
     }
@@ -1091,7 +1073,7 @@ impl HighIoTablesStmt {
 pub struct TempFileUsageStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn temp_file_usage() -> TempFileUsageStmt {
     TempFileUsageStmt(
-        "SELECT COALESCE(pg_stat_database.datname::text, '') AS datname, pid, COALESCE(usename::text, '') AS usename, COALESCE(query::text, '') AS query, temp_files, temp_bytes FROM pg_stat_activity JOIN pg_stat_database ON pg_stat_activity.datid = pg_stat_database.datid WHERE temp_files > 0 OR temp_bytes > 0 ORDER BY temp_bytes DESC LIMIT 10",
+        "SELECT datname::text AS datname, temp_files, temp_bytes, COALESCE(stats_reset::text, 'never') AS stats_reset FROM pg_stat_database WHERE datname IS NOT NULL ORDER BY temp_bytes DESC, datname",
         None,
     )
 }
@@ -1116,11 +1098,9 @@ impl TempFileUsageStmt {
                 |row: &tokio_postgres::Row| -> Result<TempFileUsageBorrowed, tokio_postgres::Error> {
                     Ok(TempFileUsageBorrowed {
                         datname: row.try_get(0)?,
-                        pid: row.try_get(1)?,
-                        usename: row.try_get(2)?,
-                        query: row.try_get(3)?,
-                        temp_files: row.try_get(4)?,
-                        temp_bytes: row.try_get(5)?,
+                        temp_files: row.try_get(1)?,
+                        temp_bytes: row.try_get(2)?,
+                        stats_reset: row.try_get(3)?,
                     })
                 },
             mapper: |it| TempFileUsage::from(it),

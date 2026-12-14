@@ -220,3 +220,33 @@ async fn auto_vacuum_stats_shows_an_autovacuum_in_progress() {
     );
     assert!(row.heap_blks_total > 0 && !row.phase.is_empty(), "{row:?}");
 }
+
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn temp_file_usage_counts_a_sort_that_spilled() {
+    let db = pgtop();
+    let before = db.temp_file_usage().await.expect("temp_file_usage");
+    let Some(before) = before.into_iter().find(|r| r.datname == "postgres") else {
+        panic!("no postgres row");
+    };
+    let setup = setup_session().await;
+    run_each(
+        &setup,
+        &[
+            "SET work_mem = '64kB'".to_string(),
+            "SELECT i FROM generate_series(1, 200000) i ORDER BY random()".to_string(),
+            "SELECT pg_stat_force_next_flush()".to_string(),
+            "SELECT 1".to_string(),
+        ],
+    )
+    .await;
+    eventually("the spill in temp_file_usage", || async {
+        let rows = db.temp_file_usage().await.expect("temp_file_usage");
+        rows.into_iter().find(|r| {
+            r.datname == "postgres"
+                && r.temp_files > before.temp_files
+                && r.temp_bytes > before.temp_bytes
+        })
+    })
+    .await;
+}

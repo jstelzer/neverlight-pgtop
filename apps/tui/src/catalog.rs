@@ -114,13 +114,11 @@ catalog! {
     AutovacuumStats: AutoVacuumStats, "Autovacuum Stats", auto_vacuum_stats,
         [database_name, schema_name, table_name, pid, phase, heap_blks_total, heap_blks_scanned, heap_blks_vacuumed, index_vacuum_count, dead_item_ids, backend_start, backend_age];
     TableBloat: TableBloat, "Table Bloat", table_bloat,
-        [schema, table, live_bytes, dead_bytes, bloat_ratio];
-    IndexBloat: IndexBloat, "Index Bloat", index_bloat,
-        [index_name, index_size_bytes];
+        [schema, table, table_bytes, bloat_bytes, bloat_pct];
     ToastUsage: ToastStats, "Toast Usage", toast_stats,
         [schema_name, table_name, toast_schema, toast_table_name, toast_total_bytes, toast_table_bytes, toast_index_bytes, toast_live_tuples, toast_dead_tuples, last_autovacuum, last_vacuum, last_analyze, last_autoanalyze];
     TempFileUsage: TempFileUsage, "Temp File Usage", temp_file_usage,
-        [datname, pid, usename, query, temp_files, temp_bytes];
+        [datname, temp_files, temp_bytes, stats_reset];
     ConfigCheck: ConfigCheck, "Config Check", config_check,
         [name, current_value, unit, source, pending_restart, section, note, severity];
     SchemaBySize: SchemaBySize, "Schema by Size", schema_by_size,
