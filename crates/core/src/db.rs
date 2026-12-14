@@ -5,14 +5,17 @@
 //! refuses startup options (`connect.rs`). Sessions show in pg_stat_activity as
 //! application_name pgtop. The pool caps how many there are.
 
-use pgtop_queries::deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use crate::credentials::Password;
 use std::error::Error;
 use std::time::Duration;
 use tokio_postgres::CancelToken;
 
 use crate::cancel::{self, Session, SessionError};
 use crate::config::{LimitsVia, RemoteConfig, SessionLimits, TlsConfig};
-use crate::connect::{LimitedConnect, Resolution};
+use crate::connect::{CredentialedManager, LimitedConnect, Resolution};
+
+/// pgtop's connection pool: per-connection credentials, session limits.
+pub type Pool = deadpool::managed::Pool<CredentialedManager>;
 use crate::tls;
 
 // Row types, re-exported so frontends needn't depend on pgtop-queries.
@@ -73,7 +76,7 @@ macro_rules! define_query_method {
     ($method_name:ident, $return_type:ty, $query_path:path) => {
         pub async fn $method_name(&self) -> Result<Vec<$return_type>, Box<dyn Error>> {
             let session = self.session().await?;
-            let rows = $query_path().bind(&*session).all().await?;
+            let rows = $query_path().bind(&session).all().await?;
             Ok(rows)
         }
     };
@@ -90,12 +93,12 @@ pub use crate::connect::session_options;
 
 impl DbClient {
     /// A pool for `remote`. Connections open lazily, on the first query.
-    pub fn new(remote: &RemoteConfig, password: &str) -> Result<Self, Box<dyn Error>> {
+    /// `password` is asked on each new connection.
+    pub fn new(remote: &RemoteConfig, password: Password) -> Result<Self, Box<dyn Error>> {
         let limits = &remote.limits;
         let connect_timeout = Duration::from_millis(limits.connect_timeout_ms.into());
         let mut pg = tokio_postgres::Config::new();
         pg.user(&remote.user)
-            .password(password)
             .host(&remote.host)
             .port(remote.port)
             .dbname(&remote.database)
@@ -104,19 +107,14 @@ impl DbClient {
             .connect_timeout(connect_timeout);
         let connect = LimitedConnect::new(tls::connector(&remote.tls)?, *limits, remote.limits_via);
         let limits_via = connect.resolution();
-        let manager = Manager::from_connect(
-            pg,
-            connect,
-            ManagerConfig {
-                recycling_method: RecyclingMethod::Fast,
-            },
-        );
+        // The password source and the connect each get the timeout.
+        let manager = CredentialedManager::new(pg, password, connect_timeout, connect);
         let pool = Pool::builder(manager)
             .max_size(limits.pool_size)
             .wait_timeout(Some(connect_timeout))
-            .create_timeout(Some(connect_timeout))
+            .create_timeout(Some(connect_timeout * 2))
             .recycle_timeout(Some(connect_timeout))
-            .runtime(pgtop_queries::deadpool_postgres::Runtime::Tokio1)
+            .runtime(deadpool::Runtime::Tokio1)
             .build()?;
         Ok(DbClient {
             pool,

@@ -4,6 +4,7 @@
 
 use crate::common::*;
 use pgtop_core::config::{LimitsVia, RemoteConfig, SessionLimits, SslMode};
+use pgtop_core::credentials::Password;
 use pgtop_core::db::DbClient;
 
 /// A remote through pgbouncer (no TLS there: prefer falls back).
@@ -111,7 +112,7 @@ async fn set_works_on_a_server_that_takes_startup_options_too() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_wrong_password_is_not_taken_for_a_refusal() {
     let remote = direct(LimitsVia::Auto);
-    let db = DbClient::new(&remote, &wrong_password()).expect("pool");
+    let db = DbClient::new(&remote, Password::Fixed(wrong_password())).expect("pool");
     let Err(e) = db.verify_session(&remote.limits).await else {
         panic!("connected with the wrong password");
     };
@@ -127,7 +128,7 @@ async fn a_wrong_password_is_not_taken_for_a_refusal() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_wrong_password_through_the_pooler_is_reported_as_itself() {
     let remote = bouncer(LimitsVia::Auto);
-    let db = DbClient::new(&remote, &wrong_password()).expect("pool");
+    let db = DbClient::new(&remote, Password::Fixed(wrong_password())).expect("pool");
     let Err(e) = db.verify_session(&remote.limits).await else {
         panic!("connected with the wrong password");
     };

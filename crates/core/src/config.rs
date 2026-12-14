@@ -41,12 +41,61 @@ pub struct RemoteConfig {
     /// How the session limits reach the server (#64).
     #[serde(default)]
     pub limits_via: LimitsVia,
+    /// Where the password comes from (#65).
+    #[serde(default)]
+    pub auth: Auth,
     #[serde(default)]
     pub timing: TimingConfig,
     /// The layout to start with (`crate::layout`) when `--layout` doesn't
     /// name one; the built-in default if neither does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<String>,
+}
+
+/// Where a remote's password comes from. Nothing a source returns is
+/// written to the config, the keyring or a log, or shown in an error.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Default)]
+#[serde(tag = "source", rename_all = "kebab-case")]
+pub enum Auth {
+    /// `PGPASSWORD` if set, else the keyring's (asked for and kept there
+    /// when it has none). Read once.
+    #[default]
+    Keyring,
+    /// `PGPASSWORD`, which must be set. Read once.
+    Env,
+    /// A shell command's stdout (vault and the like), run for each new
+    /// connection.
+    Command { command: String },
+}
+
+impl Auth {
+    /// The sources' names, as `--auth` takes them.
+    pub const KINDS: [&'static str; 3] = ["keyring", "env", "command"];
+
+    /// The source `--auth kind` names, with `--password-command`'s value.
+    pub fn from_flags(kind: &str, command: Option<&str>) -> Result<Auth, String> {
+        match (kind, command) {
+            ("keyring", None) => Ok(Auth::Keyring),
+            ("env", None) => Ok(Auth::Env),
+            ("command", Some(command)) if !command.trim().is_empty() => Ok(Auth::Command {
+                command: command.to_string(),
+            }),
+            ("command", _) => Err("--auth command needs --password-command".to_string()),
+            ("keyring" | "env", Some(_)) => {
+                Err("--password-command goes with --auth command".to_string())
+            }
+            (other, _) => Err(format!("unknown auth '{other}': keyring, env or command")),
+        }
+    }
+
+    /// The source's name, as `--auth` takes it.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Auth::Keyring => "keyring",
+            Auth::Env => "env",
+            Auth::Command { .. } => "command",
+        }
+    }
 }
 
 /// How a session's limits reach the server. Either way `verify_session`

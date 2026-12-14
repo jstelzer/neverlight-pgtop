@@ -17,7 +17,7 @@ mod ui;
 use clap::{CommandFactory, Parser};
 use clap_complete::engine::ArgValueCandidates;
 use pgtop_core::config::{
-    LimitsVia, RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig, add_remote,
+    Auth, LimitsVia, RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig, add_remote,
     list_remotes, remove_remote,
 };
 use std::error::Error;
@@ -41,9 +41,8 @@ async fn run_monitor_command(
     let layout_name = layout.or(rcfg.layout.as_deref()).unwrap_or("default");
     let layout = layout::load(layout_name).map_err(|e| format!("layout: {e}"))?;
     let keys = keys::LayoutKeys::from_config(&config.layout_keys)?;
-    let password = password::get_or_prompt_password(rcfg)
-        .map_err(|e| format!("failed to get password: {e}"))?;
-    let dbclient = pgtop_core::db::DbClient::new(rcfg, &password)
+    let password = password::source(rcfg).map_err(|e| format!("failed to get password: {e}"))?;
+    let dbclient = pgtop_core::db::DbClient::new(rcfg, password)
         .map_err(|e| format!("failed to set up the connection: {e}"))?;
     // Connect once before the UI starts: a bad password or TLS failure shows
     // here, and so does a server (or pooler) that didn't apply the session
@@ -130,6 +129,14 @@ pub enum RemoteAction {
         /// and pgbouncer), startup or set
         #[clap(long, default_value = "auto", add = ArgValueCandidates::new(completions::limits_vias))]
         limits_via: LimitsVia,
+        /// Where the password comes from: keyring (default: PGPASSWORD if
+        /// set, else the keyring, asked for once), env (PGPASSWORD) or
+        /// command (--password-command's output, run for each connection)
+        #[clap(long, default_value = "keyring", add = ArgValueCandidates::new(completions::auths))]
+        auth: String,
+        /// For --auth command: a shell command that prints the password
+        #[clap(long)]
+        password_command: Option<String>,
     },
     /// List all remotes
     List,
@@ -163,7 +170,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 sslmode,
                 root_cert,
                 limits_via,
+                auth,
+                password_command,
             } => {
+                let auth = Auth::from_flags(auth, password_command.as_deref())?;
                 let remote = RemoteConfig {
                     name: name.clone(),
                     host: host.clone(),
@@ -176,6 +186,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     },
                     limits: SessionLimits::default(),
                     limits_via: *limits_via,
+                    auth,
                     timing: TimingConfig::default(),
                     layout: None,
                 };
@@ -185,14 +196,15 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 let remotes = list_remotes()?;
                 for remote in remotes {
                     println!(
-                        "{}: {}@{}:{}/{} sslmode={} limits_via={}",
+                        "{}: {}@{}:{}/{} sslmode={} limits_via={} auth={}",
                         remote.name,
                         remote.user,
                         remote.host,
                         remote.port,
                         remote.database,
                         remote.tls.mode,
-                        remote.limits_via
+                        remote.limits_via,
+                        remote.auth.kind()
                     );
                 }
             }

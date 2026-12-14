@@ -3,7 +3,11 @@
 //! queries each take a `Session` (`DbClient::session`), which leaves its
 //! connection's cancel token there.
 
-use pgtop_queries::deadpool_postgres::{Object, PoolError};
+use crate::connect::{ConnectError, CredentialedManager};
+use pgtop_queries::deadpool_postgres::ClientWrapper;
+
+type Object = deadpool::managed::Object<CredentialedManager>;
+type PoolError = deadpool::managed::PoolError<ConnectError>;
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
@@ -95,8 +99,8 @@ pub struct Session {
 }
 
 impl Deref for Session {
-    type Target = Object;
-    fn deref(&self) -> &Object {
+    type Target = ClientWrapper;
+    fn deref(&self) -> &ClientWrapper {
         self.client.as_ref().expect("held until dropped")
     }
 }

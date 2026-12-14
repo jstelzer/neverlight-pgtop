@@ -1,12 +1,18 @@
-//! Remote passwords. PGPASSWORD wins when it's set; otherwise the password
-//! is the one in the platform keyring under the remote's name. Nothing is
-//! ever written to the config file. Asking the user for a password is the
-//! frontend's job; this module only reads, writes and deletes.
+//! Remote passwords, from the remote's `auth` source (#65). For the
+//! keyring: PGPASSWORD wins when it's set; otherwise the password is the
+//! one in the platform keyring under the remote's name. Asking the user for
+//! one is the frontend's job; this module only reads, writes and deletes.
+//! A `Password` is what the pool asks on each new connection. Nothing a
+//! source returns is written to the config, the keyring or a log, or shown
+//! in an error.
 
 use crate::config::RemoteConfig;
 use keyring_core::Entry;
+use std::fmt;
 use std::io;
+use std::process::Stdio;
 use std::sync::LazyLock;
+use std::time::Duration;
 
 const KEYRING_SERVICE: &str = "pgtop";
 
@@ -57,3 +63,112 @@ pub fn delete_password(rcfg: &RemoteConfig) -> io::Result<()> {
         Err(e) => Err(keyring_error(e)),
     }
 }
+
+/// `PGPASSWORD`, for `auth = env`: an error when it isn't set.
+pub fn env_password() -> io::Result<String> {
+    std::env::var("PGPASSWORD")
+        .map_err(|_| io::Error::other("auth is env, but PGPASSWORD isn't set (or isn't UTF-8)"))
+}
+
+/// What the pool asks for a password each time it opens a connection.
+#[derive(Clone)]
+pub enum Password {
+    /// Read once (keyring, PGPASSWORD).
+    Fixed(String),
+    /// A shell command run for each connection; its stdout, less one
+    /// trailing newline, is the password.
+    Command(String),
+}
+
+/// Never the password itself.
+impl fmt::Debug for Password {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Password::Fixed(_) => f.write_str("Password::Fixed(..)"),
+            Password::Command(command) => write!(f, "Password::Command({command:?})"),
+        }
+    }
+}
+
+/// Why no password: never holds the password or a command's stdout.
+#[derive(Debug)]
+pub struct CredentialError(String);
+
+impl fmt::Display for CredentialError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CredentialError {}
+
+/// The most of a failed command's stderr an error shows.
+const STDERR_SHOWN: usize = 500;
+
+impl Password {
+    /// The password for one new connection, waiting at most `timeout` for a
+    /// command (which is killed if it runs over).
+    pub async fn get(&self, timeout: Duration) -> Result<String, CredentialError> {
+        let command = match self {
+            Password::Fixed(password) => return Ok(password.clone()),
+            Password::Command(command) => command,
+        };
+        let child = tokio::process::Command::new("sh")
+            .arg("-c")
+            .arg(command)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .output();
+        let output = match tokio::time::timeout(timeout, child).await {
+            Ok(Ok(output)) => output,
+            Ok(Err(e)) => {
+                return Err(CredentialError(format!(
+                    "password_command didn't start: {e}"
+                )));
+            }
+            Err(_) => {
+                return Err(CredentialError(format!(
+                    "password_command didn't finish within {} ms",
+                    timeout.as_millis()
+                )));
+            }
+        };
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let stderr = stderr.trim();
+            let shown: String = stderr.chars().take(STDERR_SHOWN).collect();
+            let more = if shown.len() < stderr.len() {
+                " ..."
+            } else {
+                ""
+            };
+            return Err(CredentialError(format!(
+                "password_command failed ({}): {shown}{more}",
+                output.status
+            )));
+        }
+        let Ok(mut password) = String::from_utf8(output.stdout) else {
+            return Err(CredentialError(
+                "password_command printed something that isn't UTF-8".into(),
+            ));
+        };
+        if password.ends_with('\n') {
+            password.pop();
+            if password.ends_with('\r') {
+                password.pop();
+            }
+        }
+        if password.is_empty() {
+            return Err(CredentialError(
+                "password_command printed no password".into(),
+            ));
+        }
+        Ok(password)
+    }
+}
+
+#[cfg(test)]
+#[path = "credentials_tests.rs"]
+mod tests;

@@ -20,6 +20,9 @@ pgtop-queries = { path = "crates/queries" }
 
 # Database (the generated crate's dependencies, and core's)
 deadpool-postgres = "0.15.0"
+# Our own pool manager (credentials per connection): the deadpool that
+# deadpool-postgres builds on, at its version.
+deadpool = { version = "0.13.1", default-features = false, features = ["managed", "rt_tokio_1"] }
 futures = "0.3.34"
 postgres = "0.19.15"
 postgres-protocol = "0.6.13"
