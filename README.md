@@ -130,6 +130,22 @@ cargo build --release --locked -p pgtop
 Release binaries (Linux glibc/musl, macOS universal) are on the GitHub
 releases page, with build provenance: `gh attestation verify FILE -R jstelzer/pgtop`.
 
+### Shell completion
+
+Subcommands, flags, `--sslmode` values, your remotes' names and your
+layouts' names (built in and saved) complete on Tab in bash, zsh and fish.
+Add the line for your shell to its startup file:
+
+```sh
+source <(COMPLETE=bash pgtop)       # ~/.bashrc
+source <(COMPLETE=zsh pgtop)        # ~/.zshrc
+COMPLETE=fish pgtop | source        # ~/.config/fish/config.fish
+```
+
+Names are read from the config on each Tab, so a new remote completes
+straight away. Completion only reads that file: it never touches the
+keyring or a server.
+
 ## Configuration
 
 ### Remote Setup

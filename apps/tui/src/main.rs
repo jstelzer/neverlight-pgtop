@@ -1,5 +1,6 @@
 mod app;
 mod catalog;
+mod completions;
 mod crossterm;
 mod jobs;
 mod keys;
@@ -13,7 +14,8 @@ mod rates;
 mod render_tests;
 mod state;
 mod ui;
-use clap::Parser;
+use clap::{CommandFactory, Parser};
+use clap_complete::engine::ArgValueCandidates;
 use pgtop_core::config::{
     RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig, add_remote, list_remotes,
     remove_remote,
@@ -79,13 +81,14 @@ pub enum Commands {
     /// Monitor a remote database
     Monitor {
         /// Name of the remote to use
+        #[clap(add = ArgValueCandidates::new(completions::remotes))]
         remote: String,
         /// time in ms between two ticks. Used when running the main UI.
         #[clap(long, default_value_t = 1000)]
         tick_rate: u64,
         /// The layout to show: a saved one (~/.config/pgtop/layouts/<name>.json)
         /// or a built-in (default, minimal). Overrides the remote's `layout`.
-        #[clap(long)]
+        #[clap(long, add = ArgValueCandidates::new(completions::layouts))]
         layout: Option<String>,
     },
     /// Manage remotes (database connection profiles)
@@ -115,7 +118,7 @@ pub enum RemoteAction {
         database: String,
         /// TLS: disable, prefer (default), require or verify-full. Only
         /// verify-full checks the server's certificate.
-        #[clap(long, default_value = "prefer")]
+        #[clap(long, default_value = "prefer", add = ArgValueCandidates::new(completions::sslmodes))]
         sslmode: SslMode,
         /// PEM bundle of the CAs to trust for verify-full, instead of the
         /// OS trust store
@@ -127,12 +130,16 @@ pub enum RemoteAction {
     /// Remove a remote
     Remove {
         /// Name of the remote to remove
+        #[clap(add = ArgValueCandidates::new(completions::remotes))]
         name: String,
     },
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
+    // `COMPLETE=bash|zsh|fish pgtop`: the shell's registration script, or on
+    // Tab its candidates; either way this exits here (completions.rs).
+    clap_complete::CompleteEnv::with_factory(Cli::command).complete();
     let cli = Cli::parse();
     match &cli.command {
         Commands::Monitor {
