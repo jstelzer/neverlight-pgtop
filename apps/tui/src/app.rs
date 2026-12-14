@@ -192,6 +192,11 @@ impl<'a> App<'a> {
     }
 
     /// Tell the scheduler what changed: a tab, a pick, a refresh interval.
+    /// Whether the pool can connect now, or is waiting to try again.
+    pub fn link_status(&self) -> pgtop_core::link::Status {
+        self.runner.link_status()
+    }
+
     fn sync_wants(&mut self) {
         for (consumer, want) in self.desired() {
             if self.wanted.get(&consumer).copied() == want {
@@ -218,9 +223,26 @@ impl<'a> App<'a> {
                 Update::Answered {
                     result: JobResult::Table(result),
                     query: Job::Query(query),
+                    ..
+                } if result.unreachable.is_some()
+                    && self
+                        .query_results
+                        .get(&query)
+                        .is_some_and(|kept| kept.error.is_none()) =>
+                {
+                    // The server couldn't be reached: keep the rows, marked
+                    // with their age (#66). The top bar says why.
+                    if let Some(kept) = self.query_results.get_mut(&query) {
+                        kept.note = Some("offline");
+                    }
+                }
+                Update::Answered {
+                    result: JobResult::Table(mut result),
+                    query: Job::Query(query),
                     taken_at,
                 } => {
                     self.rates.answered(query, &result, taken_at);
+                    result.taken_at = Some(taken_at);
                     self.query_results.insert(query, result);
                     if self.search_state.is_active() {
                         self.recompute_search_results();
@@ -254,11 +276,7 @@ impl<'a> App<'a> {
         let views = self.rates.views.iter_mut();
         for (&query, result) in self.query_results.iter_mut().chain(views) {
             let stale = self.runner.freshness(Job::Query(query)) == Freshness::Stale;
-            match (stale, result.note) {
-                (true, None) => result.note = Some("stale"),
-                (false, Some("stale")) => result.note = None,
-                _ => {}
-            }
+            result.mark_stale(stale);
         }
     }
 

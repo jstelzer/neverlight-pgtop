@@ -6,16 +6,20 @@
 //! `SET` from then on. However they got there, `DbClient::verify_session`
 //! refuses a session that doesn't report them in effect. The pool's
 //! manager (`CredentialedManager`) asks for the password on every new
-//! connection (#65).
+//! connection (#65), checks every new connection's limits before the pool
+//! hands it out, and asks the link (`link.rs`, #66) before connecting: one
+//! attempt at a time, none while the link is down and backing off.
 
 use crate::config::{LimitsVia, SessionLimits};
 use crate::credentials::{CredentialError, Password};
+use crate::link::{Link, Refused};
 use deadpool::managed::{Manager, Metrics, RecycleError, RecycleResult};
 use pgtop_queries::deadpool_postgres::ClientWrapper;
+use pgtop_queries::queries::session::SessionGuards;
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 use tokio::task::JoinHandle;
 use tokio_postgres::error::SqlState;
 use tokio_postgres::{Client, Config, Error};
@@ -82,6 +86,43 @@ impl Resolution {
     }
 }
 
+/// The limits `guards` shows missing from a session held to `limits`:
+/// read-only, and each configured timeout. Every new connection is checked
+/// (`LimitedConnect::verify`), and `DbClient::verify_session` at startup.
+pub fn missing_limits(guards: &SessionGuards, limits: &SessionLimits) -> Vec<&'static str> {
+    let mut missing = Vec::new();
+    if guards.read_only != "on" || guards.transaction_read_only != "on" {
+        missing.push("read-only");
+    }
+    for (name, configured, actual) in [
+        (
+            "statement_timeout",
+            limits.statement_timeout_ms,
+            &guards.statement_timeout,
+        ),
+        ("lock_timeout", limits.lock_timeout_ms, &guards.lock_timeout),
+        (
+            "idle_in_transaction_session_timeout",
+            limits.idle_in_transaction_ms,
+            &guards.idle_in_transaction_timeout,
+        ),
+    ] {
+        if configured != 0 && actual == "0" {
+            missing.push(name);
+        }
+    }
+    missing
+}
+
+/// What pgtop says when a server doesn't hold a session to its limits.
+pub fn limits_not_applied(missing: &[&str]) -> String {
+    format!(
+        "the server didn't apply pgtop's session limits ({}); \
+         is a connection pooler dropping startup options?",
+        missing.join(", ")
+    )
+}
+
 /// The pool's connector: TLS, the limits, and how they're applied.
 pub(crate) struct LimitedConnect {
     tls: MakeRustlsConnect,
@@ -121,6 +162,27 @@ impl LimitedConnect {
         }
         Ok((client, task))
     }
+
+    /// Whether `client`'s session holds the limits: read-only and every
+    /// configured timeout in force, however they got there.
+    async fn verify(&self, client: &Client) -> Result<(), ConnectError> {
+        let guards = pgtop_queries::queries::session::session_guards()
+            .bind(client)
+            .all()
+            .await
+            .map_err(ConnectError::Postgres)?;
+        let Some(guards) = guards.first() else {
+            return Err(ConnectError::Limits(
+                "the server returned no session settings".to_string(),
+            ));
+        };
+        let missing = missing_limits(guards, &self.limits);
+        if missing.is_empty() {
+            Ok(())
+        } else {
+            Err(ConnectError::Limits(limits_not_applied(&missing)))
+        }
+    }
 }
 
 impl LimitedConnect {
@@ -151,6 +213,11 @@ pub enum ConnectError {
     Credentials(CredentialError),
     /// The server (or TLS, or the network) refused it.
     Postgres(Error),
+    /// Connected, but the session doesn't hold pgtop's limits: closed, never
+    /// used.
+    Limits(String),
+    /// The link is down and backing off: nothing was sent.
+    Refused(Refused),
 }
 
 impl fmt::Display for ConnectError {
@@ -158,6 +225,8 @@ impl fmt::Display for ConnectError {
         match self {
             ConnectError::Credentials(e) => write!(f, "{e}"),
             ConnectError::Postgres(e) => write!(f, "{e}"),
+            ConnectError::Limits(why) => write!(f, "{why}"),
+            ConnectError::Refused(e) => write!(f, "{e}"),
         }
     }
 }
@@ -167,6 +236,43 @@ impl std::error::Error for ConnectError {
         match self {
             ConnectError::Credentials(e) => Some(e),
             ConnectError::Postgres(e) => e.source(),
+            ConnectError::Limits(_) => None,
+            ConnectError::Refused(e) => Some(e),
+        }
+    }
+}
+
+/// The link, whatever a panicking holder left: its state is a value,
+/// always whole.
+pub(crate) fn lock(link: &Mutex<Link>) -> MutexGuard<'_, Link> {
+    link.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// One connect attempt, holding the turn: it tells the link how it went,
+/// and if it's dropped unfinished (the pool's create timeout) that counts
+/// as a failure, so a server that hangs connects is backed off from too.
+struct Attempt<'a> {
+    link: &'a Mutex<Link>,
+    done: bool,
+}
+
+impl Attempt<'_> {
+    fn succeeded(mut self) {
+        lock(self.link).succeeded();
+        self.done = true;
+    }
+
+    fn failed(mut self, cause: String) {
+        lock(self.link).failed(Instant::now(), cause, crate::link::jitter());
+        self.done = true;
+    }
+}
+
+impl Drop for Attempt<'_> {
+    fn drop(&mut self) {
+        if !self.done {
+            let cause = "no connection before the timeout".to_string();
+            lock(self.link).failed(Instant::now(), cause, crate::link::jitter());
         }
     }
 }
@@ -181,6 +287,9 @@ pub struct CredentialedManager {
     /// How long the password source may take.
     password_timeout: Duration,
     connect: LimitedConnect,
+    link: Arc<Mutex<Link>>,
+    /// Held for each attempt: one at a time.
+    turn: tokio::sync::Mutex<()>,
 }
 
 impl CredentialedManager {
@@ -189,21 +298,26 @@ impl CredentialedManager {
         password: Password,
         password_timeout: Duration,
         connect: LimitedConnect,
+        link: Arc<Mutex<Link>>,
     ) -> Self {
         CredentialedManager {
             config,
             password,
             password_timeout,
             connect,
+            link,
+            turn: tokio::sync::Mutex::new(()),
         }
     }
-}
 
-impl Manager for CredentialedManager {
-    type Type = ClientWrapper;
-    type Error = ConnectError;
+    fn may_connect(&self) -> Result<(), ConnectError> {
+        lock(&self.link)
+            .may_connect(Instant::now())
+            .map_err(ConnectError::Refused)
+    }
 
-    async fn create(&self) -> Result<ClientWrapper, ConnectError> {
+    /// The password, a connection with its limits, and their check.
+    async fn attempt(&self) -> Result<ClientWrapper, ConnectError> {
         let password = self
             .password
             .get(self.password_timeout)
@@ -216,7 +330,38 @@ impl Manager for CredentialedManager {
             .connect(&config)
             .await
             .map_err(ConnectError::Postgres)?;
+        if let Err(e) = self.connect.verify(&client).await {
+            task.abort();
+            return Err(e);
+        }
         Ok(ClientWrapper::new(client, task))
+    }
+}
+
+impl Manager for CredentialedManager {
+    type Type = ClientWrapper;
+    type Error = ConnectError;
+
+    /// Refused at once while the link backs off; otherwise wait for the
+    /// turn, ask again (the attempt before may just have failed), and try.
+    async fn create(&self) -> Result<ClientWrapper, ConnectError> {
+        self.may_connect()?;
+        let _turn = self.turn.lock().await;
+        self.may_connect()?;
+        let attempt = Attempt {
+            link: &self.link,
+            done: false,
+        };
+        match self.attempt().await {
+            Ok(client) => {
+                attempt.succeeded();
+                Ok(client)
+            }
+            Err(e) => {
+                attempt.failed(crate::db::describe(&e));
+                Err(e)
+            }
+        }
     }
 
     async fn recycle(

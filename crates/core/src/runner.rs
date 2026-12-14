@@ -98,6 +98,11 @@ where
         updates
     }
 
+    /// Whether the pool can connect now, or is waiting to try again.
+    pub fn link_status(&self) -> crate::link::Status {
+        self.db.link_status()
+    }
+
     pub fn freshness(&self, query: Q) -> Freshness {
         self.scheduler.freshness(query, Instant::now())
     }

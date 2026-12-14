@@ -8,9 +8,11 @@
 mod activity;
 mod common;
 mod credentials;
+mod flaky;
 mod health;
 mod pooler;
 mod queries;
+mod reconnect;
 mod saturation;
 mod scheduler;
 mod session;

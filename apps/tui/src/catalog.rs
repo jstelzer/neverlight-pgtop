@@ -78,10 +78,14 @@ macro_rules! catalog {
                         loading_message: concat!("Loading ", $name, "..."),
                     },
                     |client: DbClient| async move {
-                        client
-                            .$method()
-                            .await
-                            .map_err(|e| pgtop_core::db::describe(e.as_ref()).into())
+                        client.$method().await.map_err(|e| {
+                            let why = pgtop_core::db::describe(e.as_ref());
+                            if pgtop_core::db::unreachable(e.as_ref()) {
+                                Box::new(crate::query_system::Offline(why)) as _
+                            } else {
+                                why.into()
+                            }
+                        })
                     },
                 );
             )*

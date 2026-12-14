@@ -32,6 +32,8 @@ url.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+# The live tests' proxy (tests/live/flaky.rs).
+tokio = { workspace = true, features = ["net"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store.workspace = true

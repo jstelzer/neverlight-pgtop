@@ -185,6 +185,38 @@ guards. `pgtop_core::scheduler` implements it as a pure state machine (no
 clock, no I/O); its tests check the same invariants after every step of
 tens of thousands of random behaviours, and each guard removed fails them.
 
+**Reconnecting, modelled first** (#66). `specs/Reconnect.tla` is how the
+pool gets connections while the server comes and goes. TLC checks a model
+of three callers, a pool of two and three backoff levels:
+- at most one connect attempt in flight;
+- no query on a connection whose limits weren't checked;
+- the pool never over its size;
+- the backoff never shrinks while the link stays down;
+- no connect while down before the backoff runs out;
+- under fairness, a server that's back with the limits is reconnected to.
+
+Each guard was removed in turn and TLC produced a counterexample for its
+property. `pgtop_core::link` is the pure state machine. The pool's manager
+(`connect.rs`) asks it before connecting, makes one attempt at a time,
+verifies every new connection's limits before handing it out (not only the
+first, at startup), and counts an attempt dropped by the create timeout as
+a failure. The backoff doubles from 1 s to 30 s, with jitter. A level's
+shortest wait is the level before's longest, so it never shrinks,
+whatever the jitter.
+
+Live tests put a proxy of their own in front of the server
+(`tests/live/flaky.rs`): it cuts every connection, refuses new ones slowly,
+hangs, or strips `options` from the startup packet. They check:
+- backends terminated from another session are replaced;
+- a server away for 5 s under four panes refreshing every 100 ms sees at
+  most 5 connects, never two at once, and pgtop is back within a backoff
+  of its return;
+- a server back without the limits is refused, with the reason;
+- a hanging connect is backed off from.
+
+While the server can't be reached, panes keep their last rows marked
+`offline` with their age, and the top bar shows the link's state.
+
 **The TUI runs nothing itself.** It says what each pane, the Queries tab
 and the top bar show (`apps/tui/src/jobs.rs`); `pgtop_core::runner` starts,
 cancels and collects the scheduler's runs, `concurrent_queries` (default 1,
