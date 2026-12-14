@@ -272,7 +272,7 @@ Specialized analysis queries accessed via modal:
 
 ## Requirements
 
-- PostgreSQL 17 or 18
+- PostgreSQL 17, 18 or 19
 - A role in `pg_monitor` (every query is tested as one). Reading the
   config files for Settings Not in Effect needs superuser or EXECUTE on
   `pg_show_all_file_settings()`, `pg_hba_file_rules()` and

@@ -73,8 +73,8 @@ waits for it over TCP before cornucopia connects (#46): cornucopia's own
 container mode could reach the image's init server as it shut down. With the
 init held open, a socket-only wait failed 5 of 5 runs and the TCP wait none.
 
-**What pgtop does to a live server.** `just test-live 17` and
-`just test-live 18` (CI's `just test-live` jobs) run `crates/core/tests/live/`
+**What pgtop does to a live server.** `just test-live 17`, `18` and `19`
+(CI's `just test-live` jobs) run `crates/core/tests/live/`
 against a throwaway Postgres of that version, with TLS from a CA made for the
 run, `pg_stat_statements` preloaded, an `archive_command` that always fails,
 and a streaming standby whose replay is held back an hour. Each guarantee is a test:

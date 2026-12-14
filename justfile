@@ -218,7 +218,7 @@ check-specs:
         grep -E "distinct states found|Finished in" "$out"
     done
 
-# Live tests (crates/core/tests/live/) on a throwaway Postgres: just test-live 17|18
+# Live tests (crates/core/tests/live/) on a throwaway Postgres: just test-live 17|18|19
 # The server runs TLS with a certificate for localhost from a CA made for
 # the run, so verify-full is tested both ways. Images are pinned by digest,
 # like cornucopia's. It's set up to have the conditions the health queries
@@ -233,7 +233,8 @@ test-live pg:
     case "{{pg}}" in
     17) image=docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 ;;
     18) image=docker.io/library/postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328 ;;
-    *) echo "test-live: Postgres 17 or 18, not {{pg}}" >&2; exit 2 ;;
+    19) image=docker.io/library/postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e ;;
+    *) echo "test-live: Postgres 17, 18 or 19, not {{pg}}" >&2; exit 2 ;;
     esac
     name="pgtop-live-{{pg}}-$$"
     work=$(mktemp -d)
