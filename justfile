@@ -16,30 +16,11 @@ check: file-size check-architecture fmt clippy test
 file-size:
     #!/usr/bin/env bash
     set -euo pipefail
-    exempt='
-    apps/tui/src/app.rs 600
-    apps/tui/src/ui.rs 740
-    '
     git ls-files -- '*.rs' ':!:crates/queries/**' |
         while IFS= read -r f; do printf '%s %s\n' "$(wc -l < "$f" | tr -d ' ')" "$f"; done |
-        EXEMPT="$exempt" awk '
-            BEGIN {
-                n = split(ENVIRON["EXEMPT"], rows, "\n")
-                for (i = 1; i <= n; i++) if (split(rows[i], kv, " ") == 2) cap[kv[1]] = kv[2]
-            }
-            {
-                lines = $1; path = $2; limit = 500
-                if (path in cap) {
-                    seen[path] = 1
-                    if (lines <= limit) { printf "%s: %d lines, under the %d limit now: remove it from the file-size exempt list\n", path, lines, limit; bad = 1 }
-                    else if (lines > cap[path]) { printf "%s: grew from %d to %d lines; exempt files may only shrink (split it)\n", path, cap[path], lines; bad = 1 }
-                } else if (lines > limit) { printf "%s: %d lines, over the %d limit; split it (docs/code-conventions.md)\n", path, lines, limit; bad = 1 }
-            }
-            END {
-                for (p in cap) if (!(p in seen)) { printf "%s: on the file-size exempt list but not tracked; remove it\n", p; bad = 1 }
-                if (bad) exit 1
-                print "file sizes ok"
-            }'
+        awk '
+            $1 > 500 { printf "%s: %d lines, over the 500 limit; split it (docs/code-conventions.md)\n", $2, $1; bad = 1 }
+            END { if (bad) exit 1; print "file sizes ok" }'
 
 # crates/queries is generated: formatting it would only make it differ from
 # what cornucopia writes (`just check-queries`).
