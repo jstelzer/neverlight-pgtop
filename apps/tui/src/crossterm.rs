@@ -1,6 +1,8 @@
 use crate::{app::App, ui};
 use crossterm::{
-    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode},
+    event::{
+        self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyModifiers,
+    },
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
@@ -53,14 +55,76 @@ where
         if crossterm::event::poll(tick_rate)?
             && let Event::Key(key) = event::read()?
         {
-            match key.code {
-                KeyCode::Left => app.on_left(),
-                KeyCode::Right => app.on_right(),
-                _ => app.on_key_code(key.code),
+            match route(key, app.mode.is_normal()) {
+                Route::Ignore => {}
+                Route::PreviousTab => app.on_left(),
+                Route::NextTab => app.on_right(),
+                Route::Key(code) => app.on_key_code(code),
             }
         }
         if app.should_quit {
             return Ok(());
         }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Route {
+    Ignore,
+    PreviousTab,
+    NextTab,
+    Key(KeyCode),
+}
+
+/// Where a key goes. Ctrl and Alt chords are the editor's or the
+/// terminal's, never pgtop's: dropping the modifier would turn C-w into w
+/// and C-h into h. The arrows switch tabs only outside layout mode, whose
+/// prompts and lists have keys of their own.
+fn route(key: KeyEvent, normal_mode: bool) -> Route {
+    if key
+        .modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+    {
+        return Route::Ignore;
+    }
+    match key.code {
+        KeyCode::Left if normal_mode => Route::PreviousTab,
+        KeyCode::Right if normal_mode => Route::NextTab,
+        code => Route::Key(code),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
+        KeyEvent::new(code, modifiers)
+    }
+
+    #[test]
+    fn ctrl_and_alt_chords_are_not_pgtops() {
+        for modifiers in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
+            for c in ['w', 'h', 'q', 'Q'] {
+                assert_eq!(route(key(KeyCode::Char(c), modifiers), true), Route::Ignore);
+            }
+        }
+        let shifted = key(KeyCode::Char('O'), KeyModifiers::SHIFT);
+        assert_eq!(route(shifted, false), Route::Key(KeyCode::Char('O')));
+    }
+
+    #[test]
+    fn arrows_switch_tabs_only_outside_layout_mode() {
+        let none = KeyModifiers::NONE;
+        assert_eq!(route(key(KeyCode::Left, none), true), Route::PreviousTab);
+        assert_eq!(route(key(KeyCode::Right, none), true), Route::NextTab);
+        assert_eq!(
+            route(key(KeyCode::Left, none), false),
+            Route::Key(KeyCode::Left)
+        );
+        assert_eq!(
+            route(key(KeyCode::Backspace, none), false),
+            Route::Key(KeyCode::Backspace)
+        );
     }
 }

@@ -1,6 +1,7 @@
 use crate::jobs::{Consumer, Job, JobResult};
 use crate::layout::{Layout, Tab};
 use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
+use crate::state::{ConnectionInfo, SearchState, TabsState};
 use crossterm::event::KeyCode;
 use pgtop_core::config::SessionLimits;
 use pgtop_core::db::DbClient;
@@ -47,86 +48,6 @@ macro_rules! timing_adjusters {
     };
 }
 
-// Connection info for the top bar
-#[derive(Debug, Clone)]
-pub struct ConnectionInfo {
-    pub host: String,
-    pub port: u16,
-    pub database: String,
-    pub user: String,
-    pub version: Option<String>,
-    pub tps: Option<f64>,                     // Transactions per second
-    pub qps: Option<f64>,                     // Rows per second (from tup_returned)
-    pub cache_hit_ratio: Option<f64>,         // Cache hit percentage
-    pub db_size_mb: Option<f64>,              // Database size in MB
-    pub total_connections: Option<i32>,       // Total connections
-    pub replication_lag_seconds: Option<i32>, // Replication lag for replicas
-}
-
-impl Default for ConnectionInfo {
-    fn default() -> Self {
-        Self {
-            host: "unknown".to_string(),
-            port: 5432,
-            database: "unknown".to_string(),
-            user: "unknown".to_string(),
-            version: None,
-            tps: None,
-            qps: None,
-            cache_hit_ratio: None,
-            db_size_mb: None,
-            total_connections: None,
-            replication_lag_seconds: None,
-        }
-    }
-}
-
-#[derive(Clone)]
-pub struct TabsState {
-    pub titles: Vec<String>,
-    pub index: usize,
-}
-
-impl TabsState {
-    pub fn new(titles: Vec<String>) -> TabsState {
-        TabsState { titles, index: 0 }
-    }
-
-    pub fn next(&mut self) {
-        self.index = (self.index + 1) % self.titles.len();
-    }
-
-    pub fn previous(&mut self) {
-        if self.index > 0 {
-            self.index -= 1;
-        } else {
-            self.index = self.titles.len() - 1;
-        }
-    }
-}
-
-// Simplified search state
-#[derive(Debug, Default)]
-pub struct SearchState {
-    pub mode: bool,
-    pub input: String,
-    pub results: Vec<usize>,
-    pub cursor: usize,
-}
-
-impl SearchState {
-    pub fn clear(&mut self) {
-        self.mode = false;
-        self.input.clear();
-        self.results.clear();
-        self.cursor = 0;
-    }
-
-    pub fn is_active(&self) -> bool {
-        !self.input.is_empty()
-    }
-}
-
 // Enhanced App struct for multi-pane layout
 pub struct App<'a> {
     pub title: &'a str,
@@ -166,6 +87,15 @@ pub struct App<'a> {
     limits: SessionLimits,
     // Configurable timing settings
     pub timing_config: pgtop_core::config::TimingConfig,
+    // Layout mode (#38, `crate::layout_mode`)
+    pub mode: crate::layout_mode::Mode,
+    pub keys: crate::keys::LayoutKeys,
+    /// The layout's name, offered when saving it.
+    pub layout_name: String,
+    pub layouts_dir: std::path::PathBuf,
+    /// One line for the user (a layout saved, an edit refused) until the
+    /// next key.
+    pub notice: Option<String>,
 }
 
 impl<'a> App<'a> {
@@ -188,8 +118,7 @@ impl<'a> App<'a> {
             total_connections: None,
             replication_lag_seconds: None,
         };
-        let mut titles: Vec<String> = layout.tabs.iter().map(|t| t.title.clone()).collect();
-        titles.push("Queries".to_string());
+        let titles = tab_titles(&layout);
 
         let mut registry = QueryRegistry::new();
         crate::catalog::register_all(&mut registry);
@@ -220,6 +149,11 @@ impl<'a> App<'a> {
             wanted: BTreeMap::new(),
             limits: remote_config.limits,
             timing_config: remote_config.timing.clone(),
+            mode: crate::layout_mode::Mode::Normal,
+            keys: crate::keys::LayoutKeys::default(),
+            layout_name: "default".to_string(),
+            layouts_dir: pgtop_core::layout::dir().unwrap_or_default(),
+            notice: None,
         }
     }
 
@@ -403,7 +337,16 @@ impl<'a> App<'a> {
     }
 
     // Pane navigation
-    fn pane_count(&self) -> usize {
+    /// Show `layout` from now on, keeping the tab and pane where they
+    /// still exist.
+    pub fn set_layout(&mut self, layout: Layout) {
+        self.tabs.titles = tab_titles(&layout);
+        self.layout = layout;
+        self.tabs.index = self.tabs.index.min(self.layout.tabs.len());
+        self.focused_pane = self.focused_pane.min(self.pane_count().saturating_sub(1));
+    }
+
+    pub fn pane_count(&self) -> usize {
         self.current_tab().map_or(0, |t| t.panes.len())
     }
 
@@ -429,7 +372,7 @@ impl<'a> App<'a> {
 
     // Simplified key handling
     pub fn on_key_code(&mut self, code: KeyCode) {
-        // Remove this line since queries is now handled per context
+        self.notice = None;
 
         if self.query_modal_open {
             let modal_queries = PredefinedQuery::modal_queries();
@@ -480,6 +423,10 @@ impl<'a> App<'a> {
                 _ => {}
             }
             return;
+        }
+        let enter = KeyCode::Char(self.keys.key(crate::keys::Action::EnterLayoutMode));
+        if !self.mode.is_normal() || code == enter {
+            return crate::layout_mode::on_key(self, code);
         }
 
         match code {
@@ -652,3 +599,10 @@ impl<'a> App<'a> {
 #[cfg(test)]
 #[path = "app_tests.rs"]
 mod tests;
+
+/// The tab bar: the layout's tabs, then Queries.
+fn tab_titles(layout: &Layout) -> Vec<String> {
+    let mut titles: Vec<String> = layout.tabs.iter().map(|t| t.title.clone()).collect();
+    titles.push("Queries".to_string());
+    titles
+}

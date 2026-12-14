@@ -170,6 +170,36 @@ pub fn save_to(dir: &Path, name: &str, layout: &Layout) -> io::Result<()> {
     crate::config::write_private(&path_in(dir, name)?, &layout.to_json())
 }
 
+/// The layouts saved in `dir`, by name, sorted.
+pub fn list_in(dir: &Path) -> io::Result<Vec<String>> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let path = entry?.path();
+        let name = path
+            .file_stem()
+            .and_then(|n| n.to_str())
+            .map(str::to_string);
+        if let Some(name) = name
+            && path.extension().is_some_and(|e| e == "json")
+            && check_name(&name).is_ok()
+        {
+            names.push(name);
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// Delete the layout saved as `name` in `dir`.
+pub fn delete_in(dir: &Path, name: &str) -> io::Result<()> {
+    fs::remove_file(path_in(dir, name)?)
+}
+
 #[cfg(test)]
 #[path = "layout_tests.rs"]
 mod tests;

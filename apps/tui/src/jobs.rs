@@ -2,8 +2,8 @@
 //! what (consumers), what can run (jobs), and how a run's result comes back.
 //! The TUI starts no query itself.
 
-use crate::app::ConnectionInfo;
 use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
+use crate::state::ConnectionInfo;
 use pgtop_core::db::TopBarInfo;
 use pgtop_core::runner::Exec;
 use rust_decimal::prelude::*;

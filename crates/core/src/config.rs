@@ -4,6 +4,7 @@
 //! directory 0700, the file 0600, written whole or not at all.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
@@ -16,6 +17,10 @@ const CONFIG_FILE: &str = "config.json";
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
 pub struct Config {
     pub remotes: Vec<RemoteConfig>,
+    /// Layout mode's keys by action (`"split_below": "2"`), replacing the
+    /// TUI's defaults one by one.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub layout_keys: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
