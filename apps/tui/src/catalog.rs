@@ -130,6 +130,21 @@ catalog! {
         [gid, xid_age, prepared_for, owner, database];
     WaitEvents: WaitEvents, "Wait Events", wait_events,
         [wait_event_type, wait_event, backends, example_pid, longest];
+    ConnectionHeadroom: ConnectionHeadroom, "Connection Headroom", connection_headroom,
+        [kind, name, connections, pct_of_limit];
+    TopStatements: PgStatStatementsTop, "Top Statements", top_statements,
+        [top_by, calls, total_ms, mean_ms, rows, shared_blks_read, temp_blks_written, query];
+    ReplicationLag: ReplicationLag, "Replication Lag", replication_lag,
+        [standby, client, state, sync_state, unsent_bytes, unflushed_bytes, unreplayed_bytes,
+         write_lag, flush_lag, replay_lag, since_reply];
+    WalArchiver: WalArchiver, "WAL Archiver", wal_archiver,
+        [archive_mode, archived_count, failed_count, failing, last_archived_wal,
+         since_archived, last_failed_wal, since_failed, ready_to_archive];
+    DatabaseCounters: DatabaseCounters, "Database Counters", database_counters,
+        [database, checksum_failures, deadlocks, conflicts, sessions_killed, sessions_fatal,
+         rollback_pct, temp_files, temp_size, since_reset];
+    MaintenanceProgress: MaintenanceProgress, "Maintenance Progress", maintenance_progress,
+        [pid, command, target, phase, done, running_for];
 }
 
 #[cfg(test)]

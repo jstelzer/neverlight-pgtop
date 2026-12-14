@@ -3,7 +3,6 @@
 //! reports it.
 
 use crate::common::*;
-use std::time::Duration;
 use tokio_postgres::Client;
 
 /// Use up `n` transaction IDs, one autocommitted statement each.
@@ -14,32 +13,6 @@ async fn burn_xids(session: &Client, n: usize) {
             .await
             .expect("burn an xid");
     }
-}
-
-async fn pid(session: &Client) -> i32 {
-    session
-        .query_one("SELECT pg_backend_pid()", &[])
-        .await
-        .expect("pid")
-        .get(0)
-}
-
-/// Run `sql` on its own session in the background; it's expected to block.
-async fn blocked(sql: String) -> (i32, tokio::task::JoinHandle<()>) {
-    let session = setup_session().await;
-    let pid = pid(&session).await;
-    let task = tokio::spawn(async move {
-        session
-            .batch_execute(&sql)
-            .await
-            .expect("the blocked statement, once unblocked");
-    });
-    (pid, task)
-}
-
-/// Let blocked statements reach the lock queue.
-async fn settle() {
-    tokio::time::sleep(Duration::from_millis(400)).await;
 }
 
 #[tokio::test]

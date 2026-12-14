@@ -26,6 +26,10 @@ pub use pgtop_queries::queries::health::{
 };
 pub use pgtop_queries::queries::largest_things::{LargestIndexes, LargestTables};
 pub use pgtop_queries::queries::main::LockInfo;
+pub use pgtop_queries::queries::saturation::{
+    ConnectionHeadroom, DatabaseCounters, MaintenanceProgress, PgStatStatementsStatus,
+    PgStatStatementsTop, ReplicationLag, WalArchiver,
+};
 pub use pgtop_queries::queries::session::SessionGuards;
 pub use pgtop_queries::queries::stats::AutoVacuumStats;
 pub use pgtop_queries::queries::stats::CheckpointStatsPg17;
@@ -259,8 +263,81 @@ impl DbClient {
         pgtop_queries::queries::health::wait_events
     );
     define_query_method!(
+        connection_headroom,
+        ConnectionHeadroom,
+        pgtop_queries::queries::saturation::connection_headroom
+    );
+    define_query_method!(
+        pg_stat_statements_status,
+        PgStatStatementsStatus,
+        pgtop_queries::queries::saturation::pg_stat_statements_status
+    );
+    define_query_method!(
+        pg_stat_statements_top,
+        PgStatStatementsTop,
+        pgtop_queries::queries::saturation::pg_stat_statements_top
+    );
+    define_query_method!(
+        replication_lag,
+        ReplicationLag,
+        pgtop_queries::queries::saturation::replication_lag
+    );
+    define_query_method!(
+        wal_archiver,
+        WalArchiver,
+        pgtop_queries::queries::saturation::wal_archiver
+    );
+    define_query_method!(
+        database_counters,
+        DatabaseCounters,
+        pgtop_queries::queries::saturation::database_counters
+    );
+    define_query_method!(
+        maintenance_progress,
+        MaintenanceProgress,
+        pgtop_queries::queries::saturation::maintenance_progress
+    );
+    define_query_method!(
         session_guards,
         SessionGuards,
         pgtop_queries::queries::session::session_guards
     );
+}
+
+impl DbClient {
+    /// The top statements from pg_stat_statements, or one row saying why
+    /// there are none: the extension isn't created in this database, or its
+    /// library isn't preloaded. Checked first, so a server without it shows
+    /// the reason instead of logging an error at every refresh.
+    pub async fn top_statements(&self) -> Result<Vec<PgStatStatementsTop>, Box<dyn Error>> {
+        let Some(status) = self.pg_stat_statements_status().await?.pop() else {
+            return Err("pg_stat_statements_status returned no row".into());
+        };
+        if !status.installed {
+            return Ok(vec![statements_notice(STATEMENTS_NOT_INSTALLED)]);
+        }
+        if !status.loaded {
+            return Ok(vec![statements_notice(STATEMENTS_NOT_LOADED)]);
+        }
+        self.pg_stat_statements_top().await
+    }
+}
+
+pub const STATEMENTS_NOT_INSTALLED: &str =
+    "pg_stat_statements is not installed in this database: CREATE EXTENSION pg_stat_statements";
+pub const STATEMENTS_NOT_LOADED: &str =
+    "pg_stat_statements is not loaded: add it to shared_preload_libraries and restart";
+
+/// A row that carries only a message, in the query column.
+fn statements_notice(message: &str) -> PgStatStatementsTop {
+    PgStatStatementsTop {
+        top_by: String::new(),
+        calls: 0,
+        total_ms: 0.0,
+        mean_ms: 0.0,
+        rows: 0,
+        shared_blks_read: 0,
+        temp_blks_written: 0,
+        query: message.to_owned(),
+    }
 }

@@ -156,12 +156,15 @@ check-queries:
     fi
     echo "crates/queries matches queries/*.sql"
 
-# A local Postgres to point a remote at (docker-compose.yml).
+# Live tests (crates/core/tests/live/) on a throwaway Postgres: just test-live 17|18
 # The server runs TLS with a certificate for localhost from a CA made for
 # the run, so verify-full is tested both ways. Images are pinned by digest,
-# like cornucopia's. One test at a time: the health tests create server-wide
-# conditions (xmin holders, frozen tables) that another test's would mask.
-# Live tests (crates/core/tests/live.rs) on a throwaway Postgres: just test-live 17|18
+# like cornucopia's. It's set up to have the conditions the health queries
+# look for: pg_stat_statements preloaded and created, an archive_command that
+# always fails, and a streaming standby (sharing the primary's network, so
+# 127.0.0.1 replication is trusted) whose replay is held back an hour.
+# One test at a time: the health tests create server-wide conditions (xmin
+# holders, frozen tables) that another test's would mask.
 test-live pg:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -172,7 +175,8 @@ test-live pg:
     esac
     name="pgtop-live-{{pg}}-$$"
     work=$(mktemp -d)
-    trap 'docker rm -f "$name" >/dev/null 2>&1; rm -rf "$work"' EXIT
+    standby=pgtop-live-standby
+    trap 'docker rm -f "$name" "$name-standby" >/dev/null 2>&1; rm -rf "$work"' EXIT
     docker run -d --name "$name" -e POSTGRES_PASSWORD=pgtop-live -p 127.0.0.1::5432 \
         --entrypoint sh "$image" -c '
             set -e
@@ -186,6 +190,8 @@ test-live pg:
                 -days 1 -extfile ext -out server.crt 2>/dev/null
             chown postgres server.key server.crt; chmod 600 server.key
             exec docker-entrypoint.sh postgres -c ssl=on -c max_prepared_transactions=10 \
+                -c shared_preload_libraries=pg_stat_statements \
+                -c archive_mode=on -c archive_command=false \
                 -c ssl_cert_file=$d/server.crt -c ssl_key_file=$d/server.key' >/dev/null
     for _ in $(seq 60); do
         docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres 2>/dev/null && break
@@ -193,11 +199,25 @@ test-live pg:
     done
     docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres ||
         { docker logs "$name" >&2; echo "test-live: Postgres {{pg}} didn't start" >&2; exit 1; }
+    docker exec "$name" psql -q -U postgres -c 'CREATE EXTENSION pg_stat_statements'
+    docker run -d --name "$name-standby" --network "container:$name" --user postgres \
+        --entrypoint sh "$image" -c "
+            pg_basebackup -h 127.0.0.1 -p 5432 -U postgres -D /tmp/standby -X stream -R &&
+            exec postgres -D /tmp/standby -p 5433 -c recovery_min_apply_delay=1h -c max_prepared_transactions=10 \
+                -c 'primary_conninfo=host=127.0.0.1 port=5432 user=postgres application_name=$standby'" >/dev/null
+    for _ in $(seq 60); do
+        [ "$(docker exec "$name" psql -U postgres -Atc \
+            "SELECT count(*) FROM pg_stat_replication WHERE application_name = '$standby' AND state = 'streaming'")" = 1 ] && break
+        sleep 1
+    done
+    [ "$(docker exec "$name" psql -U postgres -Atc "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'")" = 1 ] ||
+        { docker logs "$name-standby" >&2; echo "test-live: the standby didn't start streaming" >&2; exit 1; }
     docker cp -q "$name:/etc/pgtop-tls/ca.crt" "$work/ca.crt"
     PGTOP_LIVE_PORT=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://') \
-    PGTOP_LIVE_PASSWORD=pgtop-live PGTOP_LIVE_CA="$work/ca.crt" PGTOP_LIVE_VERSION={{pg}} \
+    PGTOP_LIVE_PASSWORD=pgtop-live PGTOP_LIVE_CA="$work/ca.crt" PGTOP_LIVE_VERSION={{pg}} PGTOP_LIVE_STANDBY=$standby \
         cargo test --locked -p pgtop-core --test live -- --ignored --test-threads=1
 
+# A local Postgres to point a remote at (docker-compose.yml).
 db-up:
     docker compose up -d
 

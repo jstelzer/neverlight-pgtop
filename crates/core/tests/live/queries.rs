@@ -90,16 +90,28 @@ async fn every_query_runs_and_decodes() {
         xmin_horizon,
         prepared_xacts,
         wait_events,
+        connection_headroom,
+        pg_stat_statements_status,
+        pg_stat_statements_top,
+        top_statements,
+        replication_lag,
+        wal_archiver,
+        database_counters,
+        maintenance_progress,
     );
     assert!(failed.is_empty(), "queries failed:\n{}", failed.join("\n"));
 
     // A query added to DbClient must be added above too.
-    let defined = include_str!("../../src/db.rs")
-        .matches("define_query_method!(")
-        .count();
-    assert_eq!(
-        ran.len(),
-        defined,
-        "every_query_runs_and_decodes doesn't run every query"
+    let defined: Vec<&str> = include_str!("../../src/db.rs")
+        .split("define_query_method!(")
+        .skip(1)
+        .filter_map(|rest| rest.split(',').next())
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && !name.contains(char::is_whitespace))
+        .collect();
+    let missing: Vec<_> = defined.iter().filter(|d| !ran.contains(d)).collect();
+    assert!(
+        !defined.is_empty() && missing.is_empty(),
+        "every_query_runs_and_decodes doesn't run: {missing:?}"
     );
 }
