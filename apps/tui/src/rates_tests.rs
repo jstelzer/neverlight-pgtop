@@ -132,6 +132,7 @@ pub(crate) fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> TopBarSa
         info,
         wal_bytes: Some(wal),
         aurora: false,
+        sessions: pgtop_core::sessions::Sessions::All,
     }
 }
 

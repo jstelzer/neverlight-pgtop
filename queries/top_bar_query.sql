@@ -60,3 +60,11 @@ SELECT to_regproc('aurora_version') IS NOT NULL AS aurora;
 -- bar samples (#31): a cumulative counter. Not on Aurora (server_kind).
 --! wal_written
 SELECT wal_bytes FROM pg_stat_wal;
+
+-- Whether this role reads other sessions in full: without pg_read_all_stats
+-- (pg_monitor grants it) pg_stat_activity shows other sessions' queries as
+-- `<insufficient privilege>` and nulls their state, times and wait events,
+-- and pg_stat_statements hides other users' query text. pg_has_role never
+-- fails, whatever the role may read (#67).
+--! sessions_visible
+SELECT pg_has_role('pg_read_all_stats', 'USAGE') AS read_all_stats;

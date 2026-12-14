@@ -84,6 +84,7 @@ pub fn apply_top_bar(info: &mut ConnectionInfo, sample: &TopBarSample) {
     info.total_connections = Some(stats.active_connections);
     info.replication_lag_seconds = stats.replication_lag_seconds;
     info.transport = Some(crate::state::Transport::from_ssl(stats.ssl));
+    info.sessions = sample.sessions;
     // Rates between this sample and the last, timed by the server's clock
     // (#31): none from the first sample, and none for a counter that went
     // down (stats reset).

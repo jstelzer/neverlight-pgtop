@@ -244,6 +244,16 @@ or an average since reset. Which columns are counters is declared per query
 its query. `tests/live/saturation.rs`: the top bar's counters move with a
 write. Each guard was broken and its test failed.
 
+**A role that can't see other sessions is told so** (#67). Without
+`pg_read_all_stats`, the panes built on `pg_stat_activity`,
+`pg_stat_progress_*` and `pg_stat_statements` show other sessions blank,
+which reads as an idle server. Core asks `pg_has_role` at each top bar
+sample (`pgtop_core::sessions`), and the TUI marks the top bar and each of
+those panes. Which panes those are is a list in core, and a test derives it
+from `queries/*.sql` (comments and string literals stripped): a new query on
+those views that isn't listed fails it. A live test runs as a role with
+only `LOGIN`, then grants `pg_monitor` and sees the next sample change.
+
 **Aurora's refusals are decided in core** (#68). Aurora refuses some stock
 statistics functions outright (`pg_stat_get_wal()`, behind `pg_stat_wal`),
 and one such call fails the whole query. The top bar sample

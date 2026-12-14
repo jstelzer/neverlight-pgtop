@@ -429,3 +429,32 @@ impl WalWrittenStmt {
         }
     }
 }
+pub struct SessionsVisibleStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn sessions_visible() -> SessionsVisibleStmt {
+    SessionsVisibleStmt(
+        "SELECT pg_has_role('pg_read_all_stats', 'USAGE') AS read_all_stats",
+        None,
+    )
+}
+impl SessionsVisibleStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> BoolQuery<'c, 'a, 's, C, bool, 0> {
+        BoolQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |row| Ok(row.try_get(0)?),
+            mapper: |it| it,
+        }
+    }
+}
