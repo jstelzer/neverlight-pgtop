@@ -31,6 +31,10 @@ pub struct RemoteConfig {
     pub limits: SessionLimits,
     #[serde(default)]
     pub timing: TimingConfig,
+    /// The layout to start with (`crate::layout`) when `--layout` doesn't
+    /// name one; the built-in default if neither does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
 }
 
 /// How the connection is encrypted, with libpq's `sslmode` names.
@@ -157,6 +161,15 @@ pub fn config_path() -> io::Result<PathBuf> {
     Ok(dir.join(CONFIG_DIR).join(CONFIG_FILE))
 }
 
+/// The directory pgtop's config file is in.
+pub(crate) fn pgtop_dir() -> io::Result<PathBuf> {
+    let path = config_path()?;
+    let Some(dir) = path.parent() else {
+        return Err(io::Error::other("config path has no directory"));
+    };
+    Ok(dir.to_path_buf())
+}
+
 /// The base config directory: `$XDG_CONFIG_HOME` if it is an absolute path
 /// (the XDG spec says to ignore a relative one), else `<home>/.config`. Not
 /// `dirs::config_dir()`, which on macOS is `~/Library/Application Support`:
@@ -206,11 +219,16 @@ fn drop_legacy_passwords(value: &mut serde_json::Value) -> bool {
     dropped
 }
 
-/// Write `config` to `path`: the directory made 0700 if new, the file 0600,
-/// written to a temporary file in the same directory and renamed over the
-/// old one, so a crash leaves the old file or the new one, never half of
-/// either. An existing directory or file that's more open gets tightened.
+/// Write `config` to `path`, private to its owner (`write_private`).
 pub fn save_config_to(path: &Path, config: &Config) -> io::Result<()> {
+    write_private(path, &serde_json::to_string_pretty(config)?)
+}
+
+/// Write `contents` to `path`: the directory made 0700 if new, the file
+/// 0600, written to a temporary file in the same directory and renamed over
+/// the old one, so a crash leaves the old file or the new one, never half
+/// of either. An existing directory or file that's more open gets tightened.
+pub(crate) fn write_private(path: &Path, contents: &str) -> io::Result<()> {
     let Some(dir) = path.parent() else {
         return Err(io::Error::other(format!(
             "{}: no parent directory",
@@ -223,15 +241,24 @@ pub fn save_config_to(path: &Path, config: &Config) -> io::Result<()> {
         .create(dir)?;
     fs::set_permissions(dir, fs::Permissions::from_mode(0o700))?;
 
-    let json = serde_json::to_string_pretty(config)?;
-    let tmp = dir.join(format!(".{CONFIG_FILE}.{}.tmp", std::process::id()));
+    let Some(name) = path.file_name() else {
+        return Err(io::Error::other(format!(
+            "{}: no file name",
+            path.display()
+        )));
+    };
+    let tmp = dir.join(format!(
+        ".{}.{}.tmp",
+        name.to_string_lossy(),
+        std::process::id()
+    ));
     let write = || -> io::Result<()> {
         let mut file = fs::OpenOptions::new()
             .write(true)
             .create_new(true)
             .mode(0o600)
             .open(&tmp)?;
-        file.write_all(json.as_bytes())?;
+        file.write_all(contents.as_bytes())?;
         file.sync_all()?;
         fs::rename(&tmp, path)
     };

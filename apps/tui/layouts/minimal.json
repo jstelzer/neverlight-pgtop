@@ -1,0 +1,13 @@
+{
+  "tabs": [
+    {
+      "title": "Minimal",
+      "root": {
+        "pane": {
+          "query": "active_connections",
+          "refresh_seconds": 30
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "tabs": [
+    {
+      "title": "Main",
+      "root": {
+        "rows": {
+          "ratio": 60,
+          "first": {
+            "pane": {
+              "query": "active_connections"
+            }
+          },
+          "second": {
+            "columns": {
+              "ratio": 50,
+              "first": {
+                "pane": {
+                  "query": "lock_info"
+                }
+              },
+              "second": {
+                "pane": {
+                  "query": "database_sizes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "Activity",
+      "root": {
+        "rows": {
+          "ratio": 60,
+          "first": {
+            "pane": {
+              "query": "slow_queries"
+            }
+          },
+          "second": {
+            "columns": {
+              "ratio": 50,
+              "first": {
+                "pane": {
+                  "query": "long_running_transactions"
+                }
+              },
+              "second": {
+                "pane": {
+                  "query": "idle_in_transaction"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "Stats",
+      "root": {
+        "rows": {
+          "ratio": 60,
+          "first": {
+            "pane": {
+              "query": "high_io_tables"
+            }
+          },
+          "second": {
+            "columns": {
+              "ratio": 50,
+              "first": {
+                "pane": {
+                  "query": "checkpoint_stats"
+                }
+              },
+              "second": {
+                "pane": {
+                  "query": "io_stats"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "title": "Health",
+      "root": {
+        "rows": {
+          "ratio": 60,
+          "first": {
+            "pane": {
+              "query": "wraparound_risk"
+            }
+          },
+          "second": {
+            "columns": {
+              "ratio": 50,
+              "first": {
+                "pane": {
+                  "query": "replication_slots"
+                }
+              },
+              "second": {
+                "pane": {
+                  "query": "xmin_horizon"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

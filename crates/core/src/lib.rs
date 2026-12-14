@@ -6,6 +6,7 @@ pub mod cancel;
 pub mod config;
 pub mod credentials;
 pub mod db;
+pub mod layout;
 pub mod runner;
 pub mod scheduler;
 mod tls;

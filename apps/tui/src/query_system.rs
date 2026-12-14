@@ -54,33 +54,7 @@ impl QueryResult {
     }
 }
 
-/// The tabs, left to right. All but the last show three panes; the last
-/// is the Queries tab, one query picked from the modal.
-pub const TAB_TITLES: [&str; 5] = ["Main", "Activity", "Stats", "Health", "Queries"];
-pub const QUERIES_TAB: usize = TAB_TITLES.len() - 1;
-
 impl PredefinedQuery {
-    /// The panes' queries (top, bottom left, bottom right) of a pane tab;
-    /// None for the Queries tab.
-    pub fn pane_tab_queries(tab: usize) -> Option<&'static [PredefinedQuery]> {
-        match tab {
-            0 => Some(Self::main_tab_queries()),
-            1 => Some(Self::activity_tab_queries()),
-            2 => Some(Self::stats_tab_queries()),
-            3 => Some(Self::health_tab_queries()),
-            _ => None,
-        }
-    }
-
-    /// The outage risks, without asking.
-    pub fn health_tab_queries() -> &'static [PredefinedQuery] {
-        &[
-            PredefinedQuery::WraparoundRisk,   // Top pane
-            PredefinedQuery::ReplicationSlots, // Bottom left
-            PredefinedQuery::XminHorizon,      // Bottom right
-        ]
-    }
-
     // Only queries available in the dropdown modal (Queries tab)
     pub fn modal_queries() -> &'static [PredefinedQuery] {
         &[
@@ -107,31 +81,6 @@ impl PredefinedQuery {
             PredefinedQuery::SequencesNearLimit,
             PredefinedQuery::VacuumOverdue,
             PredefinedQuery::SettingsNotInEffect,
-        ]
-    }
-
-    // Queries for each tab (3 queries per tab for 3-pane layout)
-    pub fn main_tab_queries() -> &'static [PredefinedQuery] {
-        &[
-            PredefinedQuery::ActiveConnections, // Top pane
-            PredefinedQuery::LockInfo,          // Bottom left
-            PredefinedQuery::DatabaseSizes,     // Bottom right
-        ]
-    }
-
-    pub fn activity_tab_queries() -> &'static [PredefinedQuery] {
-        &[
-            PredefinedQuery::SlowQueries,             // Top pane
-            PredefinedQuery::LongRunningTransactions, // Bottom left
-            PredefinedQuery::IdleInTransaction,       // Bottom right
-        ]
-    }
-
-    pub fn stats_tab_queries() -> &'static [PredefinedQuery] {
-        &[
-            PredefinedQuery::HighIOTables,    // Top pane
-            PredefinedQuery::CheckpointStats, // Bottom left
-            PredefinedQuery::IoStats,         // Bottom right
         ]
     }
 }

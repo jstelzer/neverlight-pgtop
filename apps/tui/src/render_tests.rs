@@ -1,15 +1,16 @@
-//! The UI drawn into a buffer: every tab and every Queries-modal entry shows
-//! its query by name with its columns, and every catalog query is reachable
-//! from somewhere in the UI.
+//! The UI drawn into a buffer: every tab of every built-in layout and every
+//! Queries-modal entry shows its query by name with its columns, and every
+//! catalog query is reachable from somewhere in the default layout.
 
 use crate::app::App;
-use crate::query_system::{PredefinedQuery, QUERIES_TAB, QueryResult};
+use crate::layout::{BUILT_IN, Layout};
+use crate::query_system::{PredefinedQuery, QueryResult};
 use pgtop_core::config::{RemoteConfig, SessionLimits, TimingConfig, TlsConfig};
 use pgtop_core::db::DbClient;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 
-fn remote() -> RemoteConfig {
+pub(crate) fn remote() -> RemoteConfig {
     RemoteConfig {
         name: "render".to_string(),
         host: "localhost".to_string(),
@@ -19,14 +20,25 @@ fn remote() -> RemoteConfig {
         tls: TlsConfig::default(),
         limits: SessionLimits::default(),
         timing: TimingConfig::default(),
+        layout: None,
     }
 }
 
 /// An App with no database behind it: the pool connects lazily, and
 /// nothing here queries.
 fn app(remote: &RemoteConfig) -> App<'static> {
+    app_with(remote, "default")
+}
+
+fn layout(name: &str) -> Layout {
+    crate::layout::built_in(name)
+        .expect("built in")
+        .expect("a valid layout")
+}
+
+pub(crate) fn app_with(remote: &RemoteConfig, name: &str) -> App<'static> {
     let client = DbClient::new(remote, "unused").expect("pool");
-    App::new("render test", client, remote)
+    App::new("render test", client, remote, layout(name))
 }
 
 /// A result for `query` as its rows would arrive: one row of `cell` per
@@ -77,19 +89,26 @@ fn assert_shown(screen: &str, query: PredefinedQuery, cell: &str) {
 }
 
 #[test]
-fn every_tab_pane_shows_its_query() {
+fn every_built_in_layout_shows_every_pane() {
     let remote = remote();
-    for tab in 0..QUERIES_TAB {
-        let queries = PredefinedQuery::pane_tab_queries(tab).expect("a pane tab");
-        let mut app = app(&remote);
-        app.tabs.index = tab;
-        for (i, query) in queries.iter().enumerate() {
-            app.query_results
-                .insert(*query, canned(*query, &format!("cell{tab}{i}")));
-        }
-        let screen = draw(&mut app);
-        for (i, query) in queries.iter().enumerate() {
-            assert_shown(&screen, *query, &format!("cell{tab}{i}"));
+    for (name, _) in BUILT_IN {
+        let tabs = layout(name).tabs;
+        for (t, tab) in tabs.iter().enumerate() {
+            let mut app = app_with(&remote, name);
+            app.tabs.index = t;
+            for (i, pane) in tab.panes.iter().enumerate() {
+                app.query_results
+                    .insert(pane.query, canned(pane.query, &format!("cell{t}{i}")));
+            }
+            let screen = draw(&mut app);
+            assert!(
+                screen.contains(&tab.title),
+                "{name}: tab {} not shown",
+                tab.title
+            );
+            for (i, pane) in tab.panes.iter().enumerate() {
+                assert_shown(&screen, pane.query, &format!("cell{t}{i}"));
+            }
         }
     }
 }
@@ -99,7 +118,7 @@ fn every_modal_query_shows_in_the_queries_tab() {
     let remote = remote();
     for (i, query) in PredefinedQuery::modal_queries().iter().enumerate() {
         let mut app = app(&remote);
-        app.tabs.index = QUERIES_TAB;
+        app.tabs.index = app.layout.tabs.len();
         app.query_modal_index = i;
         app.query_results
             .insert(*query, canned(*query, "modalcell"));
@@ -110,8 +129,8 @@ fn every_modal_query_shows_in_the_queries_tab() {
 #[test]
 fn every_catalog_query_is_reachable() {
     let mut shown: Vec<PredefinedQuery> = PredefinedQuery::modal_queries().to_vec();
-    for tab in 0..QUERIES_TAB {
-        shown.extend(PredefinedQuery::pane_tab_queries(tab).expect("a pane tab"));
+    for tab in layout("default").tabs {
+        shown.extend(tab.panes.iter().map(|p| p.query));
     }
     for query in PredefinedQuery::ALL {
         assert!(

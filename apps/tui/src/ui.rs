@@ -1,4 +1,4 @@
-use crate::app::{App, PanePosition};
+use crate::app::App;
 use crate::query_system::PredefinedQuery;
 use ratatui::{
     Frame,
@@ -29,7 +29,7 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
         .tabs
         .titles
         .iter()
-        .map(|t| Span::styled(*t, Style::default().fg(Color::Green)))
+        .map(|t| Span::styled(t.as_str(), Style::default().fg(Color::Green)))
         .collect::<Vec<_>>();
 
     let mut tab_row = titles;
@@ -65,39 +65,17 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
 }
 
 fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
-    if app.tabs.index == crate::query_system::QUERIES_TAB {
+    let Some(tab) = app.current_tab() else {
         render_single_query_view(f, app, area);
-    } else {
-        render_three_pane_layout(f, app, area);
+        return;
+    };
+    for (pane, pane_area) in tab.areas(area).into_iter().enumerate() {
+        render_pane(f, app, pane_area, pane);
     }
 }
 
-// The 3-pane layout of the pane tabs
-fn render_three_pane_layout(f: &mut Frame<'_>, app: &App, area: Rect) {
-    // Split horizontally: top pane (60%) and bottom panes (40%)
-    let main_split = Layout::default()
-        .direction(ratatui::layout::Direction::Vertical)
-        .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
-        .split(area);
-
-    // Top pane - high row count query
-    render_pane(f, app, main_split[0], PanePosition::Top);
-
-    // Split bottom section vertically: left (50%) and right (50%)
-    let bottom_split = Layout::default()
-        .direction(ratatui::layout::Direction::Horizontal)
-        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(main_split[1]);
-
-    // Bottom left pane
-    render_pane(f, app, bottom_split[0], PanePosition::BottomLeft);
-
-    // Bottom right pane
-    render_pane(f, app, bottom_split[1], PanePosition::BottomRight);
-}
-
 // Render a single pane with focus highlighting
-fn render_pane(f: &mut Frame<'_>, app: &App, area: Rect, pane: PanePosition) {
+fn render_pane(f: &mut Frame<'_>, app: &App, area: Rect, pane: usize) {
     if let Some(query) = app.get_query_for_pane(pane) {
         if let Some(result) = app.get_pane_result(pane) {
             if let Some(error) = &result.error {
@@ -177,7 +155,7 @@ fn render_single_query_view(f: &mut Frame<'_>, app: &App, area: Rect) {
                     .alignment(Alignment::Left);
                 f.render_widget(para, area);
             } else {
-                let selected_row = *app.selected_row.get(&PanePosition::Top).unwrap_or(&0);
+                let selected_row = *app.selected_row.get(&0).unwrap_or(&0);
                 render_generic_table_single(f, area, result, selected_row);
             }
         }
@@ -323,7 +301,7 @@ fn render_pane_table(
     app: &App,
     area: Rect,
     result: &crate::query_system::QueryResult,
-    pane: PanePosition,
+    pane: usize,
 ) {
     // Get scroll and selection state for this pane
     let table_scroll = *app.table_scroll.get(&pane).unwrap_or(&0);

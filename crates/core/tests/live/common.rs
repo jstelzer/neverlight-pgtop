@@ -24,6 +24,7 @@ pub fn remote(host: &str, tls: TlsConfig, limits: SessionLimits) -> RemoteConfig
         tls,
         limits,
         timing: TimingConfig::default(),
+        layout: None,
     }
 }
 
