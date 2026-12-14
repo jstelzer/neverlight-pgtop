@@ -69,17 +69,6 @@ ORDER BY COALESCE(reads, 0) + COALESCE(writes, 0) + COALESCE(extends, 0) DESC,
          backend_type, object, context
 LIMIT 30;
 
---! index_bloat
-SELECT
-    relname::text AS index_name,
-    pg_relation_size(oid) AS index_size_bytes
-FROM
-    pg_class
-WHERE
-    relkind = 'i'
-ORDER BY
-    index_size_bytes DESC;
-
 --! toast_stats
 WITH base AS (
   SELECT
@@ -137,18 +126,66 @@ LEFT JOIN tstats s USING (toast_oid)
 ORDER BY toast_total_bytes DESC NULLS LAST, t.schema_name, t.table_name;
 
 --! table_bloat
--- Approximation placeholder: shows user tables with zeroed bloat metrics.
--- Replace with a more accurate query if pgstattuple is available.
-SELECT
-    nsp.nspname::text AS schema,
-    c.relname::text   AS table,
-    0::bigint         AS live_bytes,
-    0::bigint         AS dead_bytes,
-    0::double precision AS bloat_ratio
-FROM pg_class c
-JOIN pg_namespace nsp ON nsp.oid = c.relnamespace
-WHERE c.relkind = 'r'
-ORDER BY nsp.nspname, c.relname;
+-- Estimated bloat per table: the heap pages a table has (relpages) against
+-- the pages its rows would fill at their average width and the table's
+-- fillfactor, from planner statistics (pg_stats). Approximate and cheap: no
+-- table is read, and it's as current as the last ANALYZE. pg_stats shows
+-- only columns this role may SELECT, so a table it can't read, or one never
+-- analyzed, isn't estimated: the last row counts those.
+WITH tables AS (
+  SELECT
+    n.nspname::text AS schema,
+    c.relname::text AS table_name,
+    c.relpages::bigint AS pages,
+    c.reltuples::float8 AS tuples,
+    COALESCE((SELECT substring(o FROM 'fillfactor=([0-9]+)')::int
+              FROM unnest(c.reloptions) AS o WHERE o LIKE 'fillfactor=%'), 100) AS fillfactor,
+    count(*) AS columns,
+    count(s.attname) AS columns_with_stats,
+    COALESCE(sum((1 - s.null_frac) * s.avg_width), 0)::float8 AS data_width,
+    COALESCE(bool_or(s.null_frac > 0), false) AS has_nulls
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+  LEFT JOIN pg_stats s ON s.schemaname = n.nspname AND s.tablename = c.relname
+    AND s.attname = a.attname AND NOT s.inherited
+  WHERE c.relkind IN ('r', 'm')
+    AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+    AND n.nspname NOT LIKE 'pg_toast%'
+  GROUP BY n.nspname, c.relname, c.relpages, c.reltuples, c.reloptions
+),
+estimated AS (
+  -- Rows a page holds: the page less its 24-byte header, filled to
+  -- fillfactor, over a row's size: its 4-byte line pointer, the 23-byte
+  -- tuple header and null bitmap padded to 8, then its data padded to 8.
+  SELECT schema, table_name, pages, tuples,
+    GREATEST(floor(
+      (current_setting('block_size')::int - 24) * fillfactor / 100.0
+      / (4 + ceil((23 + CASE WHEN has_nulls THEN (columns + 7) / 8 ELSE 0 END) / 8.0) * 8
+           + ceil(data_width / 8.0) * 8)
+    ), 1)::float8 AS rows_per_page
+  FROM tables
+  WHERE columns = columns_with_stats AND tuples >= 0
+),
+excess AS (
+  SELECT schema, table_name, pages,
+    GREATEST(pages - ceil(tuples / rows_per_page)::bigint, 0) AS extra_pages
+  FROM estimated
+)
+SELECT schema, "table", table_bytes, bloat_bytes, bloat_pct FROM (
+  SELECT 0 AS ord, schema, table_name AS "table",
+    pages * current_setting('block_size')::bigint AS table_bytes,
+    extra_pages * current_setting('block_size')::bigint AS bloat_bytes,
+    CASE WHEN pages > 0 THEN round(100.0 * extra_pages / pages, 1) ELSE 0 END::float8 AS bloat_pct
+  FROM excess
+  UNION ALL
+  SELECT 1, '',
+    format('%s tables not estimated: no statistics this role can read (never analyzed, or needs SELECT on them or pg_read_all_data)', count(*)),
+    0, 0, 0
+  FROM tables WHERE columns <> columns_with_stats OR tuples < 0
+  HAVING count(*) > 0
+) AS rows
+ORDER BY ord, bloat_bytes DESC, schema, "table";
 
 --! config_check
 SELECT
@@ -171,6 +208,9 @@ SELECT
   END::text, '') AS section,
   COALESCE(
   CASE
+    -- pgtop sets these for its own session at connect: what this session
+    -- shows isn't the server's, so nothing is judged from it
+    WHEN source = 'client' THEN 'Set by pgtop for its own session: not the server''s value'
     WHEN name = 'autovacuum' AND setting = 'off' THEN 'Autovacuum disabled'
     WHEN name = 'statement_timeout' AND setting = '0' THEN 'No statement timeout'
     WHEN name = 'idle_in_transaction_session_timeout' AND setting = '0' THEN 'No idle-in-tx timeout'
@@ -181,6 +221,7 @@ SELECT
   END::text, '') AS note,
   COALESCE(
   CASE
+    WHEN source = 'client' THEN NULL
     WHEN name = 'autovacuum' AND setting = 'off' THEN 'error'
     WHEN name IN ('statement_timeout','idle_in_transaction_session_timeout') AND setting = '0' THEN 'warn'
     WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'warn'

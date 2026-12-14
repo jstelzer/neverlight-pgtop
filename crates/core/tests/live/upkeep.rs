@@ -7,6 +7,7 @@
 //! through statistics ends with pg_stat_force_next_flush().
 
 use crate::common::*;
+use pgtop_core::config::{SessionLimits, SslMode};
 use tokio_postgres::error::SqlState;
 
 #[tokio::test]
@@ -274,4 +275,70 @@ async fn io_stats_counts_a_client_backend_extending_a_table() {
         .batch_execute(&format!("DROP TABLE {table}"))
         .await
         .expect("drop");
+}
+
+/// config_check judges the server's settings, not the limits pgtop sets on
+/// its own session at connect.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn config_check_flags_the_server_and_not_pgtops_own_limits() {
+    let setup = setup_session().await;
+    for sql in [
+        "ALTER SYSTEM SET synchronous_commit = off",
+        "SELECT pg_reload_conf()",
+    ] {
+        setup.batch_execute(sql).await.expect(sql);
+    }
+    // A reload reaches a session at its next command; a new one at start.
+    let db = pgtop();
+    let rows = db.config_check().await.expect("config_check");
+    for sql in [
+        "ALTER SYSTEM RESET synchronous_commit",
+        "SELECT pg_reload_conf()",
+    ] {
+        setup.batch_execute(sql).await.expect(sql);
+    }
+    let row = |name: &str| {
+        let Some(row) = rows.iter().find(|r| r.name == name) else {
+            panic!("{name} not listed");
+        };
+        row.clone()
+    };
+    let sync = row("synchronous_commit");
+    assert_eq!(
+        (sync.current_value.as_str(), sync.severity.as_str()),
+        ("off", "warn")
+    );
+    assert!(sync.note.contains("Sync commit off"), "{sync:?}");
+    for own in ["statement_timeout", "idle_in_transaction_session_timeout"] {
+        let r = row(own);
+        assert_eq!(
+            (r.source.as_str(), r.severity.as_str()),
+            ("client", ""),
+            "{r:?}"
+        );
+        assert!(r.note.contains("pgtop"), "{r:?}");
+    }
+    // A remote configured with no statement timeout sends 0: still pgtop's
+    // own session, not a server without one.
+    let unlimited = SessionLimits {
+        statement_timeout_ms: 0,
+        ..SessionLimits::default()
+    };
+    let rows = client(&remote("localhost", mode(SslMode::Prefer), unlimited))
+        .config_check()
+        .await
+        .expect("config_check");
+    let Some(r) = rows.iter().find(|r| r.name == "statement_timeout") else {
+        panic!("statement_timeout not listed");
+    };
+    assert_eq!(
+        (
+            r.current_value.as_str(),
+            r.source.as_str(),
+            r.severity.as_str()
+        ),
+        ("0", "client", ""),
+        "{r:?}"
+    );
 }

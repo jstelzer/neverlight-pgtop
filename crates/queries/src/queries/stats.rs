@@ -397,44 +397,6 @@ impl IoStats {
     }
 }
 #[derive(Debug, Clone, PartialEq)]
-pub struct IndexBloat {
-    pub index_name: String,
-    pub index_size_bytes: i64,
-}
-pub struct IndexBloatBorrowed<'a> {
-    pub index_name: &'a str,
-    pub index_size_bytes: i64,
-}
-impl<'a> From<IndexBloatBorrowed<'a>> for IndexBloat {
-    fn from(
-        IndexBloatBorrowed {
-            index_name,
-            index_size_bytes,
-        }: IndexBloatBorrowed<'a>,
-    ) -> Self {
-        Self {
-            index_name: index_name.into(),
-            index_size_bytes,
-        }
-    }
-}
-impl IndexBloat {
-    pub fn field_metadata() -> &'static [FieldMetadata] {
-        &[
-            FieldMetadata {
-                name: "index_name",
-                rust_type: "String",
-                pg_type: "pg_catalog.text",
-            },
-            FieldMetadata {
-                name: "index_size_bytes",
-                rust_type: "i64",
-                pg_type: "pg_catalog.int8",
-            },
-        ]
-    }
-}
-#[derive(Debug, Clone, PartialEq)]
 pub struct ToastStats {
     pub schema_name: String,
     pub table_name: String,
@@ -575,33 +537,33 @@ impl ToastStats {
 pub struct TableBloat {
     pub schema: String,
     pub table: String,
-    pub live_bytes: i64,
-    pub dead_bytes: i64,
-    pub bloat_ratio: f64,
+    pub table_bytes: i64,
+    pub bloat_bytes: i64,
+    pub bloat_pct: f64,
 }
 pub struct TableBloatBorrowed<'a> {
     pub schema: &'a str,
     pub table: &'a str,
-    pub live_bytes: i64,
-    pub dead_bytes: i64,
-    pub bloat_ratio: f64,
+    pub table_bytes: i64,
+    pub bloat_bytes: i64,
+    pub bloat_pct: f64,
 }
 impl<'a> From<TableBloatBorrowed<'a>> for TableBloat {
     fn from(
         TableBloatBorrowed {
             schema,
             table,
-            live_bytes,
-            dead_bytes,
-            bloat_ratio,
+            table_bytes,
+            bloat_bytes,
+            bloat_pct,
         }: TableBloatBorrowed<'a>,
     ) -> Self {
         Self {
             schema: schema.into(),
             table: table.into(),
-            live_bytes,
-            dead_bytes,
-            bloat_ratio,
+            table_bytes,
+            bloat_bytes,
+            bloat_pct,
         }
     }
 }
@@ -619,17 +581,17 @@ impl TableBloat {
                 pg_type: "pg_catalog.text",
             },
             FieldMetadata {
-                name: "live_bytes",
+                name: "table_bytes",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
             },
             FieldMetadata {
-                name: "dead_bytes",
+                name: "bloat_bytes",
                 rust_type: "i64",
                 pg_type: "pg_catalog.int8",
             },
             FieldMetadata {
-                name: "bloat_ratio",
+                name: "bloat_pct",
                 rust_type: "f64",
                 pg_type: "pg_catalog.float8",
             },
@@ -992,73 +954,6 @@ where
 {
     pub fn map<R>(self, mapper: fn(IoStatsBorrowed) -> R) -> IoStatsQuery<'c, 'a, 's, C, R, N> {
         IoStatsQuery {
-            client: self.client,
-            params: self.params,
-            query: self.query,
-            cached: self.cached,
-            extractor: self.extractor,
-            mapper,
-        }
-    }
-    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
-        let row =
-            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
-        Ok((self.mapper)((self.extractor)(&row)?))
-    }
-    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
-        self.iter().await?.try_collect().await
-    }
-    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
-        let opt_row =
-            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
-        Ok(opt_row
-            .map(|row| {
-                let extracted = (self.extractor)(&row)?;
-                Ok((self.mapper)(extracted))
-            })
-            .transpose()?)
-    }
-    pub async fn iter(
-        self,
-    ) -> Result<
-        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
-        tokio_postgres::Error,
-    > {
-        let stream = crate::client::async_::raw(
-            self.client,
-            self.query,
-            crate::slice_iter(&self.params),
-            self.cached,
-        )
-        .await?;
-        let mapped = stream
-            .map(move |res| {
-                res.and_then(|row| {
-                    let extracted = (self.extractor)(&row)?;
-                    Ok((self.mapper)(extracted))
-                })
-            })
-            .into_stream();
-        Ok(mapped)
-    }
-}
-pub struct IndexBloatQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
-    client: &'c C,
-    params: [&'a (dyn postgres_types::ToSql + Sync); N],
-    query: &'static str,
-    cached: Option<&'s tokio_postgres::Statement>,
-    extractor: fn(&tokio_postgres::Row) -> Result<IndexBloatBorrowed, tokio_postgres::Error>,
-    mapper: fn(IndexBloatBorrowed) -> T,
-}
-impl<'c, 'a, 's, C, T: 'c, const N: usize> IndexBloatQuery<'c, 'a, 's, C, T, N>
-where
-    C: GenericClient,
-{
-    pub fn map<R>(
-        self,
-        mapper: fn(IndexBloatBorrowed) -> R,
-    ) -> IndexBloatQuery<'c, 'a, 's, C, R, N> {
-        IndexBloatQuery {
             client: self.client,
             params: self.params,
             query: self.query,
@@ -1546,41 +1441,6 @@ impl IoStatsStmt {
         }
     }
 }
-pub struct IndexBloatStmt(&'static str, Option<tokio_postgres::Statement>);
-pub fn index_bloat() -> IndexBloatStmt {
-    IndexBloatStmt(
-        "SELECT relname::text AS index_name, pg_relation_size(oid) AS index_size_bytes FROM pg_class WHERE relkind = 'i' ORDER BY index_size_bytes DESC",
-        None,
-    )
-}
-impl IndexBloatStmt {
-    pub async fn prepare<'a, C: GenericClient>(
-        mut self,
-        client: &'a C,
-    ) -> Result<Self, tokio_postgres::Error> {
-        self.1 = Some(client.prepare(self.0).await?);
-        Ok(self)
-    }
-    pub fn bind<'c, 'a, 's, C: GenericClient>(
-        &'s self,
-        client: &'c C,
-    ) -> IndexBloatQuery<'c, 'a, 's, C, IndexBloat, 0> {
-        IndexBloatQuery {
-            client,
-            params: [],
-            query: self.0,
-            cached: self.1.as_ref(),
-            extractor:
-                |row: &tokio_postgres::Row| -> Result<IndexBloatBorrowed, tokio_postgres::Error> {
-                    Ok(IndexBloatBorrowed {
-                        index_name: row.try_get(0)?,
-                        index_size_bytes: row.try_get(1)?,
-                    })
-                },
-            mapper: |it| IndexBloat::from(it),
-        }
-    }
-}
 pub struct ToastStatsStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn toast_stats() -> ToastStatsStmt {
     ToastStatsStmt(
@@ -1630,7 +1490,7 @@ impl ToastStatsStmt {
 pub struct TableBloatStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn table_bloat() -> TableBloatStmt {
     TableBloatStmt(
-        "SELECT nsp.nspname::text AS schema, c.relname::text   AS table, 0::bigint         AS live_bytes, 0::bigint         AS dead_bytes, 0::double precision AS bloat_ratio FROM pg_class c JOIN pg_namespace nsp ON nsp.oid = c.relnamespace WHERE c.relkind = 'r' ORDER BY nsp.nspname, c.relname",
+        "WITH tables AS ( SELECT n.nspname::text AS schema, c.relname::text AS table_name, c.relpages::bigint AS pages, c.reltuples::float8 AS tuples, COALESCE((SELECT substring(o FROM 'fillfactor=([0-9]+)')::int FROM unnest(c.reloptions) AS o WHERE o LIKE 'fillfactor=%'), 100) AS fillfactor, count(*) AS columns, count(s.attname) AS columns_with_stats, COALESCE(sum((1 - s.null_frac) * s.avg_width), 0)::float8 AS data_width, COALESCE(bool_or(s.null_frac > 0), false) AS has_nulls FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped LEFT JOIN pg_stats s ON s.schemaname = n.nspname AND s.tablename = c.relname AND s.attname = a.attname AND NOT s.inherited WHERE c.relkind IN ('r', 'm') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' GROUP BY n.nspname, c.relname, c.relpages, c.reltuples, c.reloptions ), estimated AS ( SELECT schema, table_name, pages, tuples, GREATEST(floor( (current_setting('block_size')::int - 24) * fillfactor / 100.0 / (4 + ceil((23 + CASE WHEN has_nulls THEN (columns + 7) / 8 ELSE 0 END) / 8.0) * 8 + ceil(data_width / 8.0) * 8) ), 1)::float8 AS rows_per_page FROM tables WHERE columns = columns_with_stats AND tuples >= 0 ), excess AS ( SELECT schema, table_name, pages, GREATEST(pages - ceil(tuples / rows_per_page)::bigint, 0) AS extra_pages FROM estimated ) SELECT schema, \"table\", table_bytes, bloat_bytes, bloat_pct FROM ( SELECT 0 AS ord, schema, table_name AS \"table\", pages * current_setting('block_size')::bigint AS table_bytes, extra_pages * current_setting('block_size')::bigint AS bloat_bytes, CASE WHEN pages > 0 THEN round(100.0 * extra_pages / pages, 1) ELSE 0 END::float8 AS bloat_pct FROM excess UNION ALL SELECT 1, '', format('%s tables not estimated: no statistics this role can read (never analyzed, or needs SELECT on them or pg_read_all_data)', count(*)), 0, 0, 0 FROM tables WHERE columns <> columns_with_stats OR tuples < 0 HAVING count(*) > 0 ) AS rows ORDER BY ord, bloat_bytes DESC, schema, \"table\"",
         None,
     )
 }
@@ -1656,9 +1516,9 @@ impl TableBloatStmt {
                     Ok(TableBloatBorrowed {
                         schema: row.try_get(0)?,
                         table: row.try_get(1)?,
-                        live_bytes: row.try_get(2)?,
-                        dead_bytes: row.try_get(3)?,
-                        bloat_ratio: row.try_get(4)?,
+                        table_bytes: row.try_get(2)?,
+                        bloat_bytes: row.try_get(3)?,
+                        bloat_pct: row.try_get(4)?,
                     })
                 },
             mapper: |it| TableBloat::from(it),
@@ -1668,7 +1528,7 @@ impl TableBloatStmt {
 pub struct ConfigCheckStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn config_check() -> ConfigCheckStmt {
     ConfigCheckStmt(
-        "SELECT name::text AS name, COALESCE(setting, '') AS current_value, COALESCE(unit, '') AS unit, COALESCE(source, '') AS source, pending_restart, COALESCE( CASE WHEN name IN ('shared_buffers','work_mem','maintenance_work_mem','effective_cache_size') THEN 'Memory' WHEN name IN ('wal_level','archive_mode','archive_command') THEN 'WAL' WHEN name IN ('checkpoint_timeout','checkpoint_completion_target') THEN 'Checkpoint' WHEN name IN ('autovacuum','autovacuum_vacuum_cost_delay','autovacuum_vacuum_scale_factor','autovacuum_analyze_scale_factor','autovacuum_naptime') THEN 'Autovacuum' WHEN name IN ('max_connections','superuser_reserved_connections','max_worker_processes','max_parallel_workers','max_parallel_workers_per_gather') THEN 'Connections' WHEN name IN ('shared_preload_libraries','track_io_timing','pg_stat_statements.track') THEN 'Extensions/Stats' WHEN name IN ('random_page_cost','seq_page_cost','effective_cache_size') THEN 'Planner' WHEN name IN ('log_min_duration_statement','log_checkpoints','log_autovacuum_min_duration') THEN 'Logging' ELSE 'Other' END::text, '') AS section, COALESCE( CASE WHEN name = 'autovacuum' AND setting = 'off' THEN 'Autovacuum disabled' WHEN name = 'statement_timeout' AND setting = '0' THEN 'No statement timeout' WHEN name = 'idle_in_transaction_session_timeout' AND setting = '0' THEN 'No idle-in-tx timeout' WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'Low checkpoint completion target' WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'Sync commit off (risk of data loss)' WHEN name = 'track_io_timing' AND setting = 'off' THEN 'track_io_timing off (reduced observability)' ELSE NULL END::text, '') AS note, COALESCE( CASE WHEN name = 'autovacuum' AND setting = 'off' THEN 'error' WHEN name IN ('statement_timeout','idle_in_transaction_session_timeout') AND setting = '0' THEN 'warn' WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'warn' WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'info' WHEN pending_restart THEN 'info' ELSE NULL END::text, '') AS severity FROM pg_settings ORDER BY section, name",
+        "SELECT name::text AS name, COALESCE(setting, '') AS current_value, COALESCE(unit, '') AS unit, COALESCE(source, '') AS source, pending_restart, COALESCE( CASE WHEN name IN ('shared_buffers','work_mem','maintenance_work_mem','effective_cache_size') THEN 'Memory' WHEN name IN ('wal_level','archive_mode','archive_command') THEN 'WAL' WHEN name IN ('checkpoint_timeout','checkpoint_completion_target') THEN 'Checkpoint' WHEN name IN ('autovacuum','autovacuum_vacuum_cost_delay','autovacuum_vacuum_scale_factor','autovacuum_analyze_scale_factor','autovacuum_naptime') THEN 'Autovacuum' WHEN name IN ('max_connections','superuser_reserved_connections','max_worker_processes','max_parallel_workers','max_parallel_workers_per_gather') THEN 'Connections' WHEN name IN ('shared_preload_libraries','track_io_timing','pg_stat_statements.track') THEN 'Extensions/Stats' WHEN name IN ('random_page_cost','seq_page_cost','effective_cache_size') THEN 'Planner' WHEN name IN ('log_min_duration_statement','log_checkpoints','log_autovacuum_min_duration') THEN 'Logging' ELSE 'Other' END::text, '') AS section, COALESCE( CASE WHEN source = 'client' THEN 'Set by pgtop for its own session: not the server''s value' WHEN name = 'autovacuum' AND setting = 'off' THEN 'Autovacuum disabled' WHEN name = 'statement_timeout' AND setting = '0' THEN 'No statement timeout' WHEN name = 'idle_in_transaction_session_timeout' AND setting = '0' THEN 'No idle-in-tx timeout' WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'Low checkpoint completion target' WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'Sync commit off (risk of data loss)' WHEN name = 'track_io_timing' AND setting = 'off' THEN 'track_io_timing off (reduced observability)' ELSE NULL END::text, '') AS note, COALESCE( CASE WHEN source = 'client' THEN NULL WHEN name = 'autovacuum' AND setting = 'off' THEN 'error' WHEN name IN ('statement_timeout','idle_in_transaction_session_timeout') AND setting = '0' THEN 'warn' WHEN name = 'synchronous_commit' AND setting = 'off' THEN 'warn' WHEN name = 'checkpoint_completion_target' AND (setting)::float < 0.5 THEN 'info' WHEN pending_restart THEN 'info' ELSE NULL END::text, '') AS severity FROM pg_settings ORDER BY section, name",
         None,
     )
 }

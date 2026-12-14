@@ -37,7 +37,6 @@ pub use pgtop_queries::queries::stats::AutoVacuumStats;
 pub use pgtop_queries::queries::stats::CheckpointStats;
 pub use pgtop_queries::queries::stats::ConfigCheck;
 pub use pgtop_queries::queries::stats::DatabaseSizes;
-pub use pgtop_queries::queries::stats::IndexBloat;
 pub use pgtop_queries::queries::stats::IoStats;
 pub use pgtop_queries::queries::stats::SchemaBySize;
 pub use pgtop_queries::queries::stats::TableBloat;
@@ -222,11 +221,6 @@ impl DbClient {
         pgtop_queries::queries::stats::checkpoint_stats
     );
     define_query_method!(io_stats, IoStats, pgtop_queries::queries::stats::io_stats);
-    define_query_method!(
-        index_bloat,
-        IndexBloat,
-        pgtop_queries::queries::stats::index_bloat
-    );
     define_query_method!(
         toast_stats,
         ToastStats,

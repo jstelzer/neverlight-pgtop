@@ -63,6 +63,7 @@ pub fn spec(query: PredefinedQuery) -> Option<RateSpec> {
             ],
         ),
         DatabaseSizes => (&["datname"], &["size_bytes"]),
+        TempFileUsage => (&["datname"], &["temp_files", "temp_bytes"]),
         _ => return None,
     };
     Some(RateSpec { key, counters })

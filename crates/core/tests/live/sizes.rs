@@ -107,3 +107,61 @@ async fn database_sizes_lists_every_database() {
         .await
         .expect("drop database");
 }
+
+/// The estimate against a table packed full and the same table with nine
+/// rows in ten deleted and vacuumed (the pages stay: the last one still
+/// holds rows), and a table never analyzed, which it can't estimate.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn table_bloat_tells_a_hollowed_table_from_a_packed_one() {
+    let setup = setup_session().await;
+    let (packed, hollow, unknown) = (
+        unique("pgtop_packed"),
+        unique("pgtop_hollow"),
+        unique("pgtop_unanalyzed"),
+    );
+    for table in [&packed, &hollow] {
+        for sql in [
+            format!("CREATE TABLE {table} (id int, body text)"),
+            format!(
+                "INSERT INTO {table} SELECT i, repeat('x', 100) FROM generate_series(1, 50000) i"
+            ),
+        ] {
+            setup.batch_execute(&sql).await.expect(&sql);
+        }
+    }
+    for sql in [
+        format!("DELETE FROM {hollow} WHERE id % 10 <> 0"),
+        format!("VACUUM ANALYZE {packed}"),
+        format!("VACUUM ANALYZE {hollow}"),
+        format!("CREATE TABLE {unknown} (id int); INSERT INTO {unknown} VALUES (1)"),
+    ] {
+        setup.batch_execute(&sql).await.expect(&sql);
+    }
+    let rows = pgtop().table_bloat().await.expect("table_bloat");
+    setup
+        .batch_execute(&format!("DROP TABLE {packed}, {hollow}, {unknown}"))
+        .await
+        .expect("drop");
+    let find = |table: &str| {
+        let Some(row) = rows
+            .iter()
+            .find(|r| r.schema == "public" && r.table == table)
+        else {
+            panic!("{table} not estimated: {rows:#?}");
+        };
+        row.clone()
+    };
+    let (packed, hollow) = (find(&packed), find(&hollow));
+    assert!(packed.bloat_pct < 15.0, "packed: {packed:?}");
+    assert!(hollow.bloat_pct > 70.0, "hollow: {hollow:?}");
+    assert!(hollow.bloat_bytes > hollow.table_bytes / 2, "{hollow:?}");
+    assert!(rows.iter().all(|r| r.table != unknown), "{rows:#?}");
+    let Some(last) = rows.last() else {
+        panic!("no rows");
+    };
+    assert!(
+        last.schema.is_empty() && last.table.contains("not estimated"),
+        "the never-analyzed table is counted last: {rows:#?}"
+    );
+}
