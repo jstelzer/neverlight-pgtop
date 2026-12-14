@@ -106,6 +106,54 @@ async fn terminated_backends_are_replaced() {
     assert_eq!(status, Status::Connected);
 }
 
+/// A backend terminated just as its connection is used: the query's reply
+/// is the server's FATAL (57P01), on a socket the client hasn't seen close
+/// yet. That's unreachable too, not an error to show. Repeated, because
+/// which of the two the client sees first is a race.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn a_query_answered_by_the_termination_is_unreachable() {
+    let role = unique("pgtop_racing");
+    let setup = setup_session().await;
+    setup
+        .batch_execute(&format!(
+            "CREATE ROLE {role} LOGIN PASSWORD '{}' IN ROLE pg_monitor",
+            env("PGTOP_LIVE_PASSWORD")
+        ))
+        .await
+        .expect("create role");
+    let mut target = remote("localhost", mode(SslMode::Prefer), limits());
+    target.user = role.clone();
+    let db = client(&target);
+
+    let mut results = Vec::new();
+    for _ in 0..30 {
+        results.push(refresh(&db).await);
+        setup
+            .batch_execute(&format!(
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{role}'"
+            ))
+            .await
+            .expect("terminate");
+        results.push(refresh(&db).await);
+    }
+    drop(db);
+    setup
+        .batch_execute(&format!(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{role}'; \
+             DROP ROLE {role}"
+        ))
+        .await
+        .expect("drop role");
+
+    let errors: Vec<_> = results.iter().filter(|r| **r == Err(false)).collect();
+    assert!(
+        errors.is_empty(),
+        "{} shown as errors: {results:?}",
+        errors.len()
+    );
+}
+
 /// The server goes away under four panes refreshing every 100 ms: pgtop
 /// sees it, tries one connect at a time, spaced by the backoff, and is
 /// back within a backoff of the server's return.

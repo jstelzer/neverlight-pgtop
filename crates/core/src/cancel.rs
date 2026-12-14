@@ -94,6 +94,11 @@ impl Error for SessionError {
 /// server answering with an error: no connection from the pool (refused
 /// while the link is down, a failed connect, a timeout), or the connection
 /// closing under the query. Frontends keep the last results then (#66).
+///
+/// A connection can also end with the server's FATAL as the query's reply,
+/// before the client has seen the socket close: terminated or a fast
+/// shutdown (57P01), a crash restart (57P02), starting up or recovering
+/// (57P03). Those are unreachable too.
 pub fn unreachable(e: &(dyn Error + 'static)) -> bool {
     let mut cause = Some(e);
     while let Some(e) = cause {
@@ -101,13 +106,26 @@ pub fn unreachable(e: &(dyn Error + 'static)) -> bool {
             .is_some_and(|s| matches!(s, SessionError::Pool(_)))
             || e.downcast_ref::<PoolError>().is_some()
             || e.downcast_ref::<tokio_postgres::Error>()
-                .is_some_and(tokio_postgres::Error::is_closed)
+                .is_some_and(|e| e.is_closed() || server_going_away(e))
         {
             return true;
         }
         cause = e.source();
     }
     false
+}
+
+/// The server ending this connection, or refusing connections for now.
+fn server_going_away(e: &tokio_postgres::Error) -> bool {
+    use tokio_postgres::error::SqlState;
+    e.code().is_some_and(|code| {
+        [
+            SqlState::ADMIN_SHUTDOWN,
+            SqlState::CRASH_SHUTDOWN,
+            SqlState::CANNOT_CONNECT_NOW,
+        ]
+        .contains(code)
+    })
 }
 
 /// A pooled connection for one query of a run (`DbClient::session`).

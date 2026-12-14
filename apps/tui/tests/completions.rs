@@ -108,10 +108,22 @@ fn each_shell_gets_a_registration_script_that_calls_this_binary() {
 fn each_shell_completes_commands_remotes_layouts_and_sslmodes() {
     let dir = config_dir();
     let before = snapshot(dir.path());
-    let cases: [(&[&str], &[&str]); 8] = [
+    let cases: [(&[&str], &[&str]); 9] = [
         (
             &["pgtop", ""],
-            &["--help", "--version", "help", "monitor", "remote"],
+            &["--help", "--version", "help", "hunt", "monitor", "remote"],
+        ),
+        (
+            &["pgtop", "hunt", ""],
+            &[
+                "--aws-profile",
+                "--fail-on",
+                "--fail-on-advice",
+                "--help",
+                "--json",
+                "prod",
+                "stage",
+            ],
         ),
         (
             &["pgtop", "remote", ""],

@@ -217,6 +217,23 @@ hangs, or strips `options` from the startup packet. They check:
 While the server can't be reached, panes keep their last rows marked
 `offline` with their age, and the top bar shows the link's state.
 
+**Hunter's rules are pure, and found live** (#80). `pgtop_core::hunt` runs
+each check's query through the pool, one at a time, under the same limits
+as monitoring. `hunt/rules.rs` turns rows into findings, and
+`just check-architecture` keeps I/O out of it: no `async`, `DbClient`,
+`Session`, `tokio`, or `std::fs`/`net`/`process`/`io`.
+
+How each rule is tested:
+- unit tests feed it canned rows at its thresholds;
+- `tests/live/hunt.rs` breaks a fixture on the test server, expects the
+  finding, fixes it and expects it gone. Fixtures: a slot, a failed unique
+  build, a prepared transaction, a sequence at 99 of 100, a table without
+  autovacuum, a role with `synchronous_commit` off;
+- a role with only `LOGIN` gets `partial`, with the privilege named, where
+  it can't see everything;
+- the JSON report's shape is pinned by a test: changing it means bumping
+  `SCHEMA`.
+
 **The TUI runs nothing itself.** It says what each pane, the Queries tab
 and the top bar show (`apps/tui/src/jobs.rs`); `pgtop_core::runner` starts,
 cancels and collects the scheduler's runs, `concurrent_queries` (default 1,

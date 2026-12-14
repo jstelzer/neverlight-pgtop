@@ -3,6 +3,7 @@
 //! `pg_stat_wal`) outright, so WAL is asked in a query of its own, and only
 //! of a server that isn't Aurora (#68).
 
+use crate::cancel::Session;
 use crate::db::{DbClient, TopBarInfo};
 use crate::sessions::Sessions;
 use pgtop_queries::queries::top_bar_query::{
@@ -24,16 +25,19 @@ pub struct TopBarSample {
 }
 
 impl DbClient {
+    /// Whether the server is Aurora: asked once, on `session`, then kept.
+    pub(crate) async fn is_aurora(&self, session: &Session) -> Result<bool, Box<dyn Error>> {
+        if let Some(aurora) = self.aurora.get() {
+            return Ok(*aurora);
+        }
+        let aurora = server_kind().bind(session).one().await?;
+        Ok(*self.aurora.get_or_init(|| aurora))
+    }
+
     /// The top bar's figures, on one pooled session.
     pub async fn top_bar_sample(&self) -> Result<TopBarSample, Box<dyn Error>> {
         let session = self.session().await?;
-        let aurora = match self.aurora.get() {
-            Some(aurora) => *aurora,
-            None => {
-                let aurora = server_kind().bind(&session).one().await?;
-                *self.aurora.get_or_init(|| aurora)
-            }
-        };
+        let aurora = self.is_aurora(&session).await?;
         let info = top_bar_info().bind(&session).one().await?;
         let sessions =
             Sessions::from_read_all_stats(sessions_visible().bind(&session).one().await?);
