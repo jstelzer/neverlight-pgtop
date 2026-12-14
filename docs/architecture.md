@@ -105,7 +105,17 @@ and a streaming standby whose replay is held back an hour. Each guarantee is a t
   application, a slow statement (and a database without
   `pg_stat_statements`, which gets a notice row, not an error), the lagging
   standby, a failed WAL segment, a deadlock and an index build waiting for
-  writers. Each was shown to fail with its query blinded to the condition.
+  writers. `tests/live/upkeep.rs`: a failed concurrent unique index, an
+  index never scanned beside one that is, a serial and an int4 column fed
+  by a bigint sequence at 95%, a table autovacuum skips past its threshold,
+  a setting pending restart, a requested checkpoint and a backend extending
+  a table. Each was shown to fail with its query blinded to the condition.
+- **Every query as `pg_monitor`.** The role the README recommends runs every
+  query without a permission error. A query that names a function the role
+  may not execute fails at startup whatever its WHERE says, so those are
+  separate queries core runs only after asking (`config_file_access`), and
+  the pane says what it couldn't check. Removing that check fails the
+  test.
 
 **Config at rest.** Unit tests in `crates/core`: the config directory is
 0700 and the file 0600, tightened if found looser; written to a temporary

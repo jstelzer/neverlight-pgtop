@@ -32,14 +32,19 @@ pub use pgtop_queries::queries::saturation::{
 };
 pub use pgtop_queries::queries::session::SessionGuards;
 pub use pgtop_queries::queries::stats::AutoVacuumStats;
-pub use pgtop_queries::queries::stats::CheckpointStatsPg17;
+pub use pgtop_queries::queries::stats::CheckpointStats;
 pub use pgtop_queries::queries::stats::ConfigCheck;
 pub use pgtop_queries::queries::stats::DatabaseSizes;
 pub use pgtop_queries::queries::stats::IndexBloat;
+pub use pgtop_queries::queries::stats::IoStats;
 pub use pgtop_queries::queries::stats::SchemaBySize;
 pub use pgtop_queries::queries::stats::TableBloat;
 pub use pgtop_queries::queries::stats::ToastStats;
 pub use pgtop_queries::queries::top_bar_query::TopBarInfo;
+pub use pgtop_queries::queries::upkeep::{
+    ConfigFileAccess, InvalidIndexes, SequencesNearLimit, SettingProblem, UnusedIndexes,
+    VacuumOverdue,
+};
 
 /// What the server sees as the client's name.
 pub const APPLICATION_NAME: &str = "pgtop";
@@ -193,10 +198,11 @@ impl DbClient {
         pgtop_queries::queries::stats::auto_vacuum_stats
     );
     define_query_method!(
-        checkpoint_stats_pg17,
-        CheckpointStatsPg17,
-        pgtop_queries::queries::stats::checkpoint_stats_pg17
+        checkpoint_stats,
+        CheckpointStats,
+        pgtop_queries::queries::stats::checkpoint_stats
     );
+    define_query_method!(io_stats, IoStats, pgtop_queries::queries::stats::io_stats);
     define_query_method!(
         index_bloat,
         IndexBloat,
@@ -298,6 +304,51 @@ impl DbClient {
         pgtop_queries::queries::saturation::maintenance_progress
     );
     define_query_method!(
+        invalid_indexes,
+        InvalidIndexes,
+        pgtop_queries::queries::upkeep::invalid_indexes
+    );
+    define_query_method!(
+        unused_indexes,
+        UnusedIndexes,
+        pgtop_queries::queries::upkeep::unused_indexes
+    );
+    define_query_method!(
+        sequences_near_limit,
+        SequencesNearLimit,
+        pgtop_queries::queries::upkeep::sequences_near_limit
+    );
+    define_query_method!(
+        vacuum_overdue,
+        VacuumOverdue,
+        pgtop_queries::queries::upkeep::vacuum_overdue
+    );
+    define_query_method!(
+        config_file_access,
+        ConfigFileAccess,
+        pgtop_queries::queries::upkeep::config_file_access
+    );
+    define_query_method!(
+        settings_pending_restart,
+        SettingProblem,
+        pgtop_queries::queries::upkeep::settings_pending_restart
+    );
+    define_query_method!(
+        file_settings_problems,
+        SettingProblem,
+        pgtop_queries::queries::upkeep::file_settings_problems
+    );
+    define_query_method!(
+        hba_file_problems,
+        SettingProblem,
+        pgtop_queries::queries::upkeep::hba_file_problems
+    );
+    define_query_method!(
+        ident_file_problems,
+        SettingProblem,
+        pgtop_queries::queries::upkeep::ident_file_problems
+    );
+    define_query_method!(
         session_guards,
         SessionGuards,
         pgtop_queries::queries::session::session_guards
@@ -320,6 +371,46 @@ impl DbClient {
             return Ok(vec![statements_notice(STATEMENTS_NOT_LOADED)]);
         }
         self.pg_stat_statements_top().await
+    }
+}
+
+impl DbClient {
+    /// Configuration not in effect: settings waiting for a restart, file
+    /// entries rejected, pg_hba.conf / pg_ident.conf lines with errors.
+    /// Each file is read only if this role may (a query naming a function
+    /// it can't execute fails outright); one it can't read gets a "not
+    /// checked" row instead.
+    pub async fn settings_not_in_effect(&self) -> Result<Vec<SettingProblem>, Box<dyn Error>> {
+        let Some(access) = self.config_file_access().await?.pop() else {
+            return Err("config_file_access returned no row".into());
+        };
+        let mut rows = if access.file_settings {
+            self.file_settings_problems().await?
+        } else {
+            let mut pending = self.settings_pending_restart().await?;
+            pending.push(not_checked("pg_show_all_file_settings()"));
+            pending
+        };
+        if access.hba {
+            rows.extend(self.hba_file_problems().await?);
+        } else {
+            rows.push(not_checked("pg_hba_file_rules()"));
+        }
+        if access.ident {
+            rows.extend(self.ident_file_problems().await?);
+        } else {
+            rows.push(not_checked("pg_ident_file_mappings()"));
+        }
+        Ok(rows)
+    }
+}
+
+fn not_checked(function: &str) -> SettingProblem {
+    SettingProblem {
+        kind: "not checked".to_owned(),
+        name: function.to_owned(),
+        current_value: String::new(),
+        detail: format!("needs superuser or EXECUTE on {function}"),
     }
 }
 

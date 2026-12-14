@@ -3,7 +3,7 @@
 ### Multi-Pane Dashboard
 - **Main Tab**: Active Connections | Lock Info + Database Sizes
 - **Activity Tab**: Slow Queries | Long Transactions + Idle Transactions  
-- **Stats Tab**: High I/O Tables | Checkpoint Stats + Autovacuum Stats
+- **Stats Tab**: High I/O Tables | Checkpoint Stats + I/O by Backend
 - **Health Tab**: Wraparound Risk | Replication Slots + Xmin Horizon Holders
 - **Queries Tab**: Specialized analysis queries (Table Bloat, Index Bloat, etc.)
 
@@ -127,8 +127,13 @@ The config file is private to you (directory 0700, file 0600):
 
 ### Stats Tab
 - **High I/O Tables** (top): Tables with most sequential scans and operations
-- **Checkpoint Stats** (bottom left): Checkpoint and background writer metrics
-- **Autovacuum Stats** (bottom right): Active autovacuum operations
+- **Checkpoint Stats** (bottom left): from `pg_stat_checkpointer`: timed vs
+  requested checkpoints (a high requested share means `max_wal_size` is too
+  small), time per checkpoint, buffers written, a standby's restartpoints
+- **I/O by Backend** (bottom right): from `pg_stat_io`, who reads, writes,
+  extends and fsyncs, by backend type, object and context; client backends
+  writing or fsyncing for themselves means the background writer and
+  checkpointer aren't keeping up
 
 ### Health Tab
 The outage risks, without having to ask:
@@ -168,11 +173,26 @@ Specialized analysis queries accessed via modal:
   conflicts, killed and fatal sessions, rollback ratio
 - **Maintenance Progress**: VACUUM, ANALYZE, CREATE INDEX, CLUSTER, base
   backups and COPY running now, with phase and percent done
+- **Autovacuum Stats**: autovacuum workers running now, with their progress
+- **Invalid Indexes**: left by a failed `CREATE INDEX CONCURRENTLY`; no read
+  uses them, writes may still maintain them
+- **Unused Indexes**: never scanned since the stats were reset, and needed
+  by no constraint (counts are per server: check standbys before dropping)
+- **Sequences Near Limit**: past half their range, where the range ends at
+  the sequence's limit or sooner at the `int2`/`int4` column it feeds
+- **Vacuum Overdue**: tables past autovacuum's own threshold (with their
+  reloptions) for dead or inserted rows, and still not vacuumed
+- **Settings Not in Effect**: settings waiting for a restart, rejected
+  config entries, `pg_hba.conf`/`pg_ident.conf` lines with errors
 
 ## Requirements
 
-- PostgreSQL 17+ (some features require newer versions)
-- Read access to `pg_stat_*` views
+- PostgreSQL 17 or 18
+- A role in `pg_monitor` (every query is tested as one). Reading the
+  config files for Settings Not in Effect needs superuser or EXECUTE on
+  `pg_show_all_file_settings()`, `pg_hba_file_rules()` and
+  `pg_ident_file_mappings()`; without it the pane says what it couldn't
+  check.
 - Terminal with color support
 
 ## Development

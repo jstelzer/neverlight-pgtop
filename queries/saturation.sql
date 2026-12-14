@@ -104,8 +104,9 @@ LIMIT 50;
 
 --! wal_archiver
 -- Is archive_command keeping up? A failing one keeps every WAL segment it
--- hasn't archived, like a stuck slot: ready_to_archive counts them (-1 when
--- this role may not list the archive status directory).
+-- hasn't archived, like a stuck slot: ready_to_archive counts them.
+-- Listing the archive status directory needs pg_monitor (or EXECUTE on
+-- pg_ls_archive_statusdir()).
 SELECT
     current_setting('archive_mode') AS archive_mode,
     archived_count,
@@ -116,9 +117,8 @@ SELECT
     COALESCE((now() - last_archived_time)::text, 'never') AS since_archived,
     COALESCE(last_failed_wal, '') AS last_failed_wal,
     COALESCE((now() - last_failed_time)::text, 'never') AS since_failed,
-    CASE WHEN has_function_privilege('pg_ls_archive_statusdir()', 'execute')
-         THEN (SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready')
-         ELSE -1 END::bigint AS ready_to_archive
+    (SELECT count(*) FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready')
+        AS ready_to_archive
 FROM pg_stat_archiver;
 
 --! database_counters

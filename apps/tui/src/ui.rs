@@ -519,7 +519,7 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
         )]),
         Line::from("  Main        ActiveConns | Lock/DB Sizes"),
         Line::from("  Activity    SlowQueries | LongTx/IdleTx"),
-        Line::from("  Stats       HighIO      | Checkpoint/Vacuum"),
+        Line::from("  Stats       HighIO      | Checkpoint/IO"),
         Line::from("  Health      Wraparound  | Slots/Xmin horizon"),
         Line::from("  Queries     Specialized queries (modal)"),
         Line::from(""),

@@ -98,6 +98,12 @@ impl PredefinedQuery {
             PredefinedQuery::WalArchiver,
             PredefinedQuery::DatabaseCounters,
             PredefinedQuery::MaintenanceProgress,
+            PredefinedQuery::AutovacuumStats,
+            PredefinedQuery::InvalidIndexes,
+            PredefinedQuery::UnusedIndexes,
+            PredefinedQuery::SequencesNearLimit,
+            PredefinedQuery::VacuumOverdue,
+            PredefinedQuery::SettingsNotInEffect,
         ]
     }
 
@@ -122,7 +128,7 @@ impl PredefinedQuery {
         &[
             PredefinedQuery::HighIOTables,    // Top pane
             PredefinedQuery::CheckpointStats, // Bottom left
-            PredefinedQuery::AutovacuumStats, // Bottom right
+            PredefinedQuery::IoStats,         // Bottom right
         ]
     }
 }

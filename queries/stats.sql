@@ -24,15 +24,50 @@ JOIN pg_namespace           AS n ON n.oid = c.relnamespace
 WHERE a.backend_type LIKE 'autovacuum%'
 ORDER BY a.datname::text, n.nspname::text, c.relname::text;
 
---! checkpoint_stats_pg17
+--! checkpoint_stats
+-- Checkpoints since the last reset (pg_stat_checkpointer). Requested ones
+-- come from WAL filling max_wal_size, not checkpoint_timeout: a high share
+-- means max_wal_size is too small for the write load, and every checkpoint
+-- comes sooner and heavier than planned. Restartpoints are a standby's
+-- checkpoints.
 SELECT
-  num_timed                       AS checkpoints_timed,
-  num_requested                   AS checkpoints_requested,
-  write_time                      AS checkpoint_write_time_ms,
-  sync_time                       AS checkpoint_sync_time_ms,
-  buffers_written                 AS buffers_checkpoint,
-  EXTRACT(EPOCH FROM stats_reset)::bigint AS stats_reset_epoch
+    num_timed AS timed,
+    num_requested AS requested,
+    COALESCE(round(100.0 * num_requested / NULLIF(num_timed + num_requested, 0), 1), 0)::float8
+        AS requested_pct,
+    round(write_time)::bigint AS write_ms,
+    round(sync_time)::bigint AS sync_ms,
+    COALESCE(round((write_time + sync_time) / NULLIF(num_timed + num_requested, 0)), 0)::bigint
+        AS avg_ms_per_checkpoint,
+    buffers_written,
+    restartpoints_timed + restartpoints_req AS restartpoints,
+    COALESCE((now() - stats_reset)::text, 'never') AS since_reset
 FROM pg_stat_checkpointer;
+
+--! io_stats
+-- Who does the server's I/O (pg_stat_io), busiest first: reads that missed
+-- shared buffers, writes, extends, fsyncs, by backend type, object and
+-- context. Client backends writing or fsyncing themselves means the
+-- background writer and checkpointer aren't keeping up. Times are 0 unless
+-- track_io_timing is on.
+SELECT
+    backend_type,
+    object,
+    context,
+    COALESCE(reads, 0) AS reads,
+    COALESCE(round(read_time), 0)::bigint AS read_ms,
+    COALESCE(writes, 0) AS writes,
+    COALESCE(round(write_time), 0)::bigint AS write_ms,
+    COALESCE(extends, 0) AS extends,
+    COALESCE(hits, 0) AS hits,
+    COALESCE(round(100.0 * hits / NULLIF(hits + reads, 0), 1), 0)::float8 AS hit_pct,
+    COALESCE(evictions, 0) AS evictions,
+    COALESCE(fsyncs, 0) AS fsyncs
+FROM pg_stat_io
+WHERE COALESCE(reads, 0) + COALESCE(writes, 0) + COALESCE(extends, 0) + COALESCE(fsyncs, 0) > 0
+ORDER BY COALESCE(reads, 0) + COALESCE(writes, 0) + COALESCE(extends, 0) DESC,
+         backend_type, object, context
+LIMIT 30;
 
 --! index_bloat
 SELECT

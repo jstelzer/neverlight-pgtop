@@ -42,18 +42,9 @@ async fn make_busy() -> (DbClient, Vec<tokio::task::JoinHandle<()>>) {
     (busy, tasks)
 }
 
-/// Every query pgtop runs, through its generated row type, on a busy server.
-/// A column whose type or nullability differs between versions, or that's
-/// NULL for some kind of backend, fails here.
-#[tokio::test]
-#[ignore = "needs a database: just test-live <pg>"]
-async fn every_query_runs_and_decodes() {
-    let db = client(&remote(
-        "localhost",
-        mode(SslMode::Prefer),
-        SessionLimits::default(),
-    ));
-    let _busy = make_busy().await;
+/// Run every query pgtop has on `db`: the names run, and those that failed
+/// with their error.
+async fn run_every_query(db: &DbClient) -> (Vec<&'static str>, Vec<String>) {
     let mut ran = Vec::new();
     let mut failed = Vec::new();
     macro_rules! run {
@@ -75,7 +66,8 @@ async fn every_query_runs_and_decodes() {
         table_bloat,
         temp_file_usage,
         auto_vacuum_stats,
-        checkpoint_stats_pg17,
+        checkpoint_stats,
+        io_stats,
         index_bloat,
         toast_stats,
         top_bar_info,
@@ -98,7 +90,33 @@ async fn every_query_runs_and_decodes() {
         wal_archiver,
         database_counters,
         maintenance_progress,
+        invalid_indexes,
+        unused_indexes,
+        sequences_near_limit,
+        vacuum_overdue,
+        settings_not_in_effect,
+        config_file_access,
+        settings_pending_restart,
+        file_settings_problems,
+        hba_file_problems,
+        ident_file_problems,
     );
+    (ran, failed)
+}
+
+/// Every query pgtop runs, through its generated row type, on a busy server.
+/// A column whose type or nullability differs between versions, or that's
+/// NULL for some kind of backend, fails here.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn every_query_runs_and_decodes() {
+    let db = client(&remote(
+        "localhost",
+        mode(SslMode::Prefer),
+        SessionLimits::default(),
+    ));
+    let _busy = make_busy().await;
+    let (ran, failed) = run_every_query(&db).await;
     assert!(failed.is_empty(), "queries failed:\n{}", failed.join("\n"));
 
     // A query added to DbClient must be added above too.
@@ -113,5 +131,68 @@ async fn every_query_runs_and_decodes() {
     assert!(
         !defined.is_empty() && missing.is_empty(),
         "every_query_runs_and_decodes doesn't run: {missing:?}"
+    );
+}
+
+/// The role the README recommends: `pg_monitor`, no superuser. Every query
+/// runs without a permission error (a query that would fail without a
+/// privilege checks for it first), and what it can't read says so.
+#[tokio::test]
+#[ignore = "needs a database: just test-live <pg>"]
+async fn every_query_runs_as_pg_monitor() {
+    let role = unique("pgtop_monitor");
+    let setup = setup_session().await;
+    setup
+        .batch_execute(&format!(
+            "CREATE ROLE {role} LOGIN PASSWORD '{}' IN ROLE pg_monitor",
+            env("PGTOP_LIVE_PASSWORD")
+        ))
+        .await
+        .expect("create role");
+    let mut monitor = remote("localhost", mode(SslMode::Prefer), SessionLimits::default());
+    monitor.user = role.clone();
+    let db = client(&monitor);
+
+    let (_, failed) = run_every_query(&db).await;
+    let settings = db.settings_not_in_effect().await;
+    drop(db);
+    setup
+        .batch_execute(&format!(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{role}'; \
+             DROP ROLE {role}"
+        ))
+        .await
+        .expect("drop role");
+    // These read the config files, which pg_monitor may not: pgtop runs
+    // them only after config_file_access says it can. Anything else failing
+    // is a query pg_monitor should be able to run and can't.
+    let needs_file_access = [
+        "file_settings_problems",
+        "hba_file_problems",
+        "ident_file_problems",
+    ];
+    let unexpected: Vec<&String> = failed
+        .iter()
+        .filter(|f| {
+            !needs_file_access
+                .iter()
+                .any(|q| f.starts_with(&format!("{q}: ")) && f.contains("E42501"))
+        })
+        .collect();
+    assert!(
+        unexpected.is_empty(),
+        "queries failed as pg_monitor:\n{unexpected:#?}"
+    );
+    let Ok(settings) = settings else {
+        panic!("settings_not_in_effect: {settings:?}");
+    };
+    let unchecked: Vec<&str> = settings
+        .iter()
+        .filter(|r| r.kind == "not checked")
+        .map(|r| r.name.as_str())
+        .collect();
+    assert!(
+        unchecked.contains(&"pg_show_all_file_settings()"),
+        "pg_monitor can't read the config files and should be told: {settings:#?}"
     );
 }
