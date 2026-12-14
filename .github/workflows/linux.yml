@@ -8,8 +8,9 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  # Java is only for TLC (the specs job): don't install it everywhere.
-  MISE_DISABLE_TOOLS: java
+  # Java is only for TLC (the specs job), zig and cargo-zigbuild only for
+  # the arm64 build: don't install them everywhere.
+  MISE_DISABLE_TOOLS: java,zig,aqua:rust-cross/cargo-zigbuild
 
 # A newer push to the same PR replaces its running checks; runs on main
 # always finish.
@@ -138,3 +139,30 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: cargo build --release --locked -p pgtop --target x86_64-unknown-linux-musl
+
+  # release.yml's arm64 Linux build (Graviton and the like), cross-compiled
+  # with zig as it is from a laptop: `just build-linux arm64` also checks
+  # the result is a static aarch64 executable.
+  musl-arm64:
+    name: release build (musl, arm64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MISE_DISABLE_TOOLS: java
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install && rustc --version
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.6
+
+      - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - run: just build-linux arm64

@@ -59,6 +59,10 @@ jobs:
             runner: ubuntu-24.04
             kind: linux-musl
             targets: x86_64-unknown-linux-musl
+          - name: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04
+            kind: linux-zig
+            targets: aarch64-unknown-linux-musl
           - name: universal-apple-darwin
             runner: macos-15
             kind: mac-universal
@@ -78,8 +82,23 @@ jobs:
         if: matrix.kind == 'linux-musl'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
 
+      # arm64 Linux: cross-compiled with zig (mise-pinned), stripped by rustc
+      # (the runner's strip can't read aarch64).
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        if: matrix.kind == 'linux-zig'
+        env:
+          MISE_DISABLE_TOOLS: java
+        with:
+          version: 2026.12.6
+
+      - name: Build Linux (arm64, zig)
+        if: matrix.kind == 'linux-zig'
+        env:
+          MISE_DISABLE_TOOLS: java
+        run: just build-linux arm64
+
       - name: Build Linux
-        if: matrix.kind != 'mac-universal'
+        if: matrix.kind == 'linux-gnu' || matrix.kind == 'linux-musl'
         run: cargo build --release --locked -p pgtop --target ${{ matrix.targets }}
 
       - name: Build macOS (both architectures, lipo, ad-hoc codesign)
@@ -103,6 +122,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           case "${{ matrix.kind }}" in
             mac-universal) SRC="dist/out/${BIN_NAME}" ;;
+            linux-zig) SRC="target/${{ matrix.targets }}/release/${BIN_NAME}" ;;
             *) SRC="target/${{ matrix.targets }}/release/${BIN_NAME}"; strip "$SRC" ;;
           esac
           STAGE=dist/stage

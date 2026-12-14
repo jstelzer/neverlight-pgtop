@@ -274,6 +274,27 @@ test-live pg:
     PGTOP_LIVE_PASSWORD=pgtop-live PGTOP_LIVE_CA="$work/ca.crt" PGTOP_LIVE_VERSION={{pg}} PGTOP_LIVE_STANDBY=$standby \
         cargo test --locked -p pgtop-core --test live -- --ignored --test-threads=1
 
+# A static Linux release binary for `arch` (arm64 or x86_64), from any host:
+# zig (mise) compiles aws-lc-sys's C and links against musl. Checks the
+# result is a static executable for that architecture.
+build-linux arch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{arch}}" in
+    arm64 | aarch64) target=aarch64-unknown-linux-musl; want='ARM aarch64' ;;
+    x86_64 | amd64) target=x86_64-unknown-linux-musl; want='x86-64' ;;
+    *) echo "build-linux: arm64 or x86_64, not {{arch}}" >&2; exit 2 ;;
+    esac
+    rustup target add "$target" >/dev/null
+    CARGO_PROFILE_RELEASE_STRIP=symbols cargo zigbuild --release --locked -p pgtop --target "$target"
+    bin="target/$target/release/pgtop"
+    kind=$(file -b "$bin")
+    case "$kind" in
+    *"$want"*"statically linked"* | *"$want"*"static-pie linked"*) ;;
+    *) echo "build-linux: $bin isn't a static $want executable: $kind" >&2; exit 1 ;;
+    esac
+    echo "$bin: $kind"
+
 # A local Postgres to point a remote at (docker-compose.yml).
 db-up:
     docker compose up -d

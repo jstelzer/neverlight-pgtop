@@ -37,7 +37,8 @@ the keyring only through core.
   and deletion, with no bypass. Work on a branch and open a PR; it merges
   once `just all (Linux)`, `just check-queries`, `just check-security`,
   `just check-specs`, `just test-live (17)`, `just test-live (18)`,
-  `just test-live (19)` and `release build (musl)` pass.
+  `just test-live (19)`, `release build (musl)` and `release build (musl,
+  arm64)` pass.
 - **Rails before features.** A rule that can be checked mechanically goes in
   `just check-architecture`, a test or CI, not only in this file. When you add
   a check, break the thing it guards and watch it fail before calling it done.
@@ -84,8 +85,8 @@ the keyring only through core.
 - **Rust:** `rust-toolchain.toml` pins the newest stable (with clippy and
   rustfmt), and `rust-version` in the root `Cargo.toml` matches it. Bump both
   together when a new stable ships, and fix whatever new clippy lints fire.
-- **Tools:** `mise.toml` + `mise.lock` pin `just`, `jq`, `cargo-deny`, `java` (for TLC) and
-  `cornucopia`. Run `mise install`. After editing `mise.toml`, `mise lock
+- **Tools:** `mise.toml` + `mise.lock` pin `just`, `jq`, `cargo-deny`, `java` (for TLC),
+  `cornucopia`, and `zig` + `cargo-zigbuild` (Linux cross builds). Run `mise install`. After editing `mise.toml`, `mise lock
   --platform linux-x64,macos-arm64`.
 - **Docker** for `just queries` / `just check-queries` (the recipe starts the
   digest-pinned `codegen_image`, waits for it over TCP, then runs `cornucopia
@@ -104,6 +105,7 @@ just test-live 17     # live-server guarantees on Postgres 17 (or 18, 19) (Docke
 just queries          # regenerate crates/queries (Docker)
 just db-up            # local Postgres (docker-compose.yml)
 just run monitor <remote>
+just build-linux arm64 # static Linux binary from any host (zig; or x86_64)
 just release-gate v0.1.0
 ```
 
@@ -112,7 +114,9 @@ just release-gate v0.1.0
 - `.github/workflows/linux.yml` (pushes to main, PRs): `just all`;
   `just check-queries`; `just check-specs` (Java only in that job:
   `MISE_DISABLE_TOOLS`); `just test-live` on Postgres 17, 18 and 19; and the
-  release musl build (aws-lc-sys compiles C), so a tag doesn't find it broken.
+  release musl builds (aws-lc-sys compiles C), x86_64 with musl-gcc and
+  arm64 with zig (`just build-linux arm64`), so a tag doesn't find them
+  broken.
 - `.github/workflows/security.yml` (pushes, PRs, weekly): `just
   check-security`. `deny.toml` is the policy: every exception in it carries
   its reason. No GitHub dependency review: the repo is private, where that
