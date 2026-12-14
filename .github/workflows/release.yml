@@ -10,7 +10,7 @@ name: Release
 #
 # Provenance: the attest job records, in GitHub's attestation store and the
 # public Sigstore log, that this workflow built each archive at this commit;
-# `gh attestation verify FILE -R jstelzer/pg-top` checks it.
+# `gh attestation verify FILE -R jstelzer/pgtop` checks it.
 on:
   push:
     tags: ['v*.*.*']

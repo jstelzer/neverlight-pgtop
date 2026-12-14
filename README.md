@@ -67,15 +67,15 @@ postgres@localhost:5432/mydb | PG 16.1 | TPS: 2.5 | RPS: 150.2 | Cache: 99.2% | 
 ## Installation
 
 ```bash
-git clone https://github.com/jstelzer/pg-top.git
-cd pg-top
+git clone https://github.com/jstelzer/pgtop.git
+cd pgtop
 cargo build --release --locked -p pgtop
 
 ./target/release/pgtop monitor mydb
 ```
 
 Release binaries (Linux glibc/musl, macOS universal) are on the GitHub
-releases page, with build provenance: `gh attestation verify FILE -R jstelzer/pg-top`.
+releases page, with build provenance: `gh attestation verify FILE -R jstelzer/pgtop`.
 
 ## Configuration
 
