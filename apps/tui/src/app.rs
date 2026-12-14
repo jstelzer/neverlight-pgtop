@@ -820,8 +820,7 @@ impl<'a> App<'a> {
                         // Update new metrics
                         connection_info.db_size_mb = stats.db_size_mb.to_f64();
                         connection_info.total_connections = Some(stats.active_connections);
-                        connection_info.replication_lag_seconds =
-                            Some(stats.replication_lag_seconds);
+                        connection_info.replication_lag_seconds = stats.replication_lag_seconds;
 
                         // Calculate TPS (Transactions Per Second)
                         if let (Some(current_epoch), Some(stats_reset_epoch)) = (
@@ -908,8 +907,7 @@ impl<'a> App<'a> {
                     // Update new metrics
                     self.connection_info.db_size_mb = stats.db_size_mb.to_f64();
                     self.connection_info.total_connections = Some(stats.active_connections);
-                    self.connection_info.replication_lag_seconds =
-                        Some(stats.replication_lag_seconds);
+                    self.connection_info.replication_lag_seconds = stats.replication_lag_seconds;
 
                     // Calculate TPS (Transactions Per Second)
                     if let (Some(current_epoch), Some(stats_reset_epoch)) = (

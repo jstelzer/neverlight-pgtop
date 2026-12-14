@@ -13,7 +13,7 @@ pub struct TopBarInfo {
     pub total_tuples_returned: i64,
     pub stats_reset_epoch: rust_decimal::Decimal,
     pub current_epoch: rust_decimal::Decimal,
-    pub replication_lag_seconds: i32,
+    pub replication_lag_seconds: Option<i32>,
 }
 pub struct TopBarInfoBorrowed<'a> {
     pub pg_version: &'a str,
@@ -26,7 +26,7 @@ pub struct TopBarInfoBorrowed<'a> {
     pub total_tuples_returned: i64,
     pub stats_reset_epoch: rust_decimal::Decimal,
     pub current_epoch: rust_decimal::Decimal,
-    pub replication_lag_seconds: i32,
+    pub replication_lag_seconds: Option<i32>,
 }
 impl<'a> From<TopBarInfoBorrowed<'a>> for TopBarInfo {
     fn from(
@@ -114,7 +114,7 @@ impl TopBarInfo {
             },
             FieldMetadata {
                 name: "replication_lag_seconds",
-                rust_type: "i32",
+                rust_type: "Option<i32>",
                 pg_type: "pg_catalog.int4",
             },
         ]

@@ -1,4 +1,4 @@
---! top_bar_info
+--! top_bar_info : (replication_lag_seconds?)
 SELECT 
     -- PostgreSQL Version (shortened)
     CASE 
