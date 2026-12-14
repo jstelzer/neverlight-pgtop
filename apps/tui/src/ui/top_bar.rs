@@ -18,6 +18,7 @@ pub(super) fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
             .add_modifier(Modifier::BOLD),
     )];
     spans.extend(conn.transport_span());
+    spans.extend(conn.problem_span());
     if let Some(version) = &conn.version {
         spans.push(Span::styled(
             format!(" | PG {}", version),

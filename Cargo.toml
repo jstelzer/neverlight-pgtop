@@ -38,6 +38,16 @@ rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs
 rustls-platform-verifier = "0.7.1"
 tokio-postgres-rustls = "0.14.0"
 
+# RDS IAM auth tokens (#65): aws-config's credential chain (profiles, SSO,
+# credential_process, env, instance roles), its HTTPS client rustls with
+# aws-lc-rs; the token is a SigV4 presign done here with aws-sigv4, as
+# aws-sdk-rds's auth_token module does, without compiling the whole RDS
+# client. `url` writes the URL the way that module signs it.
+aws-config = { version = "1.14.0", default-features = false, features = ["rt-tokio", "default-https-client", "sso", "credentials-process"] }
+aws-credential-types = "1.3.2"
+aws-sigv4 = { version = "1.7.0", default-features = false, features = ["sign-http", "http1"] }
+url = "2.5.9"
+
 # Credentials: keyring-core plus one native store per platform.
 keyring-core = "1.1.0"
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }

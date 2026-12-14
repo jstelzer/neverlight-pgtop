@@ -95,6 +95,7 @@ impl DbClient {
     /// A pool for `remote`. Connections open lazily, on the first query.
     /// `password` is asked on each new connection.
     pub fn new(remote: &RemoteConfig, password: Password) -> Result<Self, Box<dyn Error>> {
+        remote.auth.check(remote.tls.mode)?;
         let limits = &remote.limits;
         let connect_timeout = Duration::from_millis(limits.connect_timeout_ms.into());
         let mut pg = tokio_postgres::Config::new();

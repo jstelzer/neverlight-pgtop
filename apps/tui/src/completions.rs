@@ -54,3 +54,11 @@ pub fn auths() -> Vec<CompletionCandidate> {
         .map(CompletionCandidate::new)
         .collect()
 }
+
+/// AWS profile names from `~/.aws/config` and `~/.aws/credentials`.
+pub fn aws_profiles() -> Vec<CompletionCandidate> {
+    pgtop_core::rds_iam::profile_names()
+        .into_iter()
+        .map(CompletionCandidate::new)
+        .collect()
+}

@@ -9,7 +9,13 @@ const SHELLS: [&str; 3] = ["bash", "zsh", "fish"];
 
 fn pgtop(config: &Path) -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_pgtop"));
-    cmd.env("XDG_CONFIG_HOME", config).env_remove("COMPLETE");
+    cmd.env("XDG_CONFIG_HOME", config)
+        .env("AWS_CONFIG_FILE", config.join("aws-config"))
+        .env(
+            "AWS_SHARED_CREDENTIALS_FILE",
+            config.join("aws-credentials"),
+        )
+        .env_remove("COMPLETE");
     cmd
 }
 
@@ -56,6 +62,16 @@ fn config_dir() -> tempfile::TempDir {
     .unwrap();
     std::fs::write(pgtop.join("layouts/triage.json"), "{}").unwrap();
     std::fs::write(pgtop.join("layouts/minimal.json"), "{}").unwrap();
+    std::fs::write(
+        dir.path().join("aws-config"),
+        "[default]\nregion = us-east-1\n[profile work]\nsso_session = s\n[sso-session s]\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("aws-credentials"),
+        "[ci]\naws_access_key_id = x\n",
+    )
+    .unwrap();
     dir
 }
 
@@ -92,7 +108,7 @@ fn each_shell_gets_a_registration_script_that_calls_this_binary() {
 fn each_shell_completes_commands_remotes_layouts_and_sslmodes() {
     let dir = config_dir();
     let before = snapshot(dir.path());
-    let cases: [(&[&str], &[&str]); 6] = [
+    let cases: [(&[&str], &[&str]); 8] = [
         (
             &["pgtop", ""],
             &["--help", "--version", "help", "monitor", "remote"],
@@ -103,7 +119,14 @@ fn each_shell_completes_commands_remotes_layouts_and_sslmodes() {
         ),
         (
             &["pgtop", "monitor", ""],
-            &["--help", "--layout", "--tick-rate", "prod", "stage"],
+            &[
+                "--aws-profile",
+                "--help",
+                "--layout",
+                "--tick-rate",
+                "prod",
+                "stage",
+            ],
         ),
         (
             &["pgtop", "monitor", "prod", "--layout", ""],
@@ -113,6 +136,14 @@ fn each_shell_completes_commands_remotes_layouts_and_sslmodes() {
         (
             &["pgtop", "remote", "add", "x", "--sslmode", ""],
             &["disable", "prefer", "require", "verify-full"],
+        ),
+        (
+            &["pgtop", "remote", "add", "x", "--auth", ""],
+            &["command", "env", "keyring", "rds-iam"],
+        ),
+        (
+            &["pgtop", "monitor", "prod", "--aws-profile", ""],
+            &["ci", "default", "work"],
         ),
     ];
     for shell in SHELLS {

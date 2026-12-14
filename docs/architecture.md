@@ -154,6 +154,21 @@ closed. A command's stdout is the password and is never shown; a failure
 shows its exit status and (at most 500 characters of) its stderr; one that
 runs over the connect timeout is killed (`credentials_tests.rs`).
 
+**RDS IAM tokens** (`rds_iam.rs`). The token is a SigV4 presign done with
+`aws-sigv4`, not `aws-sdk-rds` (whose whole generated client would be
+compiled for one module); `rds_iam_tests.rs` pins it byte for byte to
+tokens `aws-sdk-rds` 1.169.0 made from the same keys and time, including an
+upper-case host and a user that needs encoding. A token is reused for 10
+minutes of its 15, and not within 2 minutes of its credentials' expiry
+(fake clock). When the credential chain fails, nothing is cached: the error
+says `aws sso login --profile <p>` and the next connection asks again; the
+TUI shows it in the top bar until a sample works. `rds-iam` below
+`sslmode=verify-full` is refused when the remote is added and when the pool
+is built: `require` encrypts without checking the certificate, and would
+hand a live token to anyone in the middle. The AWS crates' HTTPS client is rustls with
+aws-lc-rs: `crates/core/deny.toml` bans `native-tls` and `openssl`, and
+`apps/tui/deny.toml` bans `aws-config` outside core.
+
 **The scheduler, modelled first.** `specs/Scheduler.tla` is the query
 scheduler as a state machine; `just check-specs` (CI's `just check-specs`
 job) has TLC check every behaviour of a small model (three queries, three

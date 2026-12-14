@@ -17,8 +17,8 @@ mod ui;
 use clap::{CommandFactory, Parser};
 use clap_complete::engine::ArgValueCandidates;
 use pgtop_core::config::{
-    Auth, LimitsVia, RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig, add_remote,
-    list_remotes, remove_remote,
+    Auth, AuthFlags, LimitsVia, RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig,
+    add_remote, list_remotes, remove_remote,
 };
 use std::error::Error;
 use std::path::PathBuf;
@@ -27,6 +27,7 @@ async fn run_monitor_command(
     remote: &str,
     layout: Option<&str>,
     tick_rate: u64,
+    aws_profile: Option<&str>,
 ) -> Result<(), Box<dyn Error>> {
     // Use new simplified system
     use crate::app::App;
@@ -41,16 +42,20 @@ async fn run_monitor_command(
     let layout_name = layout.or(rcfg.layout.as_deref()).unwrap_or("default");
     let layout = layout::load(layout_name).map_err(|e| format!("layout: {e}"))?;
     let keys = keys::LayoutKeys::from_config(&config.layout_keys)?;
-    let password = password::source(rcfg).map_err(|e| format!("failed to get password: {e}"))?;
+    let password = password::source(rcfg, aws_profile)
+        .await
+        .map_err(|e| format!("failed to get password: {e}"))?;
     let dbclient = pgtop_core::db::DbClient::new(rcfg, password)
         .map_err(|e| format!("failed to set up the connection: {e}"))?;
     // Connect once before the UI starts: a bad password or TLS failure shows
     // here, and so does a server (or pooler) that didn't apply the session
     // limits, in which case pgtop doesn't run.
-    let guards = dbclient
-        .verify_session(&rcfg.limits)
-        .await
-        .map_err(|e| format!("{remote}: {}", pgtop_core::db::describe(e.as_ref())))?;
+    let guards = dbclient.verify_session(&rcfg.limits).await.map_err(|e| {
+        let e = e.as_ref();
+        let why = pgtop_core::credentials::credential_problem(e)
+            .unwrap_or_else(|| pgtop_core::db::describe(e));
+        format!("{remote}: {why}")
+    })?;
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
     let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg, layout);
@@ -90,6 +95,10 @@ pub enum Commands {
         /// or a built-in (default, minimal). Overrides the remote's `layout`.
         #[clap(long, add = ArgValueCandidates::new(completions::layouts))]
         layout: Option<String>,
+        /// For an rds-iam remote: the AWS profile to sign with this run,
+        /// instead of the remote's
+        #[clap(long, add = ArgValueCandidates::new(completions::aws_profiles))]
+        aws_profile: Option<String>,
     },
     /// Manage remotes (database connection profiles)
     Remote {
@@ -130,13 +139,22 @@ pub enum RemoteAction {
         #[clap(long, default_value = "auto", add = ArgValueCandidates::new(completions::limits_vias))]
         limits_via: LimitsVia,
         /// Where the password comes from: keyring (default: PGPASSWORD if
-        /// set, else the keyring, asked for once), env (PGPASSWORD) or
+        /// set, else the keyring, asked for once), env (PGPASSWORD),
         /// command (--password-command's output, run for each connection)
+        /// or rds-iam (an IAM auth token; needs sslmode verify-full)
         #[clap(long, default_value = "keyring", add = ArgValueCandidates::new(completions::auths))]
         auth: String,
         /// For --auth command: a shell command that prints the password
         #[clap(long)]
         password_command: Option<String>,
+        /// For --auth rds-iam: the AWS profile whose credentials sign the
+        /// token (default: the default credential chain)
+        #[clap(long, add = ArgValueCandidates::new(completions::aws_profiles))]
+        aws_profile: Option<String>,
+        /// For --auth rds-iam: the region to sign for (default: the RDS
+        /// endpoint's, else the profile's)
+        #[clap(long)]
+        region: Option<String>,
     },
     /// List all remotes
     List,
@@ -159,7 +177,16 @@ async fn main() -> Result<(), Box<dyn Error>> {
             remote,
             tick_rate,
             layout,
-        } => run_monitor_command(remote, layout.as_deref(), *tick_rate).await?,
+            aws_profile,
+        } => {
+            run_monitor_command(
+                remote,
+                layout.as_deref(),
+                *tick_rate,
+                aws_profile.as_deref(),
+            )
+            .await?
+        }
         Commands::Remote { action } => match action {
             RemoteAction::Add {
                 name,
@@ -172,8 +199,15 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 limits_via,
                 auth,
                 password_command,
+                aws_profile,
+                region,
             } => {
-                let auth = Auth::from_flags(auth, password_command.as_deref())?;
+                let auth = Auth::from_flags(&AuthFlags {
+                    kind: auth,
+                    password_command: password_command.as_deref(),
+                    aws_profile: aws_profile.as_deref(),
+                    region: region.as_deref(),
+                })?;
                 let remote = RemoteConfig {
                     name: name.clone(),
                     host: host.clone(),
@@ -190,10 +224,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     timing: TimingConfig::default(),
                     layout: None,
                 };
-                add_remote(remote)?;
+                add_remote(remote).map_err(|e| e.to_string())?;
             }
             RemoteAction::List => {
-                let remotes = list_remotes()?;
+                let remotes = list_remotes().map_err(|e| e.to_string())?;
                 for remote in remotes {
                     println!(
                         "{}: {}@{}:{}/{} sslmode={} limits_via={} auth={}",
@@ -208,7 +242,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     );
                 }
             }
-            RemoteAction::Remove { name } => remove_remote(name)?,
+            RemoteAction::Remove { name } => remove_remote(name).map_err(|e| e.to_string())?,
         },
     }
 

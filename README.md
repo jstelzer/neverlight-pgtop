@@ -206,6 +206,25 @@ never from the config file:
   'vault read -field=password secret/db'`), run for each new connection.
   Its output is never shown or stored; when it fails, pgtop shows its
   stderr.
+- `rds-iam`: an RDS IAM auth token, signed with your AWS credentials
+  (`--aws-profile`, else the default chain: SSO, `credential_process`,
+  keys, the environment, an instance role) for the endpoint's region
+  (`--region` to override). Needs `--sslmode verify-full`: the token is a
+  credential, so it only goes to a server whose certificate checks out.
+  RDS Proxy's verifies against the OS trust store; an RDS instance's needs
+  `--root-cert` with the RDS CA bundle.
+  A token is reused for new connections for up to 10 minutes, then signed
+  again. When the AWS credentials run out (an expired SSO session), the top
+  bar says `aws sso login --profile <p>`; connections already open keep
+  working, and pgtop picks up the new credentials on its own once you've
+  logged in. `pgtop monitor <remote> --aws-profile <p>` signs with another
+  profile for one run.
+
+```sh
+pgtop remote add prod --host my-proxy.proxy-abc123.us-east-1.rds.amazonaws.com \
+    --user pgtop_monitor --sslmode verify-full --root-cert ~/certs/rds.pem \
+    --auth rds-iam --aws-profile prod-readonly
+```
 
 The config file is private to you (directory 0700, file 0600):
 - `~/.config/pgtop/config.json` on Linux and macOS (`$XDG_CONFIG_HOME/pgtop/config.json` if that is set)

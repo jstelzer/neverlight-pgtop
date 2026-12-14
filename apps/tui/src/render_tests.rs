@@ -229,3 +229,19 @@ fn a_plaintext_session_is_marked_in_the_top_bar() {
     crate::jobs::apply_top_bar(&mut app.connection_info, &sample);
     assert!(top_line(&mut app).contains("PLAINTEXT"));
 }
+
+#[test]
+fn a_failed_top_bar_sample_says_why_until_one_works() {
+    let mut app = app(&remote());
+    let top_line = |app: &mut App| draw(app).lines().next().unwrap_or("").to_string();
+    let problem = "AWS credentials expired or missing: aws sso login --profile work (x)";
+    crate::jobs::apply_top_bar_sample(&mut app.connection_info, &Err(problem.to_string()));
+    let line = top_line(&mut app);
+    assert!(
+        line.starts_with("postgres@localhost:5432/postgres AWS credentials expired or missing: aws sso login --profile work"),
+        "{line}"
+    );
+    let sample = crate::rates::tests::top_bar(1000, 0, 0, 0);
+    crate::jobs::apply_top_bar_sample(&mut app.connection_info, &Ok(vec![sample]));
+    assert!(!top_line(&mut app).contains("AWS"));
+}
