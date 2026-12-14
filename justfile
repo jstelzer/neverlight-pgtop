@@ -79,6 +79,11 @@ check-architecture:
     hits=$(git ls-files 'apps/*.rs' | xargs grep -nE '\.(query|query_one|query_opt|execute|batch_execute|simple_query|prepare)\(' || true)
     [ -z "$hits" ] || fail "the TUI runs no SQL: queries live in queries/*.sql and run through pgtop-core (docs/architecture.md):"$'\n'"$hits"
 
+    # Hunter's rules are pure: rows in, findings out, no I/O (#80). The
+    # checks that run their queries are hunt/mod.rs's.
+    hits=$(grep -nE '\basync\b|\.await|DbClient|Session|tokio|std::(fs|net|process|io)' crates/core/src/hunt/rules.rs || true)
+    [ -z "$hits" ] || fail "crates/core/src/hunt/rules.rs does no I/O: each rule takes rows and returns findings (docs/architecture.md):"$'\n'"$hits"
+
     # Lint suppressions: each attribute, joined if it spans lines, must be
     # one of these (path, lint, why). New ones need agreement first.
     exceptions='
@@ -99,7 +104,7 @@ check-architecture:
                if ($0 ~ /\)\]/) { print at "\t" text; open = 0 } }
     ' $files)
 
-    [ $rc = 0 ] && echo "architecture ok: dependency rules for every member, no SQL in the TUI, lint suppressions"
+    [ $rc = 0 ] && echo "architecture ok: dependency rules for every member, no SQL in the TUI, pure hunt rules, lint suppressions"
     exit $rc
 
 # Dependency advisories (RustSec), licenses, bans and sources, per

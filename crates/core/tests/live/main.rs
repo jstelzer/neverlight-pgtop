@@ -10,6 +10,7 @@ mod common;
 mod credentials;
 mod flaky;
 mod health;
+mod hunt;
 mod pooler;
 mod queries;
 mod reconnect;

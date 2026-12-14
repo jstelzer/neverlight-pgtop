@@ -2,6 +2,7 @@ mod app;
 mod catalog;
 mod completions;
 mod crossterm;
+mod hunt;
 mod jobs;
 mod keys;
 mod layout;
@@ -23,6 +24,27 @@ use pgtop_core::config::{
 use std::error::Error;
 use std::path::PathBuf;
 
+/// The remote's pool, connected once: a bad password or TLS failure shows
+/// here, and so does a server (or pooler) that didn't apply the session
+/// limits, in which case pgtop doesn't run.
+pub async fn connect(
+    rcfg: &RemoteConfig,
+    aws_profile: Option<&str>,
+) -> Result<(pgtop_core::db::DbClient, pgtop_core::db::SessionGuards), Box<dyn Error>> {
+    let password = password::source(rcfg, aws_profile)
+        .await
+        .map_err(|e| format!("failed to get password: {e}"))?;
+    let dbclient = pgtop_core::db::DbClient::new(rcfg, password)
+        .map_err(|e| format!("failed to set up the connection: {e}"))?;
+    let guards = dbclient.verify_session(&rcfg.limits).await.map_err(|e| {
+        let e = e.as_ref();
+        let why = pgtop_core::credentials::credential_problem(e)
+            .unwrap_or_else(|| pgtop_core::db::describe(e));
+        format!("{}: {why}", rcfg.name)
+    })?;
+    Ok((dbclient, guards))
+}
+
 async fn run_monitor_command(
     remote: &str,
     layout: Option<&str>,
@@ -42,20 +64,7 @@ async fn run_monitor_command(
     let layout_name = layout.or(rcfg.layout.as_deref()).unwrap_or("default");
     let layout = layout::load(layout_name).map_err(|e| format!("layout: {e}"))?;
     let keys = keys::LayoutKeys::from_config(&config.layout_keys)?;
-    let password = password::source(rcfg, aws_profile)
-        .await
-        .map_err(|e| format!("failed to get password: {e}"))?;
-    let dbclient = pgtop_core::db::DbClient::new(rcfg, password)
-        .map_err(|e| format!("failed to set up the connection: {e}"))?;
-    // Connect once before the UI starts: a bad password or TLS failure shows
-    // here, and so does a server (or pooler) that didn't apply the session
-    // limits, in which case pgtop doesn't run.
-    let guards = dbclient.verify_session(&rcfg.limits).await.map_err(|e| {
-        let e = e.as_ref();
-        let why = pgtop_core::credentials::credential_problem(e)
-            .unwrap_or_else(|| pgtop_core::db::describe(e));
-        format!("{remote}: {why}")
-    })?;
+    let (dbclient, guards) = connect(rcfg, aws_profile).await?;
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
     let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg, layout);
@@ -97,6 +106,26 @@ pub enum Commands {
         layout: Option<String>,
         /// For an rds-iam remote: the AWS profile to sign with this run,
         /// instead of the remote's
+        #[clap(long, add = ArgValueCandidates::new(completions::aws_profiles))]
+        aws_profile: Option<String>,
+    },
+    /// Look for what will cause the next incident: every check once, a
+    /// report, and an exit code (0 clean, 1 a finding at --fail-on or worse,
+    /// 2 the hunt couldn't run or a check failed)
+    Hunt {
+        /// Name of the remote to use
+        #[clap(add = ArgValueCandidates::new(completions::remotes))]
+        remote: String,
+        /// The report as JSON (its `schema` says which format)
+        #[clap(long)]
+        json: bool,
+        /// The least severity that fails the hunt (exit 1)
+        #[clap(long, value_enum, default_value_t = hunt::FailOn::High)]
+        fail_on: hunt::FailOn,
+        /// Count advice, not only facts, toward --fail-on
+        #[clap(long)]
+        fail_on_advice: bool,
+        /// For an rds-iam remote: the AWS profile to sign with this run
         #[clap(long, add = ArgValueCandidates::new(completions::aws_profiles))]
         aws_profile: Option<String>,
     },
@@ -186,6 +215,21 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 aws_profile.as_deref(),
             )
             .await?
+        }
+        Commands::Hunt {
+            remote,
+            json,
+            fail_on,
+            fail_on_advice,
+            aws_profile,
+        } => {
+            let options = hunt::Options {
+                json: *json,
+                fail_on: *fail_on,
+                fail_on_advice: *fail_on_advice,
+            };
+            let code = hunt::run(remote, &options, aws_profile.as_deref()).await;
+            std::process::exit(code);
         }
         Commands::Remote { action } => match action {
             RemoteAction::Add {

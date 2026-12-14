@@ -362,6 +362,59 @@ Specialized analysis queries accessed via modal:
 - **Settings Not in Effect**: settings waiting for a restart, rejected
   config entries, `pg_hba.conf`/`pg_ident.conf` lines with errors
 
+## Hunter mode
+
+`pgtop monitor` shows what the server is doing. `pgtop hunt` looks for
+what will cause its next incident: it runs every check once and prints a
+report.
+
+```sh
+pgtop hunt prod                    # text, worst first
+pgtop hunt prod --json             # for CI and audits ("schema": 1)
+pgtop hunt prod --fail-on critical # exit 1 only for critical findings
+```
+
+Each finding gives:
+- its severity, and whether it's a **fact** (a demonstrably bad state) or
+  **advice** (depends on the workload);
+- the object, the evidence read from the server, the risk, and a fix.
+
+pgtop never applies a fix. Hunts run under the same session limits as
+monitoring: read-only, one query at a time.
+
+```
+[HIGH] Unbounded WAL retention  (replication.slot_unbounded_retention)
+  Object:   replication slot 'migration_2024'
+  Evidence: type=physical, active=false, wal_status=extended, retained_wal=47.2 GiB, max_slot_wal_keep_size=-1
+  Risk:     The slot can keep WAL until the disk fills: nothing caps it, and nothing is consuming it.
+  Fix:      Find out whether its consumer still exists; drop the slot if not. Set max_slot_wal_keep_size.
+```
+
+| Rule | Severity |
+|---|---|
+| `configuration.durability` | `fsync` off critical; `full_page_writes` off high; `synchronous_commit` off medium |
+| `configuration.not_in_effect` | a rejected config line high; a setting waiting for a restart medium |
+| `replication.slot_lost` | `wal_status` lost critical, unreserved high |
+| `replication.slot_unbounded_retention` | an inactive slot with no `max_slot_wal_keep_size`: high from 1 GiB kept, else medium |
+| `replication.archive_failing` | `archive_command` failing: high (not on Aurora) |
+| `vacuum.wraparound` | XID or multixact age: critical from 50% of 2^31; high past 1.5 × the freeze max age |
+| `vacuum.xmin_held` | an xmin holder: high from 100M XIDs, medium from 10M |
+| `vacuum.autovacuum_off` | `autovacuum` or `track_counts` off high; a table with it off medium |
+| `operations.prepared_xact_stale` | a prepared transaction: high after 1 h, medium after 5 min |
+| `operations.invalid_index` | high if still maintained on writes, else medium |
+| `schema.sequence_exhaustion` | critical from 98% used, high from 90%, medium from 75% |
+
+Index, table and sequence checks look at the database the remote connects
+to. A check that needs a privilege the role lacks says what it couldn't
+see: `partial` or `not checked`, never a silent pass.
+
+Exit codes:
+- **0:** nothing at `--fail-on` (default `high`) or worse. Facts only;
+  `--fail-on-advice` counts advice too.
+- **1:** a finding at `--fail-on` or worse.
+- **2:** the hunt couldn't run (connection, credentials, limits), or a
+  check's query failed.
+
 ## Requirements
 
 - PostgreSQL 17, 18 or 19

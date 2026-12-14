@@ -3,6 +3,7 @@
 pub mod activity;
 pub mod blockers;
 pub mod health;
+pub mod hunt;
 pub mod largest_things;
 pub mod main;
 pub mod saturation;

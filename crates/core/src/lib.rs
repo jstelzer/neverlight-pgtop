@@ -8,6 +8,7 @@ pub mod config;
 pub mod connect;
 pub mod credentials;
 pub mod db;
+pub mod hunt;
 pub mod layout;
 pub mod layout_edit;
 pub mod link;
