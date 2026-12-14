@@ -22,6 +22,11 @@ fn direct(via: LimitsVia) -> RemoteConfig {
     }
 }
 
+/// A password the server will reject: the real one, altered at run time.
+fn wrong_password() -> String {
+    format!("{}-wrong", env("PGTOP_LIVE_PASSWORD"))
+}
+
 /// Every connection the pool can hold, at once, reports each limit.
 async fn every_session_is_limited(db: &DbClient) {
     let limits = SessionLimits::default();
@@ -106,7 +111,7 @@ async fn set_works_on_a_server_that_takes_startup_options_too() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_wrong_password_is_not_taken_for_a_refusal() {
     let remote = direct(LimitsVia::Auto);
-    let db = DbClient::new(&remote, "not-the-password").expect("pool");
+    let db = DbClient::new(&remote, &wrong_password()).expect("pool");
     let Err(e) = db.verify_session(&remote.limits).await else {
         panic!("connected with the wrong password");
     };
@@ -122,7 +127,7 @@ async fn a_wrong_password_is_not_taken_for_a_refusal() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_wrong_password_through_the_pooler_is_reported_as_itself() {
     let remote = bouncer(LimitsVia::Auto);
-    let db = DbClient::new(&remote, "not-the-password").expect("pool");
+    let db = DbClient::new(&remote, &wrong_password()).expect("pool");
     let Err(e) = db.verify_session(&remote.limits).await else {
         panic!("connected with the wrong password");
     };
