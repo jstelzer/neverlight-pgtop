@@ -14,6 +14,7 @@ user explicitly asks.
 Cargo.toml              virtual workspace (resolver 2), one Cargo.lock
 justfile                every check; `just all` is what CI runs
 docs/architecture.md    crate graph, invariants (enforced and planned)
+docs/layout.md          tabs, panes, layouts and the scheduler: notes and decisions
 docs/code-conventions.md   THE conventions doc. You must follow it.
 queries/*.sql           every SQL query pgtop runs (cornucopia input)
 schema.sql              the schema cornucopia generates against (system catalogs only)
