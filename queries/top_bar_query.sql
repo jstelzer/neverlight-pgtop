@@ -41,10 +41,6 @@ SELECT
         ELSE NULL 
     END as replication_lag_seconds,
 
-    -- WAL written since the stats were reset, for WAL bytes/s between two
-    -- samples (#31): a cumulative counter, like the totals above
-    (SELECT wal_bytes FROM pg_stat_wal) as wal_bytes,
-
     -- Whether this session is encrypted: each pooled connection negotiates
     -- TLS on its own (sslmode=prefer can fall back), so the top bar's
     -- plaintext marker follows every sample, not just the first connection
@@ -52,3 +48,15 @@ SELECT
 
 FROM pg_stat_database 
 WHERE datname = current_database();
+
+-- Whether the server is Aurora, which reports itself with aurora_version()
+-- and refuses some of stock Postgres's statistics functions outright
+-- (pg_stat_get_wal(), behind pg_stat_wal). Asked in a query of its own:
+-- core decides what to run from the answer (#68).
+--! server_kind
+SELECT to_regproc('aurora_version') IS NOT NULL AS aurora;
+
+-- WAL written since the stats were reset, for WAL bytes/s between two top
+-- bar samples (#31): a cumulative counter. Not on Aurora (server_kind).
+--! wal_written
+SELECT wal_bytes FROM pg_stat_wal;

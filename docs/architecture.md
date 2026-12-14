@@ -241,6 +241,15 @@ or an average since reset. Which columns are counters is declared per query
 its query. `tests/live/saturation.rs`: the top bar's counters move with a
 write. Each guard was broken and its test failed.
 
+**Aurora's refusals are decided in core** (#68). Aurora refuses some stock
+statistics functions outright (`pg_stat_get_wal()`, behind `pg_stat_wal`),
+and one such call fails the whole query. The top bar sample
+(`crates/core/src/top_bar.rs`) asks `to_regproc('aurora_version')` once per
+client, and only asks a stock server for WAL; on Aurora there's no WAL rate
+and the rest of the top bar stands. `tests/live/saturation.rs` fakes Aurora
+with a function of that name: asking WAL anyway, or never detecting it,
+fails the test.
+
 **Plaintext is visible.** A session without TLS gets a red `PLAINTEXT`
 marker in the top bar, set by `verify_session` at connect and then by each
 top bar sample: every pooled connection negotiates TLS on its own, and

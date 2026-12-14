@@ -14,7 +14,7 @@ pub struct ConnectionInfo {
     pub qps: Option<f64>,
     pub wal_per_s: Option<f64>,
     /// The last sample: the server's clock, then the three counters.
-    pub last_sample: Option<(f64, [f64; 3])>,
+    pub last_sample: Option<(f64, [Option<f64>; 3])>,
     pub cache_hit_ratio: Option<f64>,         // Cache hit percentage
     pub db_size_mb: Option<f64>,              // Database size in MB
     pub total_connections: Option<i32>,       // Total connections

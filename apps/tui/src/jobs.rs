@@ -4,9 +4,9 @@
 
 use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
 use crate::state::ConnectionInfo;
-use pgtop_core::db::TopBarInfo;
 use pgtop_core::rates::rate;
 use pgtop_core::runner::Exec;
+use pgtop_core::top_bar::TopBarSample;
 use rust_decimal::prelude::*;
 use std::sync::Arc;
 
@@ -30,7 +30,7 @@ pub enum Job {
 /// A run's result. Errors are inside: a run always finishes.
 pub enum JobResult {
     Table(QueryResult),
-    TopBar(Result<Vec<TopBarInfo>, String>),
+    TopBar(Result<TopBarSample, String>),
 }
 
 /// How the scheduler runs each job: through the catalog's executors, or
@@ -54,7 +54,7 @@ pub fn exec(registry: &QueryRegistry) -> Exec<Job, JobResult> {
             })
         }
         Job::TopBar => Box::pin(async move {
-            JobResult::TopBar(db.top_bar_info().await.map_err(|e| {
+            JobResult::TopBar(db.top_bar_sample().await.map_err(|e| {
                 pgtop_core::credentials::credential_problem(e.as_ref())
                     .unwrap_or_else(|| pgtop_core::db::describe(e.as_ref()))
             }))
@@ -63,20 +63,19 @@ pub fn exec(registry: &QueryRegistry) -> Exec<Job, JobResult> {
 }
 
 /// A top bar sample, or why there wasn't one: shown until a sample works.
-pub fn apply_top_bar_sample(info: &mut ConnectionInfo, sample: &Result<Vec<TopBarInfo>, String>) {
+pub fn apply_top_bar_sample(info: &mut ConnectionInfo, sample: &Result<TopBarSample, String>) {
     match sample {
-        Ok(rows) => {
+        Ok(sample) => {
             info.problem = None;
-            if let Some(stats) = rows.first() {
-                apply_top_bar(info, stats);
-            }
+            apply_top_bar(info, sample);
         }
         Err(problem) => info.problem = Some(problem.clone()),
     }
 }
 
-/// The top bar's figures from a top_bar_info row.
-pub fn apply_top_bar(info: &mut ConnectionInfo, stats: &TopBarInfo) {
+/// The top bar's figures from a sample.
+pub fn apply_top_bar(info: &mut ConnectionInfo, sample: &TopBarSample) {
+    let stats = &sample.info;
     if let Some(version) = stats.pg_version.split_whitespace().nth(1) {
         info.version = Some(version.to_string());
     }
@@ -91,13 +90,17 @@ pub fn apply_top_bar(info: &mut ConnectionInfo, stats: &TopBarInfo) {
     let Some(now) = stats.current_epoch.to_f64() else {
         return;
     };
+    // No WAL counter on Aurora: no WAL rate.
     let counters = [
-        stats.total_transactions as f64,
-        stats.total_tuples_returned as f64,
-        stats.wal_bytes.to_f64().unwrap_or(0.0),
+        Some(stats.total_transactions as f64),
+        Some(stats.total_tuples_returned as f64),
+        sample.wal_bytes.map(|bytes| bytes as f64),
     ];
     if let Some((then, before)) = info.last_sample {
-        let rate = |i: usize| rate(before[i], counters[i], now - then);
+        let rate = |i: usize| match (before[i], counters[i]) {
+            (Some(before), Some(now_value)) => rate(before, now_value, now - then),
+            _ => None,
+        };
         (info.tps, info.qps, info.wal_per_s) = (rate(0), rate(1), rate(2));
     }
     info.last_sample = Some((now, counters));
