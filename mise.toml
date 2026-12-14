@@ -1,0 +1,22 @@
+# Dev tools, pinned. Rust itself is pinned by rust-toolchain.toml (rustup).
+# Versions + checksums are locked in mise.lock; CI installs from it via
+# jdx/mise-action. Bump with `mise lock --platform linux-x64,macos-arm64`
+# after editing this file.
+
+[settings]
+lockfile = true
+
+[tools]
+just = "1.59.0"
+
+# jq: check-architecture reads `cargo metadata`.
+jq = "1.8.2"
+
+# cargo-deny: crate boundaries (each member's deny.toml, `just
+# check-architecture`) and advisories, licenses, bans, sources (`just
+# check-security`, deny.toml).
+cargo-deny = "0.22.3"
+
+# cornucopia: generates crates/queries from queries/*.sql (`just queries`,
+# `just check-queries`). Built from crates.io with its lockfile.
+"cargo:cornucopia" = "1.0.1"

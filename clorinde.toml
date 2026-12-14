@@ -1,9 +1,0 @@
-generate-field-metadata = true
-destination = "pgtop-queries"
-
-[manifest.package]
-name = "pgtop-queries"
-version = "0.0.1"
-description = "Useful monitoring queries."
-license = "MIT"
-edition = "2021"

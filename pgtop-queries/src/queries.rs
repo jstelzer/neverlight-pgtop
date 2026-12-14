@@ -1,8 +1,0 @@
-// This file was generated with `clorinde`. Do not modify.
-
-pub mod activity;
-pub mod blockers;
-pub mod largest_things;
-pub mod main;
-pub mod stats;
-pub mod top_bar_query;

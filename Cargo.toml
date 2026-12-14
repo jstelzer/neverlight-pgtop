@@ -1,59 +1,45 @@
-[package]
-name = "pgtop"
-version = "0.0.1"
-edition = "2021"
-authors = ["Jason Stelzer <mental@neverlight.com>"]
-description = """
-A tui to monitor postgres
-"""
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-license = "MIT"
-
 [workspace]
-members = [
-    ".",
-    "pgtop-queries"
-]
+resolver = "3"
+members = ["crates/core", "crates/queries", "apps/tui"]
 
-[[bin]]
-name = "pgtop"
-path = "src/main.rs"
+# The newest stable Rust and edition: pgtop has no older toolchains to keep
+# building on. rust-version moves with rust-toolchain.toml.
+[workspace.package]
+edition = "2024"
+rust-version = "1.100.1"
+license = "MIT"
+authors = ["Jason Stelzer <mental@neverlight.com>"]
+publish = false
 
-[dependencies]
+# Paths and versions live here once; members use `workspace = true`. The
+# generated crates/queries takes its versions from here too (cornucopia.toml
+# `use-workspace-deps`). Bump deliberately: CI builds with --locked.
+[workspace.dependencies]
+pgtop-core = { path = "crates/core" }
+pgtop-queries = { path = "crates/queries" }
 
-## Core dependencies
-# Postgres types
-postgres-types = { version = "0.2.9", features = ["derive"] }
-# Postgres interaction
-postgres-protocol = "0.6.8"
+# Database (the generated crate's dependencies, and core's)
+deadpool-postgres = "0.15.0"
+futures = "0.3.34"
+postgres = "0.19.15"
+postgres-protocol = "0.6.13"
+postgres-types = { version = "0.2.15", features = ["derive"] }
+rust_decimal = { version = "1.43.0", features = ["db-postgres"] }
+tokio-postgres = { version = "0.7.19", default-features = false }
 
-## Types dependencies
-# TIME, DATE, TIMESTAMP or TIMESTAMPZ
-chrono = { version = "0.4.41", optional = true, features = [] }
-time = { version = "0.3.41", optional = true }
+# Credentials: keyring-core plus one native store per platform.
+keyring-core = "1.1.0"
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+zbus-secret-service-keyring-store = { version = "1.0.1", features = ["crypto-rust"] }
 
-# Postgres
-postgres = { version = "0.19.10", features = ["with-chrono-0_4", "with-time-0_3"] }
+clap = { version = "4.6.10", features = ["derive"] }
+crossterm = "0.29.0"
+dirs = "7.0.0"
+ratatui = "0.30.2"
+rpassword = "7.5.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros"] }
 
-## Async client dependencies
-# Postgres async client
-tokio-postgres = { version = "0.7.13", features = ["with-chrono-0_4", "with-time-0_3"] }
-# Async utils
-futures = "0.3.31"
-
-## Async features dependencies
-# Async connection pooling
-deadpool-postgres = { version = "0.14.1", optional = true }
-
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-ratatui = "0.29.0"
-crossterm = "0.29"
-clap = { version = "4", features = ["derive"] }
-rand = "0.9"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-dirs-next = "2.0"
-rpassword = "7.4.0"
-keyring = { version = "3.6.3", features = ["apple-native", "sync-secret-service"] }
-rust_decimal = "1.37"
-pgtop-queries = { path = "pgtop-queries" }
+[workspace.lints.rust]
+unsafe_code = "forbid"

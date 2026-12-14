@@ -1,0 +1,43 @@
+name: Security
+
+# Dependency checks (deny.toml): RustSec advisories, licenses, bans and
+# sources. Weekly too, since an advisory can land without a code change.
+# No GitHub dependency review: on a private repo it needs a Code Security
+# license, and cargo deny already fails on any advisory in the tree.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  deny:
+    name: just check-security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # cargo deny reads the lockfile and metadata; no build, so no system
+      # packages.
+      - name: Install Rust toolchain
+        run: rustup toolchain install && rustc --version
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.12.6
+
+      - run: just check-security

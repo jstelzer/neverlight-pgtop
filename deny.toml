@@ -1,0 +1,61 @@
+# cargo-deny: what may be in the dependency tree. `just check-security` runs
+# every check; CI runs it on push, on PRs and weekly (security.yml), since
+# advisories appear without a code change. Pinned in mise.toml.
+#
+# Crate boundaries (what each member may depend on) are the members' own
+# deny.toml files, checked by `just check-architecture`.
+#
+# An exception here (an ignored advisory, an allowed license, a skipped
+# duplicate) needs a comment saying why. No blanket allows.
+
+[graph]
+# Every feature, on the platforms the release ships (release.yml).
+all-features = true
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+
+[output]
+feature-depth = 1
+
+# RustSec advisories: vulnerabilities, unmaintained and unsound crates, and
+# yanked versions, anywhere in the tree.
+[advisories]
+version = 2
+yanked = "deny"
+unsound = "all"
+ignore = []
+
+# pgtop ships as an MIT binary: everything linked in must allow that.
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Zlib",
+    "Unicode-3.0",
+    # File-level copyleft: MPL-2.0 files stay MPL, the rest of the binary
+    # doesn't. option-ext, via dirs.
+    "MPL-2.0",
+]
+
+[licenses.private]
+# The workspace's own crates: publish = false, licensed in their manifests.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = []
+
+# Crates come from crates.io only.
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

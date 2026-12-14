@@ -1,0 +1,25 @@
+# Architecture rules for pgtop-core (the headless engine).
+# `just check-architecture` runs `cargo deny check bans` with this file on this
+# crate's manifest, so the graph is this crate's own dependency tree, not the
+# workspace's. Each ban's reason names the rule it enforces
+# (docs/architecture.md); a failure shows it with the path that pulled the
+# crate in. Licenses, advisories and sources are the root deny.toml's.
+
+[graph]
+all-features = true
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-unknown-linux-musl",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+
+[bans]
+multiple-versions = "allow"
+deny = [
+    { crate = "ratatui", reason = "core is headless: no terminal UI crates (docs/architecture.md)" },
+    { crate = "ratatui-core", reason = "core is headless: no terminal UI crates (docs/architecture.md)" },
+    { crate = "crossterm", reason = "core is headless: no terminal UI crates (docs/architecture.md)" },
+    { crate = "rpassword", reason = "asking the user for a password is the frontend's job; core only reads and writes credentials (docs/architecture.md)" },
+    { crate = "pgtop", reason = "core doesn't depend on a frontend (docs/architecture.md)" },
+]
