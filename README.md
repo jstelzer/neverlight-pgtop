@@ -81,27 +81,35 @@ releases page, with build provenance: `gh attestation verify FILE -R jstelzer/pg
 
 ### Remote Setup
 ```bash
-# Add a new database connection
-pgtop remote add mydb --username foo --hostname localhost --port 5432 --database whatever
-## You will be prompted for a password on first connect. It will be stored securly in your wallet/keychain.
+# Add a database connection. On first connect pgtop asks for the password
+# and keeps it in the system keyring; PGPASSWORD, if set, wins.
+pgtop remote add mydb --host db.example.com --port 5432 --user foo --database whatever
 
-# List configured remotes  
+# TLS: --sslmode disable | prefer (default) | require | verify-full.
+# Only verify-full checks the server's certificate; --root-cert trusts a
+# CA bundle (an RDS one, say) instead of the OS store.
+pgtop remote add prod --host prod.example.com --sslmode verify-full --root-cert ~/certs/rds.pem
+
 pgtop remote list
-
-# Remove a remote
 pgtop remote remove mydb
-
-# Connect to a remote
 pgtop monitor mydb
 ```
 
-### Secure Password Storage
-Passwords are stored securely in your system keyring:
-- **Linux**: Uses system keyring
-- **macOS**: Uses Keychain  
-- **Windows**: Uses Credential Manager (untested)
+### What pgtop does to the server
 
-Configuration is stored in:
+Every session pgtop opens is read-only, with `statement_timeout` 10 s,
+`lock_timeout` 1 s and `idle_in_transaction_session_timeout` 10 s, shows in
+`pg_stat_activity` as `application_name = pgtop`, and there are at most 4.
+pgtop checks the server applied them before it starts, and won't run if it
+didn't (a connection pooler dropping startup options, say). Each remote's
+`limits` in the config file can change them. For a hard guarantee, connect
+as a role that can't write, such as one granted only `pg_monitor`.
+
+### Passwords and config
+Passwords live in the system keyring (Keychain on macOS, the Secret Service
+on Linux) or come from `PGPASSWORD`; never in the config file.
+
+The config file is private to you (directory 0700, file 0600):
 - **Linux**: `~/.config/pgtop/config.json`
 - **macOS**: `~/Library/Application Support/pgtop/config.json`
 

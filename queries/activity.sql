@@ -11,22 +11,22 @@ FROM pg_stat_activity
 ORDER BY query_start DESC NULLS LAST;
 
 --! idle_in_transaction
-SELECT datname::text, pid, usename::text, application_name::text, client_addr::text, state::text, xact_start::text, query::text
+SELECT COALESCE(datname::text, '') AS datname, pid, COALESCE(usename::text, '') AS usename, COALESCE(application_name::text, '') AS application_name, COALESCE(client_addr::text, '') AS client_addr, COALESCE(state::text, '') AS state, COALESCE(xact_start::text, '') AS xact_start, COALESCE(query::text, '') AS query
 FROM pg_stat_activity
 WHERE state = 'idle in transaction'
 ORDER BY xact_start DESC;
 
 --! long_running_transactions
-SELECT datname::text, pid, usename::text, state::text, backend_xmin::text, xact_start::text
+SELECT COALESCE(datname::text, '') AS datname, pid, COALESCE(usename::text, '') AS usename, COALESCE(state::text, '') AS state, backend_xmin::text, COALESCE(xact_start::text, '') AS xact_start
 FROM pg_stat_activity
 WHERE backend_xmin IS NOT NULL
 ORDER BY age(backend_xmin) DESC;
 
 --! slow_queries
-SELECT pid, usename::text, datname::text, state::text, query_start::text, (now() - query_start)::text AS duration, query::text
+SELECT pid, COALESCE(usename::text, '') AS usename, COALESCE(datname::text, '') AS datname, COALESCE(state::text, '') AS state, COALESCE(query_start::text, '') AS query_start, COALESCE((now() - query_start)::text, '') AS duration, COALESCE(query::text, '') AS query
 FROM pg_stat_activity
 WHERE state = 'active'
-ORDER BY duration DESC
+ORDER BY now() - query_start DESC NULLS LAST
 LIMIT 10;
 
 --! high_io_tables
@@ -36,7 +36,7 @@ ORDER BY seq_scan DESC
 LIMIT 10;
 
 --! temp_file_usage
-SELECT pg_stat_database.datname::text, pid, usename::text, query::text, temp_files, temp_bytes
+SELECT COALESCE(pg_stat_database.datname::text, '') AS datname, pid, COALESCE(usename::text, '') AS usename, COALESCE(query::text, '') AS query, temp_files, temp_bytes
 FROM pg_stat_activity
 JOIN pg_stat_database ON pg_stat_activity.datid = pg_stat_database.datid
 WHERE temp_files > 0 OR temp_bytes > 0

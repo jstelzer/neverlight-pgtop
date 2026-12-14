@@ -39,6 +39,10 @@ allow = [
     "Apache-2.0 WITH LLVM-exception",
     "Zlib",
     "Unicode-3.0",
+    # Permissive, the TLS stack: rustls-webpki, untrusted, aws-lc-rs/-sys.
+    "ISC",
+    # Permissive: subtle (constant-time crypto helpers), parts of aws-lc-sys.
+    "BSD-3-Clause",
     # File-level copyleft: MPL-2.0 files stay MPL, the rest of the binary
     # doesn't. option-ext, via dirs.
     "MPL-2.0",

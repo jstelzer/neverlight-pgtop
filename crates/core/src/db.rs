@@ -1,12 +1,19 @@
+//! The database client. Every connection pgtop opens is a monitoring
+//! session the server itself keeps in bounds: read-only, statement and lock
+//! timeouts, an idle-in-transaction timeout, all sent in the startup packet
+//! so they hold from the first query. Sessions show in pg_stat_activity as
+//! application_name pgtop. The pool caps how many there are.
+
 use pgtop_queries::deadpool_postgres::{
-    Config as PoolConfig, ManagerConfig, Pool, RecyclingMethod,
+    Config as PoolConfig, ManagerConfig, Pool, PoolConfig as PoolSize, RecyclingMethod, Timeouts,
 };
 use std::error::Error;
-use tokio_postgres::NoTls;
+use std::time::Duration;
 
-use crate::config::RemoteConfig;
+use crate::config::{RemoteConfig, SessionLimits};
+use crate::tls;
 
-// Re-export types from per-tab modules
+// Row types, re-exported so frontends needn't depend on pgtop-queries.
 pub use pgtop_queries::queries::activity::ActiveConnections;
 pub use pgtop_queries::queries::activity::HighIoTables;
 pub use pgtop_queries::queries::activity::IdleInTransaction;
@@ -16,6 +23,7 @@ pub use pgtop_queries::queries::activity::TempFileUsage;
 pub use pgtop_queries::queries::blockers::BlockingChains;
 pub use pgtop_queries::queries::largest_things::{LargestIndexes, LargestTables};
 pub use pgtop_queries::queries::main::LockInfo;
+pub use pgtop_queries::queries::session::SessionGuards;
 pub use pgtop_queries::queries::stats::AutoVacuumStats;
 pub use pgtop_queries::queries::stats::CheckpointStatsPg17;
 pub use pgtop_queries::queries::stats::ConfigCheck;
@@ -25,6 +33,9 @@ pub use pgtop_queries::queries::stats::SchemaBySize;
 pub use pgtop_queries::queries::stats::TableBloat;
 pub use pgtop_queries::queries::stats::ToastStats;
 pub use pgtop_queries::queries::top_bar_query::TopBarInfo;
+
+/// What the server sees as the client's name.
+pub const APPLICATION_NAME: &str = "pgtop";
 
 // Macro to generate repetitive query methods
 macro_rules! define_query_method {
@@ -42,19 +53,89 @@ pub struct DbClient {
     pub pool: Pool,
 }
 
+/// The `options` startup parameter: server settings for every session.
+pub fn session_options(limits: &SessionLimits) -> String {
+    format!(
+        "-c default_transaction_read_only=on -c statement_timeout={} -c lock_timeout={} \
+         -c idle_in_transaction_session_timeout={}",
+        limits.statement_timeout_ms, limits.lock_timeout_ms, limits.idle_in_transaction_ms
+    )
+}
+
 impl DbClient {
+    /// A pool for `remote`. Connections open lazily, on the first query.
     pub fn new(remote: &RemoteConfig, password: &str) -> Result<Self, Box<dyn Error>> {
+        let limits = &remote.limits;
+        let connect_timeout = Duration::from_millis(limits.connect_timeout_ms.into());
         let mut cfg = PoolConfig::new();
         cfg.user = Some(remote.user.clone());
         cfg.password = Some(password.to_owned());
         cfg.host = Some(remote.host.clone());
         cfg.port = Some(remote.port);
         cfg.dbname = Some(remote.database.clone());
+        cfg.application_name = Some(APPLICATION_NAME.to_owned());
+        cfg.options = Some(session_options(limits));
+        cfg.ssl_mode = Some(tls::pg_ssl_mode(remote.tls.mode));
+        cfg.connect_timeout = Some(connect_timeout);
         cfg.manager = Some(ManagerConfig {
             recycling_method: RecyclingMethod::Fast,
         });
-        let pool = cfg.create_pool(None, NoTls)?;
+        cfg.pool = Some(PoolSize {
+            max_size: limits.pool_size,
+            timeouts: Timeouts {
+                wait: Some(connect_timeout),
+                create: Some(connect_timeout),
+                recycle: Some(connect_timeout),
+            },
+            ..PoolSize::default()
+        });
+        let pool = cfg.create_pool(
+            Some(pgtop_queries::deadpool_postgres::Runtime::Tokio1),
+            tls::connector(&remote.tls)?,
+        )?;
         Ok(DbClient { pool })
+    }
+
+    /// Connect and confirm the server holds this session to `limits`: read
+    /// only, and every configured timeout in force. A pooler that drops the
+    /// startup options would otherwise leave pgtop running unbounded.
+    pub async fn verify_session(
+        &self,
+        limits: &SessionLimits,
+    ) -> Result<SessionGuards, Box<dyn Error>> {
+        let Some(guards) = self.session_guards().await?.pop() else {
+            return Err("the server returned no session settings".into());
+        };
+        let mut missing = Vec::new();
+        if guards.read_only != "on" || guards.transaction_read_only != "on" {
+            missing.push("read-only");
+        }
+        for (name, configured, actual) in [
+            (
+                "statement_timeout",
+                limits.statement_timeout_ms,
+                &guards.statement_timeout,
+            ),
+            ("lock_timeout", limits.lock_timeout_ms, &guards.lock_timeout),
+            (
+                "idle_in_transaction_session_timeout",
+                limits.idle_in_transaction_ms,
+                &guards.idle_in_transaction_timeout,
+            ),
+        ] {
+            if configured != 0 && actual == "0" {
+                missing.push(name);
+            }
+        }
+        if !missing.is_empty() {
+            return Err(format!(
+                "the server didn't apply pgtop's session limits ({}); \
+                 is a connection pooler dropping startup options?",
+                missing.join(", ")
+            )
+            .into());
+        }
+        Ok(guards)
     }
 
     // Generate all query methods using the macro
@@ -148,5 +229,10 @@ impl DbClient {
         largest_indexes,
         LargestIndexes,
         pgtop_queries::queries::largest_things::largest_indexes
+    );
+    define_query_method!(
+        session_guards,
+        SessionGuards,
+        pgtop_queries::queries::session::session_guards
     );
 }

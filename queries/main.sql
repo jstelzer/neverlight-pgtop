@@ -1,9 +1,9 @@
 --! lock_info
 SELECT
     S.pid,
-    age(clock_timestamp(), query_start)::text AS age,
-    usename::text,
-    query::text,
+    COALESCE(age(clock_timestamp(), query_start)::text, '') AS age,
+    COALESCE(usename::text, '') AS usename,
+    COALESCE(query::text, '') AS query,
     L.mode,
     L.locktype,
     L.granted

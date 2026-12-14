@@ -27,6 +27,14 @@ postgres-types = { version = "0.2.15", features = ["derive"] }
 rust_decimal = { version = "1.43.0", features = ["db-postgres"] }
 tokio-postgres = { version = "0.7.19", default-features = false }
 
+# TLS to the server: rustls with aws-lc-rs (its default provider; ring's is
+# deprecated, lacking post-quantum key exchange), the OS trust store for
+# verify-full; a remote's own CA bundle is read with rustls's PEM support
+# (rustls-pemfile is deprecated).
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
+tokio-postgres-rustls = "0.14.0"
+
 # Credentials: keyring-core plus one native store per platform.
 keyring-core = "1.1.0"
 apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
@@ -40,6 +48,9 @@ rpassword = "7.5.5"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros"] }
+
+# Tests
+tempfile = "3.27.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
