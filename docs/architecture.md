@@ -196,13 +196,18 @@ or an average since reset. Which columns are counters is declared per query
 its query. `tests/live/saturation.rs`: the top bar's counters move with a
 write. Each guard was broken and its test failed.
 
+**Plaintext is visible.** A session without TLS gets a red `PLAINTEXT`
+marker in the top bar, set by `verify_session` at connect and then by each
+top bar sample: every pooled connection negotiates TLS on its own, and
+`sslmode=prefer` can fall back. `top_bar_info.ssl` is that session's
+`pg_stat_ssl` row; `tests/live/session.rs` checks it under `disable` and
+`require`, and a render test that the marker follows the samples.
+
 ## Planned rails
 
 Not enforced yet. Each lands with the change that makes it true, and with a
 test shown to fail without it.
 
-- **Plaintext is visible.** A session without TLS is marked in the status
-  bar (`verify_session` already reports it).
 - **Each pane earns its place, for the older queries.** The health
   queries have it (below); the ones from before #32 still only decode.
 - **Triage actions** (`pg_cancel_backend`, `pg_terminate_backend`): a

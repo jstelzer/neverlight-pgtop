@@ -43,7 +43,12 @@ SELECT
 
     -- WAL written since the stats were reset, for WAL bytes/s between two
     -- samples (#31): a cumulative counter, like the totals above
-    (SELECT wal_bytes FROM pg_stat_wal) as wal_bytes
+    (SELECT wal_bytes FROM pg_stat_wal) as wal_bytes,
+
+    -- Whether this session is encrypted: each pooled connection negotiates
+    -- TLS on its own (sslmode=prefer can fall back), so the top bar's
+    -- plaintext marker follows every sample, not just the first connection
+    COALESCE((SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()), false) as ssl
 
 FROM pg_stat_database 
 WHERE datname = current_database();

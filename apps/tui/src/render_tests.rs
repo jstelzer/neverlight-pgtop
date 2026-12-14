@@ -202,3 +202,24 @@ fn a_dragged_border_is_drawn_where_it_was_dropped() {
     press(MouseEventKind::Up(MouseButton::Left), 20);
     assert!(row_of(&draw(&mut app)).abs_diff(21) <= 1);
 }
+
+#[test]
+fn a_plaintext_session_is_marked_in_the_top_bar() {
+    use crate::state::Transport;
+    let mut app = app(&remote());
+    let top_line = |app: &mut App| draw(app).lines().next().unwrap_or("").to_string();
+    assert!(!top_line(&mut app).contains("PLAINTEXT"), "not known yet");
+    app.connection_info.transport = Some(Transport::Plaintext);
+    let line = top_line(&mut app);
+    assert!(
+        line.starts_with("postgres@localhost:5432/postgres PLAINTEXT "),
+        "{line}"
+    );
+    // A top bar sample over TLS clears it; one in plaintext brings it back.
+    let mut sample = crate::rates::tests::top_bar(1000, 0, 0, 0);
+    crate::jobs::apply_top_bar(&mut app.connection_info, &sample);
+    assert!(!top_line(&mut app).contains("PLAINTEXT"));
+    sample.ssl = false;
+    crate::jobs::apply_top_bar(&mut app.connection_info, &sample);
+    assert!(top_line(&mut app).contains("PLAINTEXT"));
+}

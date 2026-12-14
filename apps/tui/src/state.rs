@@ -19,6 +19,34 @@ pub struct ConnectionInfo {
     pub db_size_mb: Option<f64>,              // Database size in MB
     pub total_connections: Option<i32>,       // Total connections
     pub replication_lag_seconds: Option<i32>, // Replication lag for replicas
+    /// How the last session pgtop checked reaches the server: at connect
+    /// (`verify_session`), then each top bar sample. None until known.
+    pub transport: Option<Transport>,
+}
+
+/// Whether a session is encrypted, as `pg_stat_ssl` reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Transport {
+    Tls,
+    Plaintext,
+}
+
+impl Transport {
+    pub fn from_ssl(ssl: bool) -> Self {
+        if ssl { Self::Tls } else { Self::Plaintext }
+    }
+}
+
+impl ConnectionInfo {
+    /// The top bar's marker for a plaintext session: anyone on the path can
+    /// read the traffic, credentials included. TLS needs no marker.
+    pub fn transport_span(&self) -> Option<ratatui::text::Span<'static>> {
+        use ratatui::style::{Color, Modifier, Style};
+        (self.transport == Some(Transport::Plaintext)).then(|| {
+            let style = Style::default().fg(Color::White).bg(Color::Red);
+            ratatui::text::Span::styled(" PLAINTEXT ", style.add_modifier(Modifier::BOLD))
+        })
+    }
 }
 
 impl Default for ConnectionInfo {
@@ -37,6 +65,7 @@ impl Default for ConnectionInfo {
             db_size_mb: None,
             total_connections: None,
             replication_lag_seconds: None,
+            transport: None,
         }
     }
 }

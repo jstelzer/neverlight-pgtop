@@ -199,4 +199,4 @@ impl RateState {
 
 #[cfg(test)]
 #[path = "rates_tests.rs"]
-mod tests;
+pub(crate) mod tests;

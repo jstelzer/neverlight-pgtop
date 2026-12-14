@@ -49,6 +49,11 @@ A pane's title says **(stale)** when its rows are older than three refresh
 intervals, and **(timed out)** when its last run was cancelled for taking
 too long; it keeps showing the last rows it had.
 
+A session that isn't encrypted shows a red **PLAINTEXT** after
+`user@host`: anyone on the network path can read it, password included.
+It's checked on every refresh, so a `prefer` connection that fell back
+to plaintext shows too.
+
 > **Note**: TPS, RPS and WAL are rates between the last two samples, timed
 > by the server's clock: they appear from the second refresh, and skip an
 > interval where the counters were reset rather than show a negative or
@@ -318,7 +323,3 @@ typed Rust (`crates/queries`) from the SQL in `queries/`.
 
 - SQLC for teaching me this technique. [sqlc](https://sqlc.dev)
 - The old [pg_top](https://pg_top.gitlab.io) project. I had no idea it was a thing, and this isn't an attempt at a rewrite.
-
----
-
-*For development notes and future plans, see [TODO.md](TODO.md)*
