@@ -87,8 +87,9 @@ the keyring only through core.
 - **Tools:** `mise.toml` + `mise.lock` pin `just`, `jq`, `cargo-deny`, `java` (for TLC) and
   `cornucopia`. Run `mise install`. After editing `mise.toml`, `mise lock
   --platform linux-x64,macos-arm64`.
-- **Docker** for `just queries` / `just check-queries` (cornucopia starts a
-  digest-pinned Postgres) and `just db-up`.
+- **Docker** for `just queries` / `just check-queries` (the recipe starts the
+  digest-pinned `codegen_image`, waits for it over TCP, then runs `cornucopia
+  fresh` against it) and `just db-up`.
 
 ## Build & Check
 

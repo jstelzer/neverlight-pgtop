@@ -68,7 +68,10 @@ tab or the modal.
 **Generated code matches its source.** `just check-queries` (CI's
 `just check-queries` job) regenerates `crates/queries` from `queries/*.sql`
 with the pinned cornucopia against a digest-pinned Postgres image, and fails
-if it differs from what's committed.
+if it differs from what's committed. The recipe starts that image itself and
+waits for it over TCP before cornucopia connects (#46): cornucopia's own
+container mode could reach the image's init server as it shut down. With the
+init held open, a socket-only wait failed 5 of 5 runs and the TCP wait none.
 
 **What pgtop does to a live server.** `just test-live 17` and
 `just test-live 18` (CI's `just test-live` jobs) run `crates/core/tests/live/`
