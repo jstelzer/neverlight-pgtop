@@ -132,8 +132,18 @@ cargo build --release --locked -p pgtop
 ./target/release/pgtop monitor mydb
 ```
 
-Release binaries (Linux glibc/musl, macOS universal) are on the GitHub
-releases page, with build provenance: `gh attestation verify FILE -R jstelzer/pgtop`.
+Release binaries (Linux x86_64 glibc and musl, Linux arm64 musl, macOS
+universal) are on the GitHub releases page, with build provenance: `gh
+attestation verify FILE -R jstelzer/pgtop`.
+
+For a host too small to build on (a t4g.nano, say), build a static Linux
+binary elsewhere and copy it over; zig and cargo-zigbuild come from mise:
+
+```bash
+mise install
+just build-linux arm64     # or x86_64
+scp target/aarch64-unknown-linux-musl/release/pgtop host:
+```
 
 ### Shell completion
 

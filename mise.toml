@@ -21,6 +21,12 @@ cargo-deny = "0.22.3"
 # `just check-queries`). Built from crates.io with its lockfile.
 "cargo:cornucopia" = "1.0.1"
 
+# zig and cargo-zigbuild: Linux release binaries built from any host,
+# arm64 included (`just build-linux arm64`): zig is the C compiler and
+# linker for aws-lc-sys's C and the musl target.
+zig = "0.17.1"
+"aqua:rust-cross/cargo-zigbuild" = "0.25.0"
+
 # java: runs TLC, the TLA+ model checker (`just check-specs`). The
 # tla2tools.jar itself is pinned by version and SHA-256 in the justfile.
 java = "temurin-25.0.5.1+2.0.LTS"
