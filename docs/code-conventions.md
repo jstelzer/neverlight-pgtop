@@ -262,6 +262,12 @@ The `apply()` function stays in `mod.rs` as a thin dispatcher that calls into th
 
 Treat compiler warnings and clippy lints as defects. Fix them, don't suppress them.
 
+Cargo's own warnings count too. `[workspace.lints.cargo]` denies
+`unused_dependencies` (a member's dependency nothing uses) and
+`unused_workspace_dependencies` (a `[workspace.dependencies]` entry no member
+inherits), so either fails the build. Cargo doesn't flag a dependency that
+could be pinning a transitive one, so this isn't exhaustive.
+
 ### No suppression without discussion
 
 Do not add `#[allow(...)]`, `#[cfg_attr(..., allow(...))]`, or `#![allow(...)]` to silence warnings. If a lint fires, either fix the code or discuss why suppression is the right call. This includes:

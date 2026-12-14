@@ -54,3 +54,10 @@ tempfile = "3.27.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# A dependency nothing uses is an error, not a warning to scroll past (#43):
+# in a member's [dependencies], or in [workspace.dependencies] with no member
+# inheriting it.
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+unused_workspace_dependencies = "deny"
