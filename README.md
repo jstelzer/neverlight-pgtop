@@ -224,10 +224,12 @@ never from the config file:
   RDS Proxy's verifies against the OS trust store; an RDS instance's needs
   `--root-cert` with the RDS CA bundle.
   A token is reused for new connections for up to 10 minutes, then signed
-  again. When the AWS credentials run out (an expired SSO session), the top
-  bar says `aws sso login --profile <p>`; connections already open keep
-  working, and pgtop picks up the new credentials on its own once you've
-  logged in. `pgtop monitor <remote> --aws-profile <p>` signs with another
+  again. When the AWS credentials run out, the top bar says so: `aws sso
+  login --profile <p>` for an SSO profile (or one whose `source_profile`
+  is), otherwise to refresh that profile's credentials (an MFA role
+  session, a `credential_process`), with the provider's own error.
+  Connections already open keep working, and pgtop picks up the new
+  credentials on its own. `pgtop monitor <remote> --aws-profile <p>` signs with another
   profile for one run.
 
 ```sh

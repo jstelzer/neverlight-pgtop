@@ -117,7 +117,7 @@ fn tokens(expiry: Option<SystemTime>) -> (IamTokens, Arc<Chain>, Arc<FakeClock>)
     let clock = Arc::new(FakeClock(Mutex::new(at(AT))));
     let tokens = IamTokens::new(
         target("db.abc.us-east-1.rds.amazonaws.com", "u"),
-        Some("work"),
+        Refresh::Sso("work".into()),
         SharedCredentialsProvider::new(SharedChain(chain.clone())),
         clock.clone(),
     );
@@ -203,12 +203,71 @@ fn the_token_never_shows_in_debug() {
 fn profiles_are_the_files_sections() {
     let config = "[default]\nregion = us-east-1\n[profile work]\nsso_session = s\n[sso-session s]\n\
                   [ profile  spaced ]\n[services x]\n[profilenospace]\n";
+    let names = |sections: Vec<Section>| sections.into_iter().map(|(n, _)| n).collect::<Vec<_>>();
     assert_eq!(
-        profiles_in(config, Some("profile")),
+        names(profiles_in(config, Some("profile"))),
         ["default", "work", "spaced"]
     );
     assert_eq!(
-        profiles_in("[default]\n[ci]\nkey = v\n", None),
+        names(profiles_in("[default]\n[ci]\nkey = v\n", None)),
         ["default", "ci"]
     );
+    let work = profiles_in(config, Some("profile")).remove(1);
+    assert_eq!(work.1, [("sso_session".to_string(), "s".to_string())]);
+}
+
+#[test]
+fn the_hint_follows_how_the_profile_gets_credentials() {
+    let files = AwsFiles {
+        config: "[profile sso]\nsso_session = s\n\
+                 [profile role-on-sso]\nrole_arn = r\nsource_profile = sso\n\
+                 [profile neverlight-admin]\nrole_arn = r\nsource_profile = keys\nmfa_serial = m\n\
+                 [profile neverlight]\ncredential_process = aws configure export-credentials\n\
+                 [profile loop]\nsource_profile = loop\n"
+            .into(),
+        credentials: "[keys]\naws_access_key_id = x\n".into(),
+    };
+    for (profile, want) in [
+        ("sso", Refresh::Sso("sso".into())),
+        ("role-on-sso", Refresh::Sso("role-on-sso".into())),
+        (
+            "neverlight-admin",
+            Refresh::Profile("neverlight-admin".into()),
+        ),
+        ("neverlight", Refresh::Profile("neverlight".into())),
+        ("keys", Refresh::Profile("keys".into())),
+        ("loop", Refresh::Profile("loop".into())),
+    ] {
+        assert_eq!(refresh_for(Some(profile), &files), want, "{profile}");
+    }
+}
+
+#[tokio::test]
+async fn only_an_sso_profile_is_told_to_sso_login() {
+    let message = |refresh: Refresh| async move {
+        let chain = Arc::new(Chain {
+            calls: AtomicU32::new(0),
+            expiry: None,
+            failing: Mutex::new(true),
+        });
+        let tokens = IamTokens::new(
+            target("db.abc.us-east-1.rds.amazonaws.com", "u"),
+            refresh,
+            SharedCredentialsProvider::new(SharedChain(chain)),
+            Arc::new(FakeClock(Mutex::new(at(AT)))),
+        );
+        tokens.token().await.unwrap_err().to_string()
+    };
+    let e = message(Refresh::Profile("neverlight".into())).await;
+    assert!(
+        e.starts_with("AWS credentials for profile neverlight expired or missing: refresh them"),
+        "{e}"
+    );
+    assert!(!e.contains("sso login"), "{e}");
+    let e = message(Refresh::Chain).await;
+    assert!(
+        e.starts_with("no AWS credentials from the environment or instance role"),
+        "{e}"
+    );
+    assert!(!e.contains("sso login"), "{e}");
 }
