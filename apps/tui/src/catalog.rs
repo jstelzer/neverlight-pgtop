@@ -112,11 +112,24 @@ catalog! {
     SchemaBySize: SchemaBySize, "Schema by Size", schema_by_size,
         [schema_name, total_size, total_size_bytes];
     BlockingChains: BlockingChains, "Blocking Chains", blocking_chains,
-        [waiting_pid, waiting_user, waiting_db, waiting_mode, blocking_pid, blocking_user, blocking_mode, blocking_query];
+        [waiting_pid, waiting_user, waiting_db, waiting_mode, waiting_for, blocking_pid,
+         blocking_user, blocking_state, waiting_query, blocking_query];
     LargestTables: LargestTables, "Largest Tables", largest_tables,
         [schema, table, total_bytes, table_bytes, index_bytes, toast_bytes];
     LargestIndexes: LargestIndexes, "Largest Indexes", largest_indexes,
         [schema, index_name, index_bytes, on_relation];
+    WraparoundRisk: WraparoundRisk, "Wraparound Risk", wraparound_risk,
+        [kind, name, xid_age, pct_of_freeze_max, pct_of_wraparound, mxid_age,
+         mxid_pct_of_freeze_max];
+    ReplicationSlots: ReplicationSlots, "Replication Slots", replication_slots,
+        [slot_name, slot_type, database, active, inactive_for, wal_status, retained_bytes,
+         safe_wal_size, xmin_age, catalog_xmin_age];
+    XminHorizon: XminHorizon, "Xmin Horizon Holders", xmin_horizon,
+        [kind, holder, xmin_age, detail];
+    PreparedXacts: PreparedXacts, "Prepared Transactions", prepared_xacts,
+        [gid, xid_age, prepared_for, owner, database];
+    WaitEvents: WaitEvents, "Wait Events", wait_events,
+        [wait_event_type, wait_event, backends, example_pid, longest];
 }
 
 #[cfg(test)]

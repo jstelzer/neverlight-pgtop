@@ -4,6 +4,7 @@
 - **Main Tab**: Active Connections | Lock Info + Database Sizes
 - **Activity Tab**: Slow Queries | Long Transactions + Idle Transactions  
 - **Stats Tab**: High I/O Tables | Checkpoint Stats + Autovacuum Stats
+- **Health Tab**: Wraparound Risk | Replication Slots + Xmin Horizon Holders
 - **Queries Tab**: Specialized analysis queries (Table Bloat, Index Bloat, etc.)
 
 ### Real-Time Summary Bar
@@ -130,6 +131,17 @@ The config file is private to you (directory 0700, file 0600):
 - **Checkpoint Stats** (bottom left): Checkpoint and background writer metrics
 - **Autovacuum Stats** (bottom right): Active autovacuum operations
 
+### Health Tab
+The outage risks, without having to ask:
+- **Wraparound Risk** (top): transaction ID and multixact age per database
+  and for this database's oldest tables, as a share of
+  `autovacuum_freeze_max_age` and of the ~2³¹ hard stop
+- **Replication Slots** (bottom left): every slot, active or not, and the WAL
+  it keeps (an inactive slot fills the disk)
+- **Xmin Horizon Holders** (bottom right): what stops vacuum removing dead
+  rows, oldest first: snapshots held by backends, slots, prepared
+  transactions, standbys with `hot_standby_feedback`
+
 ### Queries Tab
 Specialized analysis queries accessed via modal:
 - **Table Bloat**: Estimated table bloat analysis
@@ -138,6 +150,12 @@ Specialized analysis queries accessed via modal:
 - **Temp File Usage**: Queries generating temporary files
 - **Config Check**: PostgreSQL configuration review
 - **Schema by Size**: Database schema size breakdown
+- **Blocking Chains**: who waits on whom, from `pg_blocking_pids()`, including
+  the queue behind waiting DDL
+- **Largest Tables** / **Largest Indexes**
+- **Prepared Transactions**: two-phase transactions never committed or
+  rolled back (they hold locks and the xmin horizon across restarts)
+- **Wait Events**: what active backends are waiting on right now
 
 ## Requirements
 

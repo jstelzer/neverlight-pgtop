@@ -65,26 +65,14 @@ pub fn draw(f: &mut Frame<'_>, app: &mut App) {
 }
 
 fn render_current_query(f: &mut Frame<'_>, app: &App, area: Rect) {
-    match app.tabs.index {
-        0..=2 => {
-            // Main, Activity, Stats tabs - 3-pane layout
-            render_three_pane_layout(f, app, area);
-        }
-        3 => {
-            // Queries tab - single pane modal query
-            render_single_query_view(f, app, area);
-        }
-        _ => {
-            // Fallback
-            let para = Paragraph::new("Invalid tab")
-                .block(Block::default().borders(Borders::ALL).title("Error"))
-                .alignment(Alignment::Center);
-            f.render_widget(para, area);
-        }
+    if app.tabs.index == crate::query_system::QUERIES_TAB {
+        render_single_query_view(f, app, area);
+    } else {
+        render_three_pane_layout(f, app, area);
     }
 }
 
-// Render the 3-pane layout for Main, Activity, Stats tabs
+// The 3-pane layout of the pane tabs
 fn render_three_pane_layout(f: &mut Frame<'_>, app: &App, area: Rect) {
     // Split horizontally: top pane (60%) and bottom panes (40%)
     let main_split = Layout::default()
@@ -532,6 +520,7 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
         Line::from("  Main        ActiveConns | Lock/DB Sizes"),
         Line::from("  Activity    SlowQueries | LongTx/IdleTx"),
         Line::from("  Stats       HighIO      | Checkpoint/Vacuum"),
+        Line::from("  Health      Wraparound  | Slots/Xmin horizon"),
         Line::from("  Queries     Specialized queries (modal)"),
         Line::from(""),
         Line::from(vec![Span::styled(
@@ -541,7 +530,7 @@ pub fn draw_help_modal(f: &mut Frame<'_>) {
                 .add_modifier(Modifier::BOLD),
         )]),
         Line::from("  ←→          Switch tabs"),
-        Line::from("  Tab         Next pane (Main/Activity/Stats)"),
+        Line::from("  Tab         Next pane (all tabs but Queries)"),
         Line::from("  Shift+Tab   Previous pane"),
         Line::from("  ↑↓          Move selection in focused pane"),
         Line::from("  PgUp/PgDn   Page up/down in focused pane"),

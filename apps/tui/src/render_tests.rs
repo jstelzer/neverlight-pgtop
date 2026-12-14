@@ -3,7 +3,7 @@
 //! from somewhere in the UI.
 
 use crate::app::App;
-use crate::query_system::{PredefinedQuery, QueryResult};
+use crate::query_system::{PredefinedQuery, QUERIES_TAB, QueryResult};
 use pgtop_core::config::{RemoteConfig, SessionLimits, TimingConfig, TlsConfig};
 use pgtop_core::db::DbClient;
 use ratatui::Terminal;
@@ -79,14 +79,8 @@ fn assert_shown(screen: &str, query: PredefinedQuery, cell: &str) {
 #[test]
 fn every_tab_pane_shows_its_query() {
     let remote = remote();
-    for (tab, queries) in [
-        PredefinedQuery::main_tab_queries(),
-        PredefinedQuery::activity_tab_queries(),
-        PredefinedQuery::stats_tab_queries(),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for tab in 0..QUERIES_TAB {
+        let queries = PredefinedQuery::pane_tab_queries(tab).expect("a pane tab");
         let mut app = app(&remote);
         app.tabs.index = tab;
         for (i, query) in queries.iter().enumerate() {
@@ -105,7 +99,7 @@ fn every_modal_query_shows_in_the_queries_tab() {
     let remote = remote();
     for (i, query) in PredefinedQuery::modal_queries().iter().enumerate() {
         let mut app = app(&remote);
-        app.tabs.index = 3;
+        app.tabs.index = QUERIES_TAB;
         app.query_modal_index = i;
         app.query_results
             .insert(*query, canned(*query, "modalcell"));
@@ -115,13 +109,10 @@ fn every_modal_query_shows_in_the_queries_tab() {
 
 #[test]
 fn every_catalog_query_is_reachable() {
-    let shown: Vec<PredefinedQuery> = [
-        PredefinedQuery::main_tab_queries(),
-        PredefinedQuery::activity_tab_queries(),
-        PredefinedQuery::stats_tab_queries(),
-        PredefinedQuery::modal_queries(),
-    ]
-    .concat();
+    let mut shown: Vec<PredefinedQuery> = PredefinedQuery::modal_queries().to_vec();
+    for tab in 0..QUERIES_TAB {
+        shown.extend(PredefinedQuery::pane_tab_queries(tab).expect("a pane tab"));
+    }
     for query in PredefinedQuery::ALL {
         assert!(
             shown.contains(query),

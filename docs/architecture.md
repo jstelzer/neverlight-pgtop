@@ -96,6 +96,11 @@ run. Each guarantee is a test:
   generated row type on a busy server (a lock holder idle in transaction,
   a blocked waiter, a slow query). The test counts the queries `db.rs`
   defines, so a new one can't be left out.
+- **Each health query surfaces its condition.** `tests/live/health.rs`
+  creates the problem with a plain superuser session (an old table, an
+  inactive slot, a held snapshot, a prepared transaction, a lock wait, DDL
+  queued behind a reader) and checks pgtop's query reports it. Each was
+  shown to fail with its query blinded to the condition.
 
 **Config at rest.** Unit tests in `crates/core`: the config directory is
 0700 and the file 0600, tightened if found looser; written to a temporary
@@ -116,8 +121,8 @@ test shown to fail without it.
   the server; the scheduler still queues them).
 - **Plaintext is visible.** A session without TLS is marked in the status
   bar (`verify_session` already reports it).
-- **Each pane earns its place.** Each pane's query is shown to surface the
-  condition it exists for, not only to decode.
+- **Each pane earns its place, for the older queries.** The health
+  queries have it (below); the ones from before #32 still only decode.
 - **Triage actions** (`pg_cancel_backend`, `pg_terminate_backend`): a
   separate, explicitly confirmed session. The target is a backend identified
   by pid *and* `backend_start` (pids are reused); a lost reply leaves the
