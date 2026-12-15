@@ -18,5 +18,6 @@ pub mod runner;
 pub mod scheduler;
 mod session_client;
 pub mod sessions;
+pub mod size;
 mod tls;
 pub mod top_bar;

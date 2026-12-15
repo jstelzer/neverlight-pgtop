@@ -1,7 +1,7 @@
 use crate::common::*;
 use neverlight_pgtop_core::config::{SessionLimits, SslMode};
 use neverlight_pgtop_core::db::DbClient;
-use neverlight_pgtop_core::hunt::{Status, Thresholds};
+use neverlight_pgtop_core::hunt::{Host, Status, Thresholds};
 use std::time::Duration;
 
 /// Give the server what neverlight-pgtop exists to show: a session idle in a
@@ -111,7 +111,13 @@ async fn run_every_query(db: &DbClient) -> (Vec<&'static str>, Vec<String>) {
     let hunter = db.clone();
     let hunt = tokio::spawn(async move {
         hunter
-            .hunt(&Thresholds::default())
+            // A memory, so the check that needs one runs its query too.
+            .hunt(
+                &Thresholds::default(),
+                &Host {
+                    memory_bytes: Some(1 << 40),
+                },
+            )
             .await
             .map_err(|e| format!("{e:?}"))
     });

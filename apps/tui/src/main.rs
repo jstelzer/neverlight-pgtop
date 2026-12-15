@@ -21,6 +21,7 @@ use neverlight_pgtop_core::config::{
     Auth, AuthFlags, LimitsVia, RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig,
     add_remote, list_remotes, remove_remote,
 };
+use neverlight_pgtop_core::size::ByteSize;
 use std::error::Error;
 use std::path::PathBuf;
 
@@ -150,52 +151,7 @@ pub enum Commands {
 #[derive(clap::Subcommand, Debug)]
 pub enum RemoteAction {
     /// Add a new remote
-    Add {
-        /// Name to save the remote as
-        name: String,
-        /// Host to connect to (default: localhost)
-        #[clap(long, default_value = "localhost")]
-        host: String,
-        /// Port to connect to (default: 5432)
-        #[clap(long, default_value_t = 5432)]
-        port: u16,
-        /// Username (default: postgres)
-        #[clap(long, default_value = "postgres")]
-        user: String,
-        /// Database name (default: postgres)
-        #[clap(long, default_value = "postgres")]
-        database: String,
-        /// TLS: disable, prefer (default), require or verify-full. Only
-        /// verify-full checks the server's certificate.
-        #[clap(long, default_value = "prefer", add = ArgValueCandidates::new(completions::sslmodes))]
-        sslmode: SslMode,
-        /// PEM bundle of the CAs to trust for verify-full, instead of the
-        /// OS trust store
-        #[clap(long)]
-        root_cert: Option<PathBuf>,
-        /// How neverlight-pgtop's session limits reach the server: auto (default:
-        /// startup options, or SET where they're refused, as by RDS Proxy
-        /// and pgbouncer), startup or set
-        #[clap(long, default_value = "auto", add = ArgValueCandidates::new(completions::limits_vias))]
-        limits_via: LimitsVia,
-        /// Where the password comes from: keyring (default: PGPASSWORD if
-        /// set, else the keyring, asked for once), env (PGPASSWORD),
-        /// command (--password-command's output, run for each connection)
-        /// or rds-iam (an IAM auth token; needs sslmode verify-full)
-        #[clap(long, default_value = "keyring", add = ArgValueCandidates::new(completions::auths))]
-        auth: String,
-        /// For --auth command: a shell command that prints the password
-        #[clap(long)]
-        password_command: Option<String>,
-        /// For --auth rds-iam: the AWS profile whose credentials sign the
-        /// token (default: the default credential chain)
-        #[clap(long, add = ArgValueCandidates::new(completions::aws_profiles))]
-        aws_profile: Option<String>,
-        /// For --auth rds-iam: the region to sign for (default: the RDS
-        /// endpoint's, else the profile's)
-        #[clap(long)]
-        region: Option<String>,
-    },
+    Add(Box<AddArgs>),
     /// List all remotes
     List,
     /// Remove a remote
@@ -204,6 +160,60 @@ pub enum RemoteAction {
         #[clap(add = ArgValueCandidates::new(completions::remotes))]
         name: String,
     },
+}
+
+/// `remote add`'s arguments: boxed in `RemoteAction`, which they would
+/// otherwise make large for its other variants.
+#[derive(clap::Args, Debug)]
+pub struct AddArgs {
+    /// Name to save the remote as
+    name: String,
+    /// Host to connect to (default: localhost)
+    #[clap(long, default_value = "localhost")]
+    host: String,
+    /// Port to connect to (default: 5432)
+    #[clap(long, default_value_t = 5432)]
+    port: u16,
+    /// Username (default: postgres)
+    #[clap(long, default_value = "postgres")]
+    user: String,
+    /// Database name (default: postgres)
+    #[clap(long, default_value = "postgres")]
+    database: String,
+    /// TLS: disable, prefer (default), require or verify-full. Only
+    /// verify-full checks the server's certificate.
+    #[clap(long, default_value = "prefer", add = ArgValueCandidates::new(completions::sslmodes))]
+    sslmode: SslMode,
+    /// PEM bundle of the CAs to trust for verify-full, instead of the
+    /// OS trust store
+    #[clap(long)]
+    root_cert: Option<PathBuf>,
+    /// How neverlight-pgtop's session limits reach the server: auto (default:
+    /// startup options, or SET where they're refused, as by RDS Proxy
+    /// and pgbouncer), startup or set
+    #[clap(long, default_value = "auto", add = ArgValueCandidates::new(completions::limits_vias))]
+    limits_via: LimitsVia,
+    /// Where the password comes from: keyring (default: PGPASSWORD if
+    /// set, else the keyring, asked for once), env (PGPASSWORD),
+    /// command (--password-command's output, run for each connection)
+    /// or rds-iam (an IAM auth token; needs sslmode verify-full)
+    #[clap(long, default_value = "keyring", add = ArgValueCandidates::new(completions::auths))]
+    auth: String,
+    /// For --auth command: a shell command that prints the password
+    #[clap(long)]
+    password_command: Option<String>,
+    /// For --auth rds-iam: the AWS profile whose credentials sign the
+    /// token (default: the default credential chain)
+    #[clap(long, add = ArgValueCandidates::new(completions::aws_profiles))]
+    aws_profile: Option<String>,
+    /// For --auth rds-iam: the region to sign for (default: the RDS
+    /// endpoint's, else the profile's)
+    #[clap(long)]
+    region: Option<String>,
+    /// The host's memory (16GiB, 512MB), for `hunt`'s checks that weigh
+    /// settings against it: SQL can't see it
+    #[clap(long)]
+    memory: Option<ByteSize>,
 }
 
 #[tokio::main]
@@ -243,20 +253,22 @@ async fn main() -> Result<(), Box<dyn Error>> {
             std::process::exit(code);
         }
         Commands::Remote { action } => match action {
-            RemoteAction::Add {
-                name,
-                host,
-                port,
-                user,
-                database,
-                sslmode,
-                root_cert,
-                limits_via,
-                auth,
-                password_command,
-                aws_profile,
-                region,
-            } => {
+            RemoteAction::Add(args) => {
+                let AddArgs {
+                    name,
+                    host,
+                    port,
+                    user,
+                    database,
+                    sslmode,
+                    root_cert,
+                    limits_via,
+                    auth,
+                    password_command,
+                    aws_profile,
+                    region,
+                    memory,
+                } = args.as_ref();
                 let auth = Auth::from_flags(&AuthFlags {
                     kind: auth,
                     password_command: password_command.as_deref(),
@@ -278,6 +290,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     auth,
                     timing: TimingConfig::default(),
                     layout: None,
+                    memory: memory.clone(),
                 };
                 add_remote(remote).map_err(|e| e.to_string())?;
             }

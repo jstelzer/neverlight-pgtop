@@ -436,6 +436,9 @@ limits as monitoring: read-only, one query at a time.
 | `security.public_create` | a schema where `PUBLIC` can `CREATE`: high |
 | `security.privileged_login` | a login role with `SUPERUSER` or `BYPASSRLS`: high |
 | `security.public_grants` | objects granted to `PUBLIC`, one finding a schema: high if any grant writes, else medium. Evidence counts each privilege, names every object, and says whether `PUBLIC` can use the schema |
+| `performance.checkpoint_pressure` | **advice**: checkpoints requested (`max_wal_size` reached, `CHECKPOINT`) rather than timed, from 10 since the reset: medium from half, low from a fifth. Not on Aurora |
+| `performance.temp_file_churn` | **advice**: temp files a day since the database's statistics were reset: medium from 100 GiB, low from 1 GiB. Never reset: no rate; low from 10 GiB in all |
+| `configuration.work_mem_overcommit` | **advice**: `work_mem` × `max_connections` against the host's memory less `shared_buffers`: medium past 4×, low past 1×. Needs the remote's `memory` |
 
 Coverage limits, on purpose, not a claim that what they leave out is
 safe:
@@ -450,6 +453,18 @@ safe:
 - `security.definer_search_path` checks that a function has a
   `search_path`, not that it's safe (a writable schema on it, `pg_temp`
   ahead of `pg_catalog`).
+
+- `configuration.work_mem_overcommit` needs the host's memory, which SQL
+  can't see: give it with `remote add --memory 16GiB` (or `"memory":
+  "16GiB"` in `config.json`). Without it the check reports `not checked`.
+  It weighs the settings this session sees: a role's own `work_mem`
+  isn't.
+- Rates are over the statistics' window since their last reset, so a
+  recent reset makes a short burst look like a habit, and an old one
+  averages a new problem away. Each finding gives its window.
+- Nothing compares `max_connections` with the most connections ever
+  open: Postgres keeps no peak, and one hunt is one moment. That waits
+  for baselines, which record hunts over time.
 
 Index, table and sequence checks look at the database the remote connects
 to. A check that needs a privilege the role lacks says what it couldn't

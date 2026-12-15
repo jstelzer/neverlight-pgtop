@@ -23,6 +23,7 @@ pub(crate) fn remote() -> RemoteConfig {
         auth: neverlight_pgtop_core::config::Auth::default(),
         timing: TimingConfig::default(),
         layout: None,
+        memory: None,
     }
 }
 

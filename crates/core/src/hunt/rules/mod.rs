@@ -5,13 +5,15 @@
 
 mod configuration;
 mod operations;
+mod performance;
 mod replication;
 mod schema;
 mod security;
 mod vacuum;
 
-pub use configuration::{settings, settings_not_in_effect};
+pub use configuration::{settings, settings_not_in_effect, work_mem_overcommit};
 pub use operations::{invalid_indexes, prepared};
+pub use performance::{checkpoint_pressure, temp_file_churn};
 pub use replication::{archiver, slots};
 pub use schema::{fk_unindexed, index_overlap, sequences};
 pub use security::{definer_search_path, privileged_logins, public_create, public_grants};
@@ -97,6 +99,8 @@ pub fn duration(seconds: f64) -> String {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_performance;
 #[cfg(test)]
 mod tests_schema;
 #[cfg(test)]

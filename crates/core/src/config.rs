@@ -4,6 +4,7 @@
 //! directory 0700, the file 0600, written whole or not at all.
 
 pub use crate::auth::{Auth, AuthFlags};
+use crate::size::ByteSize;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -51,6 +52,11 @@ pub struct RemoteConfig {
     /// name one; the built-in default if neither does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<String>,
+    /// The host's memory, for the hunt's checks that weigh settings
+    /// against it (#80): SQL can't see it. None: those checks report
+    /// not checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<ByteSize>,
 }
 
 /// How a session's limits reach the server. Either way `verify_session`

@@ -14,6 +14,7 @@ fn sample_remote(name: &str) -> RemoteConfig {
         auth: Auth::default(),
         timing: TimingConfig::default(),
         layout: None,
+        memory: None,
     }
 }
 
