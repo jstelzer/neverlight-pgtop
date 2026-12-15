@@ -11,17 +11,9 @@
 //! lower them to exercise a rule without waiting an hour.
 
 pub mod rules;
+mod run;
 
-use crate::db::{DbClient, describe};
-use crate::sessions::Sessions;
-use pgtop_queries::queries::hunt::{
-    hunt_archiver, hunt_autovacuum_off, hunt_autovacuum_thresholds, hunt_context,
-    hunt_fk_unindexed, hunt_index_overlap, hunt_prepared, hunt_settings, hunt_slots,
-    hunt_unreadable_sequences, hunt_wraparound,
-};
-use pgtop_queries::queries::top_bar_query::sessions_visible;
 use serde::Serialize;
-use std::error::Error;
 use std::time::Duration;
 
 /// The JSON report's format: bumped when a field changes meaning or goes.
@@ -195,6 +187,10 @@ pub enum Check {
     Sequences,
     ForeignKeys,
     IndexOverlap,
+    PrivilegedLogins,
+    DefinerFunctions,
+    PublicCreate,
+    PublicGrants,
 }
 
 impl Check {
@@ -212,6 +208,10 @@ impl Check {
         Check::Sequences,
         Check::ForeignKeys,
         Check::IndexOverlap,
+        Check::PrivilegedLogins,
+        Check::DefinerFunctions,
+        Check::PublicCreate,
+        Check::PublicGrants,
     ];
 
     pub fn id(self) -> &'static str {
@@ -229,6 +229,10 @@ impl Check {
             Check::AutovacuumThresholds => "autovacuum_thresholds",
             Check::ForeignKeys => "foreign_keys",
             Check::IndexOverlap => "index_overlap",
+            Check::PrivilegedLogins => "privileged_logins",
+            Check::DefinerFunctions => "definer_functions",
+            Check::PublicCreate => "public_create",
+            Check::PublicGrants => "public_grants",
         }
     }
 
@@ -247,174 +251,11 @@ impl Check {
             Check::AutovacuumThresholds => "Autovacuum thresholds per table (this database)",
             Check::ForeignKeys => "Foreign keys without an index (this database)",
             Check::IndexOverlap => "Duplicate and redundant indexes (this database)",
+            Check::PrivilegedLogins => "Superuser and BYPASSRLS logins",
+            Check::DefinerFunctions => "SECURITY DEFINER functions (this database)",
+            Check::PublicCreate => "Schemas anyone can create in (this database)",
+            Check::PublicGrants => "Grants to PUBLIC (this database)",
         }
-    }
-}
-
-/// What the server is, for checks that depend on it.
-struct Server {
-    aurora: bool,
-    sessions: Sessions,
-}
-
-type Outcome = (Status, Vec<String>, Vec<Finding>);
-
-fn checked(found: Vec<Finding>) -> Outcome {
-    (Status::Checked, Vec::new(), found)
-}
-
-impl DbClient {
-    /// Run every check, one at a time: the report, or why the hunt couldn't
-    /// start (the server unreachable, the session refused).
-    pub async fn hunt(&self, t: &Thresholds) -> Result<Report, Box<dyn Error>> {
-        let session = self.session().await?;
-        let context = hunt_context().bind(&session).one().await?;
-        let aurora = self.is_aurora(&session).await?;
-        let sessions =
-            Sessions::from_read_all_stats(sessions_visible().bind(&session).one().await?);
-        drop(session);
-        let server = Server { aurora, sessions };
-        let mut checks = Vec::new();
-        let mut findings = Vec::new();
-        for &check in Check::ALL {
-            let (status, notes, found) = match self.check(check, t, &server).await {
-                Ok(outcome) => outcome,
-                Err(e) => (Status::Error, vec![describe(e.as_ref())], Vec::new()),
-            };
-            checks.push(CheckReport {
-                id: check.id(),
-                title: check.title(),
-                status,
-                notes,
-            });
-            findings.extend(found);
-        }
-        findings
-            .sort_by(|a, b| (b.severity, a.rule, &a.object).cmp(&(a.severity, b.rule, &b.object)));
-        Ok(Report {
-            schema: SCHEMA,
-            server_version: context.server_version,
-            database: context.database,
-            in_recovery: context.in_recovery,
-            aurora,
-            checks,
-            findings,
-        })
-    }
-
-    async fn check(
-        &self,
-        check: Check,
-        t: &Thresholds,
-        server: &Server,
-    ) -> Result<Outcome, Box<dyn Error>> {
-        Ok(match check {
-            Check::Settings => {
-                let session = self.session().await?;
-                checked(rules::settings(
-                    &hunt_settings().bind(&session).one().await?,
-                ))
-            }
-            Check::SettingsNotInEffect => {
-                let (found, gaps) =
-                    rules::settings_not_in_effect(&self.settings_not_in_effect().await?);
-                let status = if gaps.is_empty() {
-                    Status::Checked
-                } else {
-                    Status::Partial
-                };
-                (status, gaps, found)
-            }
-            Check::Slots => {
-                let session = self.session().await?;
-                checked(rules::slots(&hunt_slots().bind(&session).all().await?, t))
-            }
-            Check::Archiver if server.aurora => (
-                Status::NotApplicable,
-                vec!["Aurora's storage keeps the WAL; it isn't archived".to_string()],
-                Vec::new(),
-            ),
-            Check::Archiver => {
-                let session = self.session().await?;
-                checked(rules::archiver(
-                    &hunt_archiver().bind(&session).one().await?,
-                ))
-            }
-            Check::Wraparound => {
-                let session = self.session().await?;
-                checked(rules::wraparound(
-                    &hunt_wraparound().bind(&session).all().await?,
-                    t,
-                ))
-            }
-            Check::XminHorizon => {
-                let found = rules::xmin(&self.xmin_horizon().await?, t);
-                match server.sessions {
-                    Sessions::All => checked(found),
-                    Sessions::OwnOnly => (
-                        Status::Partial,
-                        vec![format!(
-                            "other sessions' snapshots not checked: needs pg_read_all_stats ({})",
-                            "GRANT pg_monitor"
-                        )],
-                        found,
-                    ),
-                }
-            }
-            Check::PreparedXacts => {
-                let session = self.session().await?;
-                checked(rules::prepared(
-                    &hunt_prepared().bind(&session).all().await?,
-                    t,
-                ))
-            }
-            Check::InvalidIndexes => {
-                checked(rules::invalid_indexes(&self.invalid_indexes().await?))
-            }
-            Check::AutovacuumTables => {
-                let session = self.session().await?;
-                checked(rules::autovacuum_tables(
-                    &hunt_autovacuum_off().bind(&session).all().await?,
-                ))
-            }
-            Check::AutovacuumThresholds => {
-                let session = self.session().await?;
-                checked(rules::autovacuum_thresholds(
-                    &hunt_autovacuum_thresholds().bind(&session).all().await?,
-                    t,
-                ))
-            }
-            Check::ForeignKeys => {
-                let session = self.session().await?;
-                checked(rules::fk_unindexed(
-                    &hunt_fk_unindexed().bind(&session).all().await?,
-                    t,
-                ))
-            }
-            Check::IndexOverlap => {
-                let session = self.session().await?;
-                checked(rules::index_overlap(
-                    &hunt_index_overlap().bind(&session).all().await?,
-                    t,
-                ))
-            }
-            Check::Sequences => {
-                let found = rules::sequences(&self.sequences_near_limit().await?, t);
-                let session = self.session().await?;
-                let unreadable = hunt_unreadable_sequences().bind(&session).one().await?;
-                if unreadable == 0 {
-                    checked(found)
-                } else {
-                    (
-                        Status::Partial,
-                        vec![format!(
-                            "{unreadable} sequences not checked: needs SELECT or USAGE on them"
-                        )],
-                        found,
-                    )
-                }
-            }
-        })
     }
 }
 

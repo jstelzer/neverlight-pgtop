@@ -231,9 +231,13 @@ How each rule is tested:
   build, a prepared transaction, a sequence at 99 of 100, a table without
   autovacuum, a role with `synchronous_commit` off, a foreign key without
   an index, duplicate and redundant indexes, autovacuum thresholds above a
-  table's size. Next to each, what looks similar and must not be found (a
-  foreign key covered by an index in another column order, a unique
-  index under a longer one);
+  table's size, a `SECURITY DEFINER` function without a `search_path`, a
+  schema anyone can create in, superuser and `BYPASSRLS` logins, grants to
+  `PUBLIC` (through their lifecycle: mixed grants high, writes revoked
+  medium, all revoked gone). Next to each, what looks similar and must not
+  be found (a foreign key covered by an index in another column order, a
+  unique index under a longer one, a superuser that can't log in, a grant
+  to a named role);
 - `every_query_runs_and_decodes` and `every_query_runs_as_pg_monitor` run
   the hunt too, and fail on a query in `queries/hunt.sql` no check runs;
 - a role with only `LOGIN` gets `partial`, with the privilege named, where

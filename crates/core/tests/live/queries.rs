@@ -156,7 +156,7 @@ async fn every_query_runs_and_decodes() {
     );
 
     // And every hunt query is one a check runs.
-    let checks = include_str!("../../src/hunt/mod.rs");
+    let checks = include_str!("../../src/hunt/run.rs");
     let unused: Vec<_> = include_str!("../../../../queries/hunt.sql")
         .lines()
         .filter_map(|line| line.strip_prefix("--! "))

@@ -736,6 +736,234 @@ impl HuntAutovacuumThresholds {
         ]
     }
 }
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntDefinerFunctions {
+    pub function_name: String,
+    pub owner: String,
+    pub owner_superuser: bool,
+    pub public_execute: bool,
+    pub extension: String,
+}
+pub struct HuntDefinerFunctionsBorrowed<'a> {
+    pub function_name: &'a str,
+    pub owner: &'a str,
+    pub owner_superuser: bool,
+    pub public_execute: bool,
+    pub extension: &'a str,
+}
+impl<'a> From<HuntDefinerFunctionsBorrowed<'a>> for HuntDefinerFunctions {
+    fn from(
+        HuntDefinerFunctionsBorrowed {
+            function_name,
+            owner,
+            owner_superuser,
+            public_execute,
+            extension,
+        }: HuntDefinerFunctionsBorrowed<'a>,
+    ) -> Self {
+        Self {
+            function_name: function_name.into(),
+            owner: owner.into(),
+            owner_superuser,
+            public_execute,
+            extension: extension.into(),
+        }
+    }
+}
+impl HuntDefinerFunctions {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "function_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "owner",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "owner_superuser",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+            FieldMetadata {
+                name: "public_execute",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+            FieldMetadata {
+                name: "extension",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntPublicCreate {
+    pub schema_name: String,
+    pub owner: String,
+}
+pub struct HuntPublicCreateBorrowed<'a> {
+    pub schema_name: &'a str,
+    pub owner: &'a str,
+}
+impl<'a> From<HuntPublicCreateBorrowed<'a>> for HuntPublicCreate {
+    fn from(HuntPublicCreateBorrowed { schema_name, owner }: HuntPublicCreateBorrowed<'a>) -> Self {
+        Self {
+            schema_name: schema_name.into(),
+            owner: owner.into(),
+        }
+    }
+}
+impl HuntPublicCreate {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "schema_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "owner",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntPrivilegedLogins {
+    pub role_name: String,
+    pub superuser: bool,
+    pub bypass_rls: bool,
+    pub is_current: bool,
+}
+pub struct HuntPrivilegedLoginsBorrowed<'a> {
+    pub role_name: &'a str,
+    pub superuser: bool,
+    pub bypass_rls: bool,
+    pub is_current: bool,
+}
+impl<'a> From<HuntPrivilegedLoginsBorrowed<'a>> for HuntPrivilegedLogins {
+    fn from(
+        HuntPrivilegedLoginsBorrowed {
+            role_name,
+            superuser,
+            bypass_rls,
+            is_current,
+        }: HuntPrivilegedLoginsBorrowed<'a>,
+    ) -> Self {
+        Self {
+            role_name: role_name.into(),
+            superuser,
+            bypass_rls,
+            is_current,
+        }
+    }
+}
+impl HuntPrivilegedLogins {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "role_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "superuser",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+            FieldMetadata {
+                name: "bypass_rls",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+            FieldMetadata {
+                name: "is_current",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntPublicGrants {
+    pub schema_name: String,
+    pub writes: bool,
+    pub by_privilege: String,
+    pub objects: i64,
+    pub object_names: String,
+    pub public_schema_usage: bool,
+}
+pub struct HuntPublicGrantsBorrowed<'a> {
+    pub schema_name: &'a str,
+    pub writes: bool,
+    pub by_privilege: &'a str,
+    pub objects: i64,
+    pub object_names: &'a str,
+    pub public_schema_usage: bool,
+}
+impl<'a> From<HuntPublicGrantsBorrowed<'a>> for HuntPublicGrants {
+    fn from(
+        HuntPublicGrantsBorrowed {
+            schema_name,
+            writes,
+            by_privilege,
+            objects,
+            object_names,
+            public_schema_usage,
+        }: HuntPublicGrantsBorrowed<'a>,
+    ) -> Self {
+        Self {
+            schema_name: schema_name.into(),
+            writes,
+            by_privilege: by_privilege.into(),
+            objects,
+            object_names: object_names.into(),
+            public_schema_usage,
+        }
+    }
+}
+impl HuntPublicGrants {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "schema_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "writes",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+            FieldMetadata {
+                name: "by_privilege",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "objects",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "object_names",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "public_schema_usage",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+        ]
+    }
+}
 use crate::client::async_::GenericClient;
 use futures::{self, StreamExt, TryStreamExt};
 pub struct HuntContextQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
@@ -1470,6 +1698,276 @@ where
         Ok(mapped)
     }
 }
+pub struct HuntDefinerFunctionsQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor:
+        fn(&tokio_postgres::Row) -> Result<HuntDefinerFunctionsBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntDefinerFunctionsBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntDefinerFunctionsQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntDefinerFunctionsBorrowed) -> R,
+    ) -> HuntDefinerFunctionsQuery<'c, 'a, 's, C, R, N> {
+        HuntDefinerFunctionsQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct HuntPublicCreateQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<HuntPublicCreateBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntPublicCreateBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntPublicCreateQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntPublicCreateBorrowed) -> R,
+    ) -> HuntPublicCreateQuery<'c, 'a, 's, C, R, N> {
+        HuntPublicCreateQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct HuntPrivilegedLoginsQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor:
+        fn(&tokio_postgres::Row) -> Result<HuntPrivilegedLoginsBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntPrivilegedLoginsBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntPrivilegedLoginsQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntPrivilegedLoginsBorrowed) -> R,
+    ) -> HuntPrivilegedLoginsQuery<'c, 'a, 's, C, R, N> {
+        HuntPrivilegedLoginsQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct HuntPublicGrantsQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<HuntPublicGrantsBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntPublicGrantsBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntPublicGrantsQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntPublicGrantsBorrowed) -> R,
+    ) -> HuntPublicGrantsQuery<'c, 'a, 's, C, R, N> {
+        HuntPublicGrantsQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
 pub struct HuntContextStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn hunt_context() -> HuntContextStmt {
     HuntContextStmt(
@@ -1891,6 +2389,159 @@ impl HuntAutovacuumThresholdsStmt {
                 })
             },
             mapper: |it| HuntAutovacuumThresholds::from(it),
+        }
+    }
+}
+pub struct HuntDefinerFunctionsStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_definer_functions() -> HuntDefinerFunctionsStmt {
+    HuntDefinerFunctionsStmt(
+        "SELECT (n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')') AS function_name, pg_get_userbyid(p.proowner)::text AS owner, COALESCE((SELECT r.rolsuper FROM pg_roles r WHERE r.oid = p.proowner), false) AS owner_superuser, (p.proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE')) AS public_execute, COALESCE((SELECT e.extname::text FROM pg_depend d JOIN pg_extension e ON e.oid = d.refobjid WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e'), '') AS extension FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.prosecdef AND NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%') AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY function_name",
+        None,
+    )
+}
+impl HuntDefinerFunctionsStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntDefinerFunctionsQuery<'c, 'a, 's, C, HuntDefinerFunctions, 0> {
+        HuntDefinerFunctionsQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntDefinerFunctionsBorrowed, tokio_postgres::Error> {
+                Ok(HuntDefinerFunctionsBorrowed {
+                    function_name: row.try_get(0)?,
+                    owner: row.try_get(1)?,
+                    owner_superuser: row.try_get(2)?,
+                    public_execute: row.try_get(3)?,
+                    extension: row.try_get(4)?,
+                })
+            },
+            mapper: |it| HuntDefinerFunctions::from(it),
+        }
+    }
+}
+pub struct HuntPublicCreateStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_public_create() -> HuntPublicCreateStmt {
+    HuntPublicCreateStmt(
+        "SELECT n.nspname::text AS schema_name, pg_get_userbyid(n.nspowner)::text AS owner FROM pg_namespace n WHERE EXISTS (SELECT 1 FROM aclexplode(n.nspacl) a WHERE a.grantee = 0 AND a.privilege_type = 'CREATE') ORDER BY schema_name",
+        None,
+    )
+}
+impl HuntPublicCreateStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntPublicCreateQuery<'c, 'a, 's, C, HuntPublicCreate, 0> {
+        HuntPublicCreateQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntPublicCreateBorrowed, tokio_postgres::Error> {
+                Ok(HuntPublicCreateBorrowed {
+                    schema_name: row.try_get(0)?,
+                    owner: row.try_get(1)?,
+                })
+            },
+            mapper: |it| HuntPublicCreate::from(it),
+        }
+    }
+}
+pub struct HuntPrivilegedLoginsStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_privileged_logins() -> HuntPrivilegedLoginsStmt {
+    HuntPrivilegedLoginsStmt(
+        "SELECT r.rolname::text AS role_name, r.rolsuper AS superuser, r.rolbypassrls AS bypass_rls, r.rolname = current_user AS is_current FROM pg_roles r WHERE r.rolcanlogin AND (r.rolsuper OR r.rolbypassrls) AND r.oid <> 10 ORDER BY role_name",
+        None,
+    )
+}
+impl HuntPrivilegedLoginsStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntPrivilegedLoginsQuery<'c, 'a, 's, C, HuntPrivilegedLogins, 0> {
+        HuntPrivilegedLoginsQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntPrivilegedLoginsBorrowed, tokio_postgres::Error> {
+                Ok(HuntPrivilegedLoginsBorrowed {
+                    role_name: row.try_get(0)?,
+                    superuser: row.try_get(1)?,
+                    bypass_rls: row.try_get(2)?,
+                    is_current: row.try_get(3)?,
+                })
+            },
+            mapper: |it| HuntPrivilegedLogins::from(it),
+        }
+    }
+}
+pub struct HuntPublicGrantsStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_public_grants() -> HuntPublicGrantsStmt {
+    HuntPublicGrantsStmt(
+        "WITH g AS ( SELECT n.nspname::text AS schema_name, c.relname::text AS object_name, a.privilege_type::text AS privilege FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE a.grantee = 0 AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e') ), counted AS ( SELECT schema_name, privilege, count(*) AS objects FROM g GROUP BY schema_name, privilege ) SELECT g.schema_name, bool_or(g.privilege NOT IN ('SELECT', 'REFERENCES')) AS writes, (SELECT string_agg(k.privilege || '=' || k.objects, ', ' ORDER BY k.privilege) FROM counted k WHERE k.schema_name = g.schema_name) AS by_privilege, count(DISTINCT g.object_name)::bigint AS objects, string_agg(DISTINCT g.object_name, ', ' ORDER BY g.object_name) AS object_names, EXISTS (SELECT 1 FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a WHERE n.nspname = g.schema_name AND a.grantee = 0 AND a.privilege_type = 'USAGE') AS public_schema_usage FROM g GROUP BY g.schema_name ORDER BY g.schema_name",
+        None,
+    )
+}
+impl HuntPublicGrantsStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntPublicGrantsQuery<'c, 'a, 's, C, HuntPublicGrants, 0> {
+        HuntPublicGrantsQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntPublicGrantsBorrowed, tokio_postgres::Error> {
+                Ok(HuntPublicGrantsBorrowed {
+                    schema_name: row.try_get(0)?,
+                    writes: row.try_get(1)?,
+                    by_privilege: row.try_get(2)?,
+                    objects: row.try_get(3)?,
+                    object_names: row.try_get(4)?,
+                    public_schema_usage: row.try_get(5)?,
+                })
+            },
+            mapper: |it| HuntPublicGrants::from(it),
         }
     }
 }
