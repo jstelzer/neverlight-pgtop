@@ -3,14 +3,14 @@
 //! rule (`rules/`). A check whose query fails reports Error and the hunt
 //! goes on.
 
-use super::{Check, CheckReport, Finding, Report, SCHEMA, Status, Thresholds, rules};
+use super::{Check, CheckReport, Finding, Host, Report, SCHEMA, Status, Thresholds, rules};
 use crate::db::{DbClient, describe};
 use crate::sessions::Sessions;
 use neverlight_pgtop_queries::queries::hunt::{
-    hunt_archiver, hunt_autovacuum_off, hunt_autovacuum_thresholds, hunt_context,
-    hunt_definer_functions, hunt_fk_unindexed, hunt_index_overlap, hunt_prepared,
+    hunt_archiver, hunt_autovacuum_off, hunt_autovacuum_thresholds, hunt_checkpoints, hunt_context,
+    hunt_definer_functions, hunt_fk_unindexed, hunt_index_overlap, hunt_memory, hunt_prepared,
     hunt_privileged_logins, hunt_public_create, hunt_public_grants, hunt_settings, hunt_slots,
-    hunt_unreadable_sequences, hunt_wraparound,
+    hunt_temp_files, hunt_unreadable_sequences, hunt_wraparound,
 };
 use neverlight_pgtop_queries::queries::top_bar_query::sessions_visible;
 use std::error::Error;
@@ -19,6 +19,7 @@ use std::error::Error;
 struct Server {
     aurora: bool,
     sessions: Sessions,
+    memory: Option<i64>,
 }
 
 type Outcome = (Status, Vec<String>, Vec<Finding>);
@@ -30,14 +31,18 @@ fn checked(found: Vec<Finding>) -> Outcome {
 impl DbClient {
     /// Run every check, one at a time: the report, or why the hunt couldn't
     /// start (the server unreachable, the session refused).
-    pub async fn hunt(&self, t: &Thresholds) -> Result<Report, Box<dyn Error>> {
+    pub async fn hunt(&self, t: &Thresholds, host: &Host) -> Result<Report, Box<dyn Error>> {
         let session = self.session().await?;
         let context = hunt_context().bind(&session).one().await?;
         let aurora = self.is_aurora(&session).await?;
         let sessions =
             Sessions::from_read_all_stats(sessions_visible().bind(&session).one().await?);
         drop(session);
-        let server = Server { aurora, sessions };
+        let server = Server {
+            aurora,
+            sessions,
+            memory: host.memory_bytes,
+        };
         let mut checks = Vec::new();
         let mut findings = Vec::new();
         for &check in Check::ALL {
@@ -186,6 +191,44 @@ impl DbClient {
                     &hunt_public_grants().bind(&session).all().await?,
                 ))
             }
+            Check::Checkpoints if server.aurora => (
+                Status::NotApplicable,
+                vec!["Aurora's storage does the checkpointing".to_string()],
+                Vec::new(),
+            ),
+            Check::Checkpoints => {
+                let session = self.session().await?;
+                checked(rules::checkpoint_pressure(
+                    &hunt_checkpoints().bind(&session).one().await?,
+                    t,
+                ))
+            }
+            Check::TempFiles => {
+                let session = self.session().await?;
+                checked(rules::temp_file_churn(
+                    &hunt_temp_files().bind(&session).all().await?,
+                    t,
+                ))
+            }
+            Check::WorkMem => match server.memory {
+                None => (
+                    Status::NotChecked,
+                    vec![
+                        "the host's memory isn't visible from SQL: set the remote's memory \
+                         (remote add --memory 16GiB, or \"memory\" in config.json)"
+                            .to_string(),
+                    ],
+                    Vec::new(),
+                ),
+                Some(memory) => {
+                    let session = self.session().await?;
+                    checked(rules::work_mem_overcommit(
+                        &hunt_memory().bind(&session).one().await?,
+                        memory,
+                        t,
+                    ))
+                }
+            },
             Check::Sequences => {
                 let found = rules::sequences(&self.sequences_near_limit().await?, t);
                 let session = self.session().await?;

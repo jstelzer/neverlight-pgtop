@@ -30,6 +30,7 @@ pub fn remote(host: &str, tls: TlsConfig, limits: SessionLimits) -> RemoteConfig
         auth: neverlight_pgtop_core::config::Auth::default(),
         timing: TimingConfig::default(),
         layout: None,
+        memory: None,
     }
 }
 
@@ -72,6 +73,21 @@ pub fn neverlight_pgtop() -> DbClient {
 /// locks held as long as the test needs, VACUUM, PREPARE TRANSACTION.
 pub async fn setup_session() -> tokio_postgres::Client {
     session_named("neverlight-pgtop-test-setup").await
+}
+
+/// A setup session on another database.
+pub async fn session_on(database: &str) -> tokio_postgres::Client {
+    let config = format!(
+        "host=localhost port={} user=postgres password={} dbname={database} sslmode=disable \
+         application_name=neverlight-pgtop-test-setup",
+        env("NEVERLIGHT_PGTOP_LIVE_PORT"),
+        env("NEVERLIGHT_PGTOP_LIVE_PASSWORD"),
+    );
+    let (client, connection) = tokio_postgres::connect(&config, tokio_postgres::NoTls)
+        .await
+        .expect("setup session");
+    tokio::spawn(connection);
+    client
 }
 
 /// A plain session like `setup_session`'s, under `application_name`.

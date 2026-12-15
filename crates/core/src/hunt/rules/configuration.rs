@@ -1,9 +1,10 @@
-//! Configuration: not in effect, durability, autovacuum off.
+//! Configuration: not in effect, durability, autovacuum off, work_mem
+//! against the host's memory.
 
-use super::fact;
+use super::{advice, bytes, fact};
 use crate::db::SettingProblem;
-use crate::hunt::{Finding, Severity};
-use neverlight_pgtop_queries::queries::hunt::HuntSettings;
+use crate::hunt::{Finding, Severity, Thresholds};
+use neverlight_pgtop_queries::queries::hunt::{HuntMemory, HuntSettings};
 
 /// Configuration not in effect, and what couldn't be read: the gaps.
 pub fn settings_not_in_effect(rows: &[SettingProblem]) -> (Vec<Finding>, Vec<String>) {
@@ -113,4 +114,41 @@ pub fn settings(row: &HuntSettings) -> Vec<Finding> {
         );
     }
     found
+}
+
+/// work_mem for every connection at once against the host's memory less
+/// shared_buffers: one query can use work_mem per sort or hash, more than
+/// once. Advice, and only where the remote says how much memory the host
+/// has.
+pub fn work_mem_overcommit(row: &HuntMemory, memory: i64, t: &Thresholds) -> Vec<Finding> {
+    let all_at_once = row.work_mem_bytes.saturating_mul(row.max_connections);
+    let available = (memory - row.shared_buffers_bytes).max(1);
+    let ratio = all_at_once as f64 / available as f64;
+    let severity = if ratio > t.overcommit_medium {
+        Severity::Medium
+    } else if ratio > t.overcommit_low {
+        Severity::Low
+    } else {
+        return Vec::new();
+    };
+    vec![advice(
+        "configuration.work_mem_overcommit",
+        severity,
+        "work_mem for every connection exceeds the host's memory",
+        "setting work_mem".to_string(),
+        &[
+            ("work_mem", row.work_mem.clone()),
+            ("max_connections", row.max_connections.to_string()),
+            ("all_at_once", bytes(all_at_once)),
+            ("host_memory", bytes(memory)),
+            ("shared_buffers", row.shared_buffers.clone()),
+            ("ratio", format!("{ratio:.1}")),
+            (
+                "hash_mem_multiplier",
+                format!("{}", row.hash_mem_multiplier),
+            ),
+        ],
+        "Rarely do all connections sort at once, but a burst that does (a connection storm, a bad plan everywhere) can run the host out of memory, and the OOM killer takes Postgres down with it.",
+        "Lower max_connections (a pooler in front serves more clients with fewer), or raise work_mem only for the roles that need it.",
+    )]
 }

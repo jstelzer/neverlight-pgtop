@@ -2,7 +2,7 @@
 //! and an exit code a CI job or a scheduled audit can act on. The checks
 //! and rules are core's (`neverlight_pgtop_core::hunt`); this prints them.
 
-use neverlight_pgtop_core::hunt::{Finding, Kind, Report, Severity, Status, Thresholds};
+use neverlight_pgtop_core::hunt::{Finding, Host, Kind, Report, Severity, Status, Thresholds};
 use std::fmt::Write;
 
 /// The least severity that fails the hunt.
@@ -72,7 +72,13 @@ async fn hunt(
         return Err(format!("remote '{remote}' not found in config").into());
     };
     let (db, _) = crate::connect(rcfg, aws_profile).await?;
-    db.hunt(&Thresholds::default()).await.map_err(|e| {
+    let host = Host {
+        memory_bytes: rcfg
+            .memory
+            .as_ref()
+            .map(|m| i64::try_from(m.bytes()).unwrap_or(i64::MAX)),
+    };
+    db.hunt(&Thresholds::default(), &host).await.map_err(|e| {
         format!(
             "{remote}: {}",
             neverlight_pgtop_core::db::describe(e.as_ref())

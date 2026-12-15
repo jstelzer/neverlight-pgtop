@@ -964,6 +964,237 @@ impl HuntPublicGrants {
         ]
     }
 }
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntCheckpoints {
+    pub timed: i64,
+    pub requested: i64,
+    pub since: String,
+    pub max_wal_size: String,
+    pub checkpoint_timeout: String,
+}
+pub struct HuntCheckpointsBorrowed<'a> {
+    pub timed: i64,
+    pub requested: i64,
+    pub since: &'a str,
+    pub max_wal_size: &'a str,
+    pub checkpoint_timeout: &'a str,
+}
+impl<'a> From<HuntCheckpointsBorrowed<'a>> for HuntCheckpoints {
+    fn from(
+        HuntCheckpointsBorrowed {
+            timed,
+            requested,
+            since,
+            max_wal_size,
+            checkpoint_timeout,
+        }: HuntCheckpointsBorrowed<'a>,
+    ) -> Self {
+        Self {
+            timed,
+            requested,
+            since: since.into(),
+            max_wal_size: max_wal_size.into(),
+            checkpoint_timeout: checkpoint_timeout.into(),
+        }
+    }
+}
+impl HuntCheckpoints {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "timed",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "requested",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "since",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "max_wal_size",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "checkpoint_timeout",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntTempFiles {
+    pub database_name: String,
+    pub temp_files: i64,
+    pub temp_bytes: i64,
+    pub window_known: bool,
+    pub window_seconds: f64,
+    pub since: String,
+    pub work_mem: String,
+    pub log_temp_files: String,
+}
+pub struct HuntTempFilesBorrowed<'a> {
+    pub database_name: &'a str,
+    pub temp_files: i64,
+    pub temp_bytes: i64,
+    pub window_known: bool,
+    pub window_seconds: f64,
+    pub since: &'a str,
+    pub work_mem: &'a str,
+    pub log_temp_files: &'a str,
+}
+impl<'a> From<HuntTempFilesBorrowed<'a>> for HuntTempFiles {
+    fn from(
+        HuntTempFilesBorrowed {
+            database_name,
+            temp_files,
+            temp_bytes,
+            window_known,
+            window_seconds,
+            since,
+            work_mem,
+            log_temp_files,
+        }: HuntTempFilesBorrowed<'a>,
+    ) -> Self {
+        Self {
+            database_name: database_name.into(),
+            temp_files,
+            temp_bytes,
+            window_known,
+            window_seconds,
+            since: since.into(),
+            work_mem: work_mem.into(),
+            log_temp_files: log_temp_files.into(),
+        }
+    }
+}
+impl HuntTempFiles {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "database_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "temp_files",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "temp_bytes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "window_known",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+            FieldMetadata {
+                name: "window_seconds",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "since",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "work_mem",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "log_temp_files",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntMemory {
+    pub work_mem_bytes: i64,
+    pub work_mem: String,
+    pub hash_mem_multiplier: f64,
+    pub max_connections: i64,
+    pub shared_buffers_bytes: i64,
+    pub shared_buffers: String,
+}
+pub struct HuntMemoryBorrowed<'a> {
+    pub work_mem_bytes: i64,
+    pub work_mem: &'a str,
+    pub hash_mem_multiplier: f64,
+    pub max_connections: i64,
+    pub shared_buffers_bytes: i64,
+    pub shared_buffers: &'a str,
+}
+impl<'a> From<HuntMemoryBorrowed<'a>> for HuntMemory {
+    fn from(
+        HuntMemoryBorrowed {
+            work_mem_bytes,
+            work_mem,
+            hash_mem_multiplier,
+            max_connections,
+            shared_buffers_bytes,
+            shared_buffers,
+        }: HuntMemoryBorrowed<'a>,
+    ) -> Self {
+        Self {
+            work_mem_bytes,
+            work_mem: work_mem.into(),
+            hash_mem_multiplier,
+            max_connections,
+            shared_buffers_bytes,
+            shared_buffers: shared_buffers.into(),
+        }
+    }
+}
+impl HuntMemory {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "work_mem_bytes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "work_mem",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "hash_mem_multiplier",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "max_connections",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "shared_buffers_bytes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "shared_buffers",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+        ]
+    }
+}
 use crate::client::async_::GenericClient;
 use futures::{self, StreamExt, TryStreamExt};
 pub struct HuntContextQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
@@ -1968,6 +2199,207 @@ where
         Ok(mapped)
     }
 }
+pub struct HuntCheckpointsQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<HuntCheckpointsBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntCheckpointsBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntCheckpointsQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntCheckpointsBorrowed) -> R,
+    ) -> HuntCheckpointsQuery<'c, 'a, 's, C, R, N> {
+        HuntCheckpointsQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct HuntTempFilesQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<HuntTempFilesBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntTempFilesBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntTempFilesQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntTempFilesBorrowed) -> R,
+    ) -> HuntTempFilesQuery<'c, 'a, 's, C, R, N> {
+        HuntTempFilesQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct HuntMemoryQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<HuntMemoryBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntMemoryBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntMemoryQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntMemoryBorrowed) -> R,
+    ) -> HuntMemoryQuery<'c, 'a, 's, C, R, N> {
+        HuntMemoryQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
 pub struct HuntContextStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn hunt_context() -> HuntContextStmt {
     HuntContextStmt(
@@ -2542,6 +2974,125 @@ impl HuntPublicGrantsStmt {
                 })
             },
             mapper: |it| HuntPublicGrants::from(it),
+        }
+    }
+}
+pub struct HuntCheckpointsStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_checkpoints() -> HuntCheckpointsStmt {
+    HuntCheckpointsStmt(
+        "SELECT num_timed::bigint AS timed, num_requested::bigint AS requested, COALESCE(stats_reset::text, '') AS since, current_setting('max_wal_size') AS max_wal_size, current_setting('checkpoint_timeout') AS checkpoint_timeout FROM pg_stat_checkpointer",
+        None,
+    )
+}
+impl HuntCheckpointsStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntCheckpointsQuery<'c, 'a, 's, C, HuntCheckpoints, 0> {
+        HuntCheckpointsQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntCheckpointsBorrowed, tokio_postgres::Error> {
+                Ok(HuntCheckpointsBorrowed {
+                    timed: row.try_get(0)?,
+                    requested: row.try_get(1)?,
+                    since: row.try_get(2)?,
+                    max_wal_size: row.try_get(3)?,
+                    checkpoint_timeout: row.try_get(4)?,
+                })
+            },
+            mapper: |it| HuntCheckpoints::from(it),
+        }
+    }
+}
+pub struct HuntTempFilesStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_temp_files() -> HuntTempFilesStmt {
+    HuntTempFilesStmt(
+        "SELECT datname::text AS database_name, temp_files::bigint AS temp_files, temp_bytes::bigint AS temp_bytes, stats_reset IS NOT NULL AS window_known, COALESCE(extract(epoch FROM now() - stats_reset), 0)::float8 AS window_seconds, COALESCE(stats_reset::text, '') AS since, current_setting('work_mem') AS work_mem, current_setting('log_temp_files') AS log_temp_files FROM pg_stat_database WHERE datname IS NOT NULL AND temp_bytes > 0 ORDER BY temp_bytes DESC",
+        None,
+    )
+}
+impl HuntTempFilesStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntTempFilesQuery<'c, 'a, 's, C, HuntTempFiles, 0> {
+        HuntTempFilesQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor:
+                |row: &tokio_postgres::Row| -> Result<HuntTempFilesBorrowed, tokio_postgres::Error> {
+                    Ok(HuntTempFilesBorrowed {
+                        database_name: row.try_get(0)?,
+                        temp_files: row.try_get(1)?,
+                        temp_bytes: row.try_get(2)?,
+                        window_known: row.try_get(3)?,
+                        window_seconds: row.try_get(4)?,
+                        since: row.try_get(5)?,
+                        work_mem: row.try_get(6)?,
+                        log_temp_files: row.try_get(7)?,
+                    })
+                },
+            mapper: |it| HuntTempFiles::from(it),
+        }
+    }
+}
+pub struct HuntMemoryStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_memory() -> HuntMemoryStmt {
+    HuntMemoryStmt(
+        "SELECT pg_size_bytes(current_setting('work_mem')) AS work_mem_bytes, current_setting('work_mem') AS work_mem, current_setting('hash_mem_multiplier')::float8 AS hash_mem_multiplier, current_setting('max_connections')::bigint AS max_connections, pg_size_bytes(current_setting('shared_buffers')) AS shared_buffers_bytes, current_setting('shared_buffers') AS shared_buffers",
+        None,
+    )
+}
+impl HuntMemoryStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntMemoryQuery<'c, 'a, 's, C, HuntMemory, 0> {
+        HuntMemoryQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor:
+                |row: &tokio_postgres::Row| -> Result<HuntMemoryBorrowed, tokio_postgres::Error> {
+                    Ok(HuntMemoryBorrowed {
+                        work_mem_bytes: row.try_get(0)?,
+                        work_mem: row.try_get(1)?,
+                        hash_mem_multiplier: row.try_get(2)?,
+                        max_connections: row.try_get(3)?,
+                        shared_buffers_bytes: row.try_get(4)?,
+                        shared_buffers: row.try_get(5)?,
+                    })
+                },
+            mapper: |it| HuntMemory::from(it),
         }
     }
 }

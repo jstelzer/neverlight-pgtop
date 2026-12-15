@@ -148,6 +148,24 @@ pub struct Thresholds {
     /// A table with fewer rows (or never analyzed) isn't judged on its
     /// autovacuum thresholds.
     pub autovacuum_min_rows: f64,
+    /// Fewer checkpoints than this since the reset aren't judged.
+    pub checkpoint_min: i64,
+    pub checkpoint_low_pct: f64,
+    pub checkpoint_medium_pct: f64,
+    /// Temp bytes a day over the statistics' window.
+    pub temp_low_per_day: i64,
+    pub temp_medium_per_day: i64,
+    /// With no window (statistics never reset), a total past this is low.
+    pub temp_unknown_window_bytes: i64,
+    /// work_mem × max_connections over (memory − shared_buffers).
+    pub overcommit_low: f64,
+    pub overcommit_medium: f64,
+}
+
+/// What the remote's config knows about the host that SQL can't see.
+#[derive(Debug, Clone, Default)]
+pub struct Host {
+    pub memory_bytes: Option<i64>,
 }
 
 impl Default for Thresholds {
@@ -167,6 +185,14 @@ impl Default for Thresholds {
             fk_medium_bytes: 100 << 20,
             index_large_bytes: 1 << 30,
             autovacuum_min_rows: 1000.0,
+            checkpoint_min: 10,
+            checkpoint_low_pct: 20.0,
+            checkpoint_medium_pct: 50.0,
+            temp_low_per_day: 1 << 30,
+            temp_medium_per_day: 100 << 30,
+            temp_unknown_window_bytes: 10 << 30,
+            overcommit_low: 1.0,
+            overcommit_medium: 4.0,
         }
     }
 }
@@ -191,6 +217,9 @@ pub enum Check {
     DefinerFunctions,
     PublicCreate,
     PublicGrants,
+    Checkpoints,
+    TempFiles,
+    WorkMem,
 }
 
 impl Check {
@@ -212,6 +241,9 @@ impl Check {
         Check::DefinerFunctions,
         Check::PublicCreate,
         Check::PublicGrants,
+        Check::Checkpoints,
+        Check::TempFiles,
+        Check::WorkMem,
     ];
 
     pub fn id(self) -> &'static str {
@@ -233,6 +265,9 @@ impl Check {
             Check::DefinerFunctions => "definer_functions",
             Check::PublicCreate => "public_create",
             Check::PublicGrants => "public_grants",
+            Check::Checkpoints => "checkpoints",
+            Check::TempFiles => "temp_files",
+            Check::WorkMem => "work_mem",
         }
     }
 
@@ -255,6 +290,9 @@ impl Check {
             Check::DefinerFunctions => "SECURITY DEFINER functions (this database)",
             Check::PublicCreate => "Schemas anyone can create in (this database)",
             Check::PublicGrants => "Grants to PUBLIC (this database)",
+            Check::Checkpoints => "Checkpoint pressure",
+            Check::TempFiles => "Temp file churn",
+            Check::WorkMem => "work_mem against the host's memory",
         }
     }
 }

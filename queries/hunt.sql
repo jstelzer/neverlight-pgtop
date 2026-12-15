@@ -381,3 +381,46 @@ SELECT
 FROM g
 GROUP BY g.schema_name
 ORDER BY g.schema_name;
+
+-- Checkpoints since the checkpointer's statistics were reset: timed ones
+-- (checkpoint_timeout) against requested ones (max_wal_size reached, a
+-- CHECKPOINT command, a base backup), and the settings that decide which.
+--! hunt_checkpoints
+SELECT
+    num_timed::bigint AS timed,
+    num_requested::bigint AS requested,
+    COALESCE(stats_reset::text, '') AS since,
+    current_setting('max_wal_size') AS max_wal_size,
+    current_setting('checkpoint_timeout') AS checkpoint_timeout
+FROM pg_stat_checkpointer;
+
+-- Temp files written per database since its statistics were reset. A
+-- database never reset has no start to count from: window_known is false,
+-- and nothing pretends to know the rate.
+--! hunt_temp_files
+SELECT
+    datname::text AS database_name,
+    temp_files::bigint AS temp_files,
+    temp_bytes::bigint AS temp_bytes,
+    stats_reset IS NOT NULL AS window_known,
+    COALESCE(extract(epoch FROM now() - stats_reset), 0)::float8 AS window_seconds,
+    COALESCE(stats_reset::text, '') AS since,
+    current_setting('work_mem') AS work_mem,
+    current_setting('log_temp_files') AS log_temp_files
+FROM pg_stat_database
+WHERE datname IS NOT NULL
+  AND temp_bytes > 0
+ORDER BY temp_bytes DESC;
+
+-- What a query may use for each sort or hash, how many sessions may run at
+-- once, and the shared buffers taken first: weighed against the host's
+-- memory, which SQL can't see (the remote's `memory`). As this session
+-- sees them: a role's own work_mem shows for that role.
+--! hunt_memory
+SELECT
+    pg_size_bytes(current_setting('work_mem')) AS work_mem_bytes,
+    current_setting('work_mem') AS work_mem,
+    current_setting('hash_mem_multiplier')::float8 AS hash_mem_multiplier,
+    current_setting('max_connections')::bigint AS max_connections,
+    pg_size_bytes(current_setting('shared_buffers')) AS shared_buffers_bytes,
+    current_setting('shared_buffers') AS shared_buffers;

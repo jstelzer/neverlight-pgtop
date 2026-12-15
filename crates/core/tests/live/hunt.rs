@@ -7,7 +7,7 @@
 use crate::common::*;
 use neverlight_pgtop_core::config::{SessionLimits, SslMode};
 use neverlight_pgtop_core::db::DbClient;
-use neverlight_pgtop_core::hunt::{Finding, Report, Severity, Status, Thresholds};
+use neverlight_pgtop_core::hunt::{Finding, Host, Report, Severity, Status, Thresholds};
 use std::time::Duration;
 
 pub fn thresholds() -> Thresholds {
@@ -17,8 +17,15 @@ pub fn thresholds() -> Thresholds {
     }
 }
 
+/// A hunt that knows the host's memory, or doesn't.
+pub async fn hunt_on(db: &DbClient, host: &Host) -> Report {
+    db.hunt(&thresholds(), host).await.expect("the hunt runs")
+}
+
 pub async fn hunt(db: &DbClient) -> Report {
-    db.hunt(&thresholds()).await.expect("the hunt runs")
+    db.hunt(&thresholds(), &Host::default())
+        .await
+        .expect("the hunt runs")
 }
 
 pub fn found<'a>(report: &'a Report, rule: &str, object: &str) -> Option<&'a Finding> {
