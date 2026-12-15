@@ -407,6 +407,24 @@ monitoring: read-only, one query at a time.
 | `schema.fk_unindexed` | **advice**: a foreign key no index leads with; medium from a 100 MiB referencing table, low from 1 MiB |
 | `schema.index_duplicate` | the same index twice: medium from 1 GiB, else low |
 | `schema.index_redundant` | **advice**: a plain btree whose columns lead another's: low |
+| `security.definer_search_path` | a `SECURITY DEFINER` function with no `search_path` of its own: high |
+| `security.public_create` | a schema where `PUBLIC` can `CREATE`: high |
+| `security.privileged_login` | a login role with `SUPERUSER` or `BYPASSRLS`: high |
+| `security.public_grants` | objects granted to `PUBLIC`, one finding a schema: high if any grant writes, else medium. Evidence counts each privilege, names every object, and says whether `PUBLIC` can use the schema |
+
+Coverage limits, on purpose, not a claim that what they leave out is
+safe:
+- `security.privileged_login` skips the role the cluster was created with
+  (oid 10: `postgres`, or `rdsadmin` on RDS). It only sees attributes on
+  the role itself; reaching one through membership and `SET ROLE` isn't
+  checked yet.
+- `security.public_grants` skips an extension's objects: their grants are
+  the extension's design (`pg_stat_statements` grants `SELECT` to
+  `PUBLIC`). An extension's `SECURITY DEFINER` functions are reported,
+  naming the extension.
+- `security.definer_search_path` checks that a function has a
+  `search_path`, not that it's safe (a writable schema on it, `pg_temp`
+  ahead of `pg_catalog`).
 
 Index, table and sequence checks look at the database the remote connects
 to. A check that needs a privilege the role lacks says what it couldn't

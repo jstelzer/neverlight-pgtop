@@ -12,6 +12,7 @@ mod flaky;
 mod health;
 mod hunt;
 mod hunt_schema;
+mod hunt_security;
 mod pooler;
 mod queries;
 mod reconnect;

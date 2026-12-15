@@ -286,3 +286,98 @@ SELECT
 FROM o
 LEFT JOIN pg_stat_all_tables s ON s.relid = o.oid
 ORDER BY o.table_name;
+
+-- SECURITY DEFINER functions with no search_path of their own: they run
+-- with their owner's privileges under the caller's search_path, so an
+-- object the caller puts earlier on it runs as the owner. An extension's
+-- are reported too, naming it: the fix is its maintainer's, the risk is
+-- the server's. A NULL proacl is the default: EXECUTE for PUBLIC.
+--! hunt_definer_functions
+SELECT
+    (n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')')
+        AS function_name,
+    pg_get_userbyid(p.proowner)::text AS owner,
+    COALESCE((SELECT r.rolsuper FROM pg_roles r WHERE r.oid = p.proowner), false)
+        AS owner_superuser,
+    (p.proacl IS NULL
+     OR EXISTS (SELECT 1 FROM aclexplode(p.proacl) a
+                WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE')) AS public_execute,
+    COALESCE((SELECT e.extname::text FROM pg_depend d
+              JOIN pg_extension e ON e.oid = d.refobjid
+              WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid
+                AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e'), '')
+        AS extension
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prosecdef
+  AND NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) c WHERE c LIKE 'search_path=%')
+  AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+ORDER BY function_name;
+
+-- Schemas where PUBLIC, every role, can create objects: one put there can
+-- capture a name another role's search_path resolves.
+--! hunt_public_create
+SELECT
+    n.nspname::text AS schema_name,
+    pg_get_userbyid(n.nspowner)::text AS owner
+FROM pg_namespace n
+WHERE EXISTS (SELECT 1 FROM aclexplode(n.nspacl) a
+              WHERE a.grantee = 0 AND a.privilege_type = 'CREATE')
+ORDER BY schema_name;
+
+-- Roles that can log in with SUPERUSER or BYPASSRLS, other than the one
+-- the cluster was created with (oid 10).
+--! hunt_privileged_logins
+SELECT
+    r.rolname::text AS role_name,
+    r.rolsuper AS superuser,
+    r.rolbypassrls AS bypass_rls,
+    r.rolname = current_user AS is_current
+FROM pg_roles r
+WHERE r.rolcanlogin
+  AND (r.rolsuper OR r.rolbypassrls)
+  AND r.oid <> 10
+ORDER BY role_name;
+
+-- Tables, views and sequences granted to PUBLIC, a schema at a time:
+-- whether any grant changes data or holds locks (anything but SELECT and
+-- REFERENCES), every object named, and each privilege counted. A
+-- grant reaches PUBLIC only if PUBLIC can also use the schema: whether it
+-- can is reported, not assumed. An extension's objects are left out: its
+-- grants are its design (pg_stat_statements grants SELECT to PUBLIC).
+--! hunt_public_grants
+WITH g AS (
+    SELECT
+        n.nspname::text AS schema_name,
+        c.relname::text AS object_name,
+        a.privilege_type::text AS privilege
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    CROSS JOIN LATERAL aclexplode(c.relacl) a
+    WHERE a.grantee = 0
+      AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND n.nspname !~ '^pg_toast'
+      AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                      WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
+                        AND d.deptype = 'e')
+),
+counted AS (
+    SELECT schema_name, privilege, count(*) AS objects
+    FROM g
+    GROUP BY schema_name, privilege
+)
+SELECT
+    g.schema_name,
+    bool_or(g.privilege NOT IN ('SELECT', 'REFERENCES')) AS writes,
+    (SELECT string_agg(k.privilege || '=' || k.objects, ', ' ORDER BY k.privilege)
+     FROM counted k
+     WHERE k.schema_name = g.schema_name) AS by_privilege,
+    count(DISTINCT g.object_name)::bigint AS objects,
+    string_agg(DISTINCT g.object_name, ', ' ORDER BY g.object_name) AS object_names,
+    EXISTS (SELECT 1 FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a
+            WHERE n.nspname = g.schema_name AND a.grantee = 0
+              AND a.privilege_type = 'USAGE') AS public_schema_usage
+FROM g
+GROUP BY g.schema_name
+ORDER BY g.schema_name;
