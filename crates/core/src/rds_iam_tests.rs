@@ -31,7 +31,9 @@ fn target(host: &str, user: &str) -> Target {
 }
 
 /// Made once with aws-sdk-rds 1.169.0's AuthTokenGenerator, same keys,
-/// target and time: the signer must match it exactly.
+/// target and time: the signer must match it exactly. The user is the one
+/// it was made for (pgtop_monitor, from before the project's rename): the
+/// signature covers it, so it stays as the SDK signed it.
 #[test]
 fn tokens_match_aws_sdk_rds() {
     let proxy = target(

@@ -1,4 +1,4 @@
-//! Whether pgtop may try to connect now (#66, `specs/Reconnect.tla`): a
+//! Whether neverlight-pgtop may try to connect now (#66, `specs/Reconnect.tla`): a
 //! pure state machine, like the scheduler, with no clock and no I/O. The
 //! pool's manager (`connect.rs`) asks it before every connect and tells it
 //! how each one went.
@@ -9,7 +9,7 @@
 //! out; then one goes through, the probe. The backoff doubles from
 //! `BASE` to `CAP` with each failure and starts again only once a connect
 //! succeeds. The manager makes one attempt at a time, so a server coming
-//! back sees one connect from pgtop, not one per pane.
+//! back sees one connect from neverlight-pgtop, not one per pane.
 
 use std::fmt;
 use std::time::{Duration, Instant};
@@ -177,7 +177,8 @@ impl Link {
 
 /// A number in [0, 1) for the backoff's jitter, different each call: from
 /// the standard library's per-process random hash keys and the clock, so
-/// two pgtops started together don't retry in step. Not cryptographic.
+/// two neverlight-pgtop processes started together don't retry in step.
+/// Not cryptographic.
 pub fn jitter() -> f64 {
     use std::hash::{BuildHasher, Hasher};
     let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();

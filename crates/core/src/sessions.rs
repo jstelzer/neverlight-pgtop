@@ -3,7 +3,7 @@
 //! queries as `<insufficient privilege>` and nulls their state, times and
 //! wait events; `pg_stat_progress_*` and `pg_stat_statements` hide them too.
 //! The panes built on those views then look nearly empty, which reads as an
-//! idle server. pgtop says so instead.
+//! idle server. neverlight-pgtop says so instead.
 
 /// Whether this role reads other sessions in full.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

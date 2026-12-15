@@ -2215,6 +2215,59 @@ dependencies = [
 ]
 
 [[package]]
+name = "neverlight-pgtop"
+version = "0.0.1"
+dependencies = [
+ "clap",
+ "clap_complete",
+ "crossterm",
+ "neverlight-pgtop-core",
+ "neverlight-pgtop-queries",
+ "ratatui",
+ "rpassword",
+ "rust_decimal",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "neverlight-pgtop-core"
+version = "0.0.1"
+dependencies = [
+ "apple-native-keyring-store",
+ "aws-config",
+ "aws-credential-types",
+ "aws-sigv4",
+ "deadpool",
+ "dirs",
+ "keyring-core",
+ "neverlight-pgtop-queries",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-postgres",
+ "tokio-postgres-rustls",
+ "url",
+ "zbus-secret-service-keyring-store",
+]
+
+[[package]]
+name = "neverlight-pgtop-queries"
+version = "0.0.1"
+dependencies = [
+ "deadpool-postgres",
+ "futures",
+ "postgres",
+ "postgres-protocol",
+ "postgres-types",
+ "rust_decimal",
+ "tokio-postgres",
+]
+
+[[package]]
 name = "nix"
 version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2542,59 +2595,6 @@ checksum = "9ac6154fd4418b8f0b82532c59c26f303f9ca59a64c883e8ce3971fd82733439"
 dependencies = [
  "psm",
  "stacker",
-]
-
-[[package]]
-name = "pgtop"
-version = "0.0.1"
-dependencies = [
- "clap",
- "clap_complete",
- "crossterm",
- "pgtop-core",
- "pgtop-queries",
- "ratatui",
- "rpassword",
- "rust_decimal",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "pgtop-core"
-version = "0.0.1"
-dependencies = [
- "apple-native-keyring-store",
- "aws-config",
- "aws-credential-types",
- "aws-sigv4",
- "deadpool",
- "dirs",
- "keyring-core",
- "pgtop-queries",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-postgres",
- "tokio-postgres-rustls",
- "url",
- "zbus-secret-service-keyring-store",
-]
-
-[[package]]
-name = "pgtop-queries"
-version = "0.0.1"
-dependencies = [
- "deadpool-postgres",
- "futures",
- "postgres",
- "postgres-protocol",
- "postgres-types",
- "rust_decimal",
- "tokio-postgres",
 ]
 
 [[package]]

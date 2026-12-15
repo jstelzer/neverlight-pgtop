@@ -14,8 +14,8 @@ use crate::config::{LimitsVia, SessionLimits};
 use crate::credentials::{CredentialError, Password};
 use crate::link::{Link, Refused};
 use deadpool::managed::{Manager, Metrics, RecycleError, RecycleResult};
-use pgtop_queries::deadpool_postgres::ClientWrapper;
-use pgtop_queries::queries::session::SessionGuards;
+use neverlight_pgtop_queries::deadpool_postgres::ClientWrapper;
+use neverlight_pgtop_queries::queries::session::SessionGuards;
 use std::fmt;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -45,7 +45,7 @@ pub fn session_sets(limits: &SessionLimits) -> String {
 
 /// Whether a failed connect is the server refusing startup options rather
 /// than anything else (a password, TLS, a missing database), which must
-/// not make pgtop try another way. RDS Proxy says "Feature not supported:
+/// not make neverlight-pgtop try another way. RDS Proxy says "Feature not supported:
 /// ... command-line options"; pgbouncer "unsupported startup parameter in
 /// options". The message matters: pgbouncer reports a wrong password with
 /// the same SQLSTATE (08P01).
@@ -114,10 +114,10 @@ pub fn missing_limits(guards: &SessionGuards, limits: &SessionLimits) -> Vec<&'s
     missing
 }
 
-/// What pgtop says when a server doesn't hold a session to its limits.
+/// What neverlight-pgtop says when a server doesn't hold a session to its limits.
 pub fn limits_not_applied(missing: &[&str]) -> String {
     format!(
-        "the server didn't apply pgtop's session limits ({}); \
+        "the server didn't apply neverlight-pgtop's session limits ({}); \
          is a connection pooler dropping startup options?",
         missing.join(", ")
     )
@@ -166,7 +166,7 @@ impl LimitedConnect {
     /// Whether `client`'s session holds the limits: read-only and every
     /// configured timeout in force, however they got there.
     async fn verify(&self, client: &Client) -> Result<(), ConnectError> {
-        let guards = pgtop_queries::queries::session::session_guards()
+        let guards = neverlight_pgtop_queries::queries::session::session_guards()
             .bind(client)
             .all()
             .await
@@ -213,7 +213,7 @@ pub enum ConnectError {
     Credentials(CredentialError),
     /// The server (or TLS, or the network) refused it.
     Postgres(Error),
-    /// Connected, but the session doesn't hold pgtop's limits: closed, never
+    /// Connected, but the session doesn't hold neverlight-pgtop's limits: closed, never
     /// used.
     Limits(String),
     /// The link is down and backing off: nothing was sent.

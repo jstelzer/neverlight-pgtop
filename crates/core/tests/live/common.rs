@@ -1,9 +1,11 @@
-//! Connecting to the server under test, as pgtop does and as a plain
+//! Connecting to the server under test, as neverlight-pgtop does and as a plain
 //! superuser session for setting up conditions.
 
-use pgtop_core::config::{RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig};
-use pgtop_core::credentials::Password;
-use pgtop_core::db::DbClient;
+use neverlight_pgtop_core::config::{
+    RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig,
+};
+use neverlight_pgtop_core::credentials::Password;
+use neverlight_pgtop_core::db::DbClient;
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio_postgres::error::SqlState;
@@ -19,13 +21,13 @@ pub fn remote(host: &str, tls: TlsConfig, limits: SessionLimits) -> RemoteConfig
     RemoteConfig {
         name: "live".to_string(),
         host: host.to_string(),
-        port: env("PGTOP_LIVE_PORT").parse().expect(NEEDS_DB),
+        port: env("NEVERLIGHT_PGTOP_LIVE_PORT").parse().expect(NEEDS_DB),
         user: "postgres".to_string(),
         database: "postgres".to_string(),
         tls,
         limits,
-        limits_via: pgtop_core::config::LimitsVia::default(),
-        auth: pgtop_core::config::Auth::default(),
+        limits_via: neverlight_pgtop_core::config::LimitsVia::default(),
+        auth: neverlight_pgtop_core::config::Auth::default(),
         timing: TimingConfig::default(),
         layout: None,
     }
@@ -41,20 +43,24 @@ pub fn mode(mode: SslMode) -> TlsConfig {
 pub fn test_ca() -> TlsConfig {
     TlsConfig {
         mode: SslMode::VerifyFull,
-        root_cert: Some(PathBuf::from(env("PGTOP_LIVE_CA"))),
+        root_cert: Some(PathBuf::from(env("NEVERLIGHT_PGTOP_LIVE_CA"))),
     }
 }
 
 pub fn client(remote: &RemoteConfig) -> DbClient {
-    DbClient::new(remote, Password::Fixed(env("PGTOP_LIVE_PASSWORD"))).expect("pool")
+    DbClient::new(
+        remote,
+        Password::Fixed(env("NEVERLIGHT_PGTOP_LIVE_PASSWORD")),
+    )
+    .expect("pool")
 }
 
 pub fn sql_state(e: &tokio_postgres::Error) -> Option<&SqlState> {
     e.as_db_error().map(|db| db.code())
 }
 
-/// pgtop's view of the server: a pooled client with the default limits.
-pub fn pgtop() -> DbClient {
+/// neverlight-pgtop's view of the server: a pooled client with the default limits.
+pub fn neverlight_pgtop() -> DbClient {
     client(&remote(
         "localhost",
         mode(SslMode::Prefer),
@@ -62,10 +68,10 @@ pub fn pgtop() -> DbClient {
     ))
 }
 
-/// A plain session with no pgtop limits, for creating conditions: writes,
+/// A plain session with no neverlight-pgtop limits, for creating conditions: writes,
 /// locks held as long as the test needs, VACUUM, PREPARE TRANSACTION.
 pub async fn setup_session() -> tokio_postgres::Client {
-    session_named("pgtop-test-setup").await
+    session_named("neverlight-pgtop-test-setup").await
 }
 
 /// A plain session like `setup_session`'s, under `application_name`.
@@ -73,8 +79,8 @@ pub async fn session_named(application_name: &str) -> tokio_postgres::Client {
     let config = format!(
         "host=localhost port={} user=postgres password={} dbname=postgres sslmode=disable \
          application_name={application_name}",
-        env("PGTOP_LIVE_PORT"),
-        env("PGTOP_LIVE_PASSWORD"),
+        env("NEVERLIGHT_PGTOP_LIVE_PORT"),
+        env("NEVERLIGHT_PGTOP_LIVE_PASSWORD"),
     );
     let (client, connection) = tokio_postgres::connect(&config, tokio_postgres::NoTls)
         .await

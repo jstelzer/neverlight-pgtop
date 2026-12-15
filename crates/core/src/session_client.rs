@@ -3,8 +3,8 @@
 //! own pool, and everything else straight to the connection.
 
 use crate::cancel::Session;
-use pgtop_queries::client::GenericClient;
-use pgtop_queries::deadpool_postgres::ClientWrapper;
+use neverlight_pgtop_queries::client::GenericClient;
+use neverlight_pgtop_queries::deadpool_postgres::ClientWrapper;
 use tokio_postgres::types::{BorrowToSql, ToSql};
 use tokio_postgres::{Client, Error, Row, RowStream, Statement, ToStatement};
 

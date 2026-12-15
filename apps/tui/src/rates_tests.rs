@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::App;
 use crate::render_tests::{app_with, remote};
-use pgtop_core::top_bar::TopBarSample;
+use neverlight_pgtop_core::top_bar::TopBarSample;
 use std::time::Duration;
 
 #[test]
@@ -114,7 +114,7 @@ fn rates_read_well() {
 }
 
 pub(crate) fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> TopBarSample {
-    let info = pgtop_core::db::TopBarInfo {
+    let info = neverlight_pgtop_core::db::TopBarInfo {
         pg_version: "PostgreSQL 18.1".to_string(),
         cache_hit_ratio: 99.into(),
         active_connections: 3,
@@ -132,7 +132,7 @@ pub(crate) fn top_bar(epoch: i64, xacts: i64, tuples: i64, wal: i64) -> TopBarSa
         info,
         wal_bytes: Some(wal),
         aurora: false,
-        sessions: pgtop_core::sessions::Sessions::All,
+        sessions: neverlight_pgtop_core::sessions::Sessions::All,
     }
 }
 

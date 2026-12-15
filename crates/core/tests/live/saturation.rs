@@ -4,12 +4,12 @@
 //! standby whose replay is held back.
 
 use crate::common::*;
-use pgtop_core::config::{SessionLimits, SslMode};
-use pgtop_core::db::{DbClient, STATEMENTS_NOT_INSTALLED};
+use neverlight_pgtop_core::config::{SessionLimits, SslMode};
+use neverlight_pgtop_core::db::{DbClient, STATEMENTS_NOT_INSTALLED};
 use tokio_postgres::Client;
 
-/// pgtop's client on another database of the test server.
-fn pgtop_on(database: &str) -> DbClient {
+/// neverlight-pgtop's client on another database of the test server.
+fn neverlight_pgtop_on(database: &str) -> DbClient {
     let mut remote = remote("localhost", mode(SslMode::Prefer), SessionLimits::default());
     remote.database = database.to_owned();
     client(&remote)
@@ -27,9 +27,9 @@ async fn headroom(db: &DbClient) -> i64 {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn connection_headroom_counts_a_herd_of_sessions() {
     const HERD: usize = 8;
-    let app = unique("pgtop_herd");
-    let db = pgtop();
-    // Earlier tests' sessions are gone by now; pgtop's one stays open.
+    let app = unique("neverlight_pgtop_herd");
+    let db = neverlight_pgtop();
+    // Earlier tests' sessions are gone by now; neverlight-pgtop's one stays open.
     settle().await;
     let before = headroom(&db).await;
     let mut herd: Vec<Client> = Vec::new();
@@ -60,7 +60,7 @@ async fn connection_headroom_counts_a_herd_of_sessions() {
 async fn top_statements_puts_a_slow_statement_first() {
     let setup = setup_session().await;
     // The alias survives pg_stat_statements' normalization; constants don't.
-    let marker = unique("pgtop_slow");
+    let marker = unique("neverlight_pgtop_slow");
     setup
         .batch_execute("SELECT pg_stat_statements_reset()")
         .await
@@ -72,7 +72,10 @@ async fn top_statements_puts_a_slow_statement_first() {
             .expect("slow statement");
     }
 
-    let rows = pgtop().top_statements().await.expect("top_statements");
+    let rows = neverlight_pgtop()
+        .top_statements()
+        .await
+        .expect("top_statements");
     let Some(first) = rows.first() else {
         panic!("no statements listed");
     };
@@ -86,13 +89,13 @@ async fn top_statements_puts_a_slow_statement_first() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn top_statements_says_when_the_extension_is_missing() {
     let setup = setup_session().await;
-    let database = unique("pgtop_nopss");
+    let database = unique("neverlight_pgtop_nopss");
     setup
         .batch_execute(&format!("CREATE DATABASE {database}"))
         .await
         .expect("create database");
 
-    let result = pgtop_on(&database).top_statements().await;
+    let result = neverlight_pgtop_on(&database).top_statements().await;
     setup
         .batch_execute(&format!("DROP DATABASE {database} WITH (FORCE)"))
         .await
@@ -108,9 +111,9 @@ async fn top_statements_says_when_the_extension_is_missing() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn replication_lag_shows_a_standby_behind_on_replay() {
-    let standby = env("PGTOP_LIVE_STANDBY");
+    let standby = env("NEVERLIGHT_PGTOP_LIVE_STANDBY");
     let setup = setup_session().await;
-    let table = unique("pgtop_lag");
+    let table = unique("neverlight_pgtop_lag");
     // A commit the standby receives but, held back an hour, won't replay.
     setup
         .batch_execute(&format!(
@@ -119,7 +122,7 @@ async fn replication_lag_shows_a_standby_behind_on_replay() {
         .await
         .expect("write WAL");
 
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let row = eventually("the standby behind on replay", || async {
         let rows = db.replication_lag().await.expect("replication_lag");
         rows.into_iter()
@@ -134,13 +137,13 @@ async fn replication_lag_shows_a_standby_behind_on_replay() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn wal_archiver_reports_a_failing_archive_command() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let before = db.wal_archiver().await.expect("wal_archiver");
     let Some(before) = before.first().map(|r| r.failed_count) else {
         panic!("pg_stat_archiver has no row");
     };
     let setup = setup_session().await;
-    let table = unique("pgtop_archive");
+    let table = unique("neverlight_pgtop_archive");
     setup
         .batch_execute(&format!(
             "CREATE TABLE {table} (id int); DROP TABLE {table}; SELECT pg_switch_wal()"
@@ -170,9 +173,9 @@ async fn deadlocks(db: &DbClient) -> i64 {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn database_counters_count_a_deadlock() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let before = deadlocks(&db).await;
-    let table = unique("pgtop_deadlock");
+    let table = unique("neverlight_pgtop_deadlock");
     let one = setup_session().await;
     let two = setup_session().await;
     one.batch_execute(&format!(
@@ -212,7 +215,7 @@ async fn database_counters_count_a_deadlock() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn maintenance_progress_shows_an_index_build_waiting_for_writers() {
     let writer = setup_session().await;
-    let table = unique("pgtop_progress");
+    let table = unique("neverlight_pgtop_progress");
     writer
         .batch_execute(&format!("CREATE TABLE {table} (id int)"))
         .await
@@ -224,7 +227,7 @@ async fn maintenance_progress_shows_an_index_build_waiting_for_writers() {
         .expect("open a write");
     let (build_pid, build) = blocked(format!("CREATE INDEX CONCURRENTLY ON {table} (id)")).await;
 
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let row = eventually("the index build", || async {
         let rows = db
             .maintenance_progress()
@@ -256,12 +259,14 @@ async fn maintenance_progress_shows_an_index_build_waiting_for_writers() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn top_bar_counters_move_with_writes() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let before = db.top_bar_sample().await.expect("top bar");
     assert!(!before.aurora, "stock Postgres");
-    let wal = |sample: &pgtop_core::top_bar::TopBarSample| sample.wal_bytes.expect("a WAL counter");
+    let wal = |sample: &neverlight_pgtop_core::top_bar::TopBarSample| {
+        sample.wal_bytes.expect("a WAL counter")
+    };
     let writer = setup_session().await;
-    let table = unique("pgtop_rates");
+    let table = unique("neverlight_pgtop_rates");
     writer
         .batch_execute(&format!(
             "CREATE TABLE {table} (n int); \
@@ -303,7 +308,7 @@ async fn on_aurora_the_top_bar_skips_wal() {
         )
         .await
         .expect("fake aurora_version()");
-    let sample = pgtop().top_bar_sample().await;
+    let sample = neverlight_pgtop().top_bar_sample().await;
     admin
         .batch_execute("DROP FUNCTION public.aurora_version()")
         .await

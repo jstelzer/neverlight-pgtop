@@ -1,7 +1,7 @@
 //! A TCP proxy in front of the live server that a test can take away and
 //! bring back (#66), since the shared server can't be stopped under the
 //! other tests. It counts the connects it sees, and how many it holds at
-//! once, so a test can see pgtop's attempts while the server's away.
+//! once, so a test can see neverlight-pgtop's attempts while the server's away.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -18,7 +18,7 @@ pub enum Mode {
     /// server that's slow to refuse would.
     Down,
     /// Forward, but drop `options` from the startup packet: a pooler that
-    /// loses pgtop's limits. Needs `sslmode=disable` (the packet in the
+    /// loses neverlight-pgtop's limits. Needs `sslmode=disable` (the packet in the
     /// clear).
     StripOptions,
     /// Take the connection and never answer.

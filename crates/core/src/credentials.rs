@@ -15,7 +15,7 @@ use std::process::Stdio;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-const KEYRING_SERVICE: &str = "pgtop";
+const KEYRING_SERVICE: &str = "neverlight-pgtop";
 
 /// The platform's credential store, set as keyring-core's default once:
 /// Keychain on macOS, the Secret Service elsewhere on unix.
@@ -36,7 +36,7 @@ fn entry(rcfg: &RemoteConfig) -> io::Result<Entry> {
     if let Err(e) = &*STORE {
         return Err(io::Error::other(format!("no credential store: {e}")));
     }
-    Entry::new(KEYRING_SERVICE, &format!("pgtop:{}", rcfg.name)).map_err(keyring_error)
+    Entry::new(KEYRING_SERVICE, &format!("neverlight-pgtop:{}", rcfg.name)).map_err(keyring_error)
 }
 
 /// The remote's password: PGPASSWORD if set, else the keyring's, else

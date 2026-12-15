@@ -2,7 +2,7 @@
 //! what will cause its next incident. Each check runs one query through the
 //! pool, under the same session limits as monitoring, one at a time; its
 //! rule (`rules.rs`, pure) turns the rows into findings. Every finding
-//! carries its evidence, the risk and a remediation, as text: pgtop never
+//! carries its evidence, the risk and a remediation, as text: neverlight-pgtop never
 //! applies one, and its sessions are read-only anyway.
 //!
 //! A check that needs a privilege the role lacks says so (`not_checked`,

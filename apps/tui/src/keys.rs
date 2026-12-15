@@ -1,6 +1,6 @@
 //! Layout mode's keys (#38): one plain key enters it, plain keys act until
 //! Esc. Emacs-flavored defaults (C-x 2, C-x 3, C-x 0, C-x 1, C-x o, C-x ^,
-//! C-x }), without the prefix: Ctrl keys belong to the editor pgtop may run
+//! C-x }), without the prefix: Ctrl keys belong to the editor neverlight-pgtop may run
 //! inside. Each can be rebound in the config's `layout_keys`.
 
 use std::collections::BTreeMap;

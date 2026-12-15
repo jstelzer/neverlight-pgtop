@@ -70,7 +70,7 @@ jobs:
       # against the pinned Postgres image (Docker is on the runner).
       - run: just check-queries
 
-  # The guarantees pgtop makes to a live server (read-only session, timeouts,
+  # The guarantees neverlight-pgtop makes to a live server (read-only session, timeouts,
   # pool cap, sslmode semantics), against each supported Postgres.
   live:
     name: just test-live (${{ matrix.pg }})
@@ -98,7 +98,7 @@ jobs:
 
       - run: just test-live ${{ matrix.pg }}
 
-  # TLA+ models of pgtop's consequential state machines (specs/), checked
+  # TLA+ models of neverlight-pgtop's consequential state machines (specs/), checked
   # over every behaviour by TLC.
   specs:
     name: just check-specs
@@ -138,7 +138,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - run: cargo build --release --locked -p pgtop --target x86_64-unknown-linux-musl
+      - run: cargo build --release --locked -p neverlight-pgtop --target x86_64-unknown-linux-musl
 
   # release.yml's arm64 Linux build (Graviton and the like), cross-compiled
   # with zig as it is from a laptop: `just build-linux arm64` also checks

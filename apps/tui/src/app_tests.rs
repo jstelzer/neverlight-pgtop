@@ -6,7 +6,7 @@ use std::time::Instant;
 /// An App showing `json`'s layout.
 fn app_showing(json: &str) -> App<'static> {
     let mut app = app_with(&remote(), "default");
-    let layout = pgtop_core::layout::Layout::from_json(json).expect("valid");
+    let layout = neverlight_pgtop_core::layout::Layout::from_json(json).expect("valid");
     app.layout = resolve(&layout).expect("resolves");
     app.tabs.titles = app.layout.tabs.iter().map(|t| t.title.clone()).collect();
     app.tabs.titles.push("Queries".to_string());

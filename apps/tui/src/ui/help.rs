@@ -8,7 +8,7 @@ pub(super) fn draw_help_modal(f: &mut Frame<'_>) {
 
     let help_text = vec![
         Line::from(vec![Span::styled(
-            "pgtop Help - Multi-Pane Layout",
+            "neverlight-pgtop Help - Multi-Pane Layout",
             Style::default()
                 .fg(Color::Yellow)
                 .add_modifier(Modifier::BOLD),
@@ -81,7 +81,7 @@ pub(super) fn draw_help_modal(f: &mut Frame<'_>) {
                 .add_modifier(Modifier::BOLD),
         )]),
         Line::from("  ?           Show/hide this help"),
-        Line::from("  Q/Esc       Quit pgtop"),
+        Line::from("  Q/Esc       Quit neverlight-pgtop"),
     ];
 
     let para = Paragraph::new(help_text)

@@ -4,7 +4,7 @@
 //! connection's cancel token there.
 
 use crate::connect::{ConnectError, CredentialedManager};
-use pgtop_queries::deadpool_postgres::ClientWrapper;
+use neverlight_pgtop_queries::deadpool_postgres::ClientWrapper;
 
 type Object = deadpool::managed::Object<CredentialedManager>;
 pub(crate) type PoolError = deadpool::managed::PoolError<ConnectError>;
@@ -90,7 +90,7 @@ impl Error for SessionError {
     }
 }
 
-/// Whether `e` means pgtop couldn't reach the server, rather than the
+/// Whether `e` means neverlight-pgtop couldn't reach the server, rather than the
 /// server answering with an error: no connection from the pool (refused
 /// while the link is down, a failed connect, a timeout), or the connection
 /// closing under the query. Frontends keep the last results then (#66).

@@ -1,3 +1,10 @@
+# neverlight-pgtop
+
+A terminal UI for spot-checking the health and performance of live
+Postgres databases, triaging problems as they happen, and hunting for the
+next incident before it does (`neverlight-pgtop hunt`). Not related to
+`pg_top`.
+
 ## Features
 
 ### Multi-Pane Dashboard
@@ -6,6 +13,12 @@
 - **Stats Tab**: High I/O Tables | Checkpoint Stats + I/O by Backend
 - **Health Tab**: Wraparound Risk | Replication Slots + Xmin Horizon Holders
 - **Queries Tab**: Specialized analysis queries (Table Bloat, Blocking Chains, etc.)
+
+### Hunter Mode
+`neverlight-pgtop hunt <remote>` runs every check once and reports what will
+cause the next incident: replication, vacuum and wraparound, configuration,
+schema and security, each finding with its evidence, the risk and a fix.
+Text or JSON, with an exit code for CI. See [Hunter mode](#hunter-mode).
 
 ### Real-Time Summary Bar
 
@@ -23,11 +36,15 @@ postgres@localhost:5432/mydb | PG 18.1 | TPS: 2.50 | RPS: 150.2 | WAL: 1.20 MB/s
 - **Use**: Indicates overall transactional load and write activity
 - **Example**: `TPS: 2.5` = 2.5 transactions/second
 
-**RPS (Rows Per Second)**  
+**RPS (Rows read Per Second)**
 - **Source**: `tup_returned` from `pg_stat_database`
-- **Meaning**: Rows/tuples returned per second from SELECT queries
-- **Use**: Indicates read activity and data retrieval volume
-- **Example**: `RPS: 150.2` = 150 rows/second returned
+- **Meaning**: Live rows fetched by sequential scans plus entries returned
+  by index scans, per second, for every kind of statement. Not rows sent
+  to clients: a scan that filters most of its rows away still counts them
+- **Use**: How much reading the server does. RPS climbing while TPS holds
+  steady usually means a plan started scanning more (a lost index, stale
+  statistics)
+- **Example**: `RPS: 150.2` = 150 rows read per second
 
 **WAL (bytes written to the write-ahead log per second)**
 - **Source**: `wal_bytes` from `pg_stat_wal`
@@ -36,8 +53,11 @@ postgres@localhost:5432/mydb | PG 18.1 | TPS: 2.50 | RPS: 150.2 | WAL: 1.20 MB/s
 
 **Cache Hit Ratio**
 - **Source**: `blks_hit / (blks_hit + blks_read)` from `pg_stat_database`
-- **Meaning**: Percentage of reads served from memory vs disk
-- **Use**: Higher is better (>95% is excellent)
+- **Meaning**: Percentage of block reads found in Postgres's buffer cache
+  (`shared_buffers`). The rest were read through the OS, which may still
+  have them in its page cache: this is not a disk hit rate
+- **Use**: Higher is better (>95% is excellent); a drop means the working
+  set no longer fits in `shared_buffers`
 - **Color**: Green (>95%), Yellow (>85%), Red (<85%)
 
 **Timing Display**
@@ -50,7 +70,11 @@ intervals, and **(timed out)** when its last run was cancelled for taking
 too long; it keeps showing the last rows it had.
 
 A session that isn't encrypted shows a red **PLAINTEXT** after
-`user@host`: anyone on the network path can read it, password included.
+`user@host`: anyone on the network path can read its queries and results,
+and change them. Whether the password crosses it too depends on the
+server's authentication: `scram-sha-256` never sends it, `md5` sends a hash
+that can be cracked offline, and `password`, `ldap`, `radius` and `pam`
+send it as typed.
 It's checked on every refresh, so a `prefer` connection that fell back
 to plaintext shows too.
 
@@ -79,8 +103,8 @@ to plaintext shows too.
 
 ### Layout Mode
 `w` enters layout mode; plain keys act on the current tab until `Esc`
-(Emacs's window keys without the `C-x`; pgtop ignores Ctrl and Alt chords,
-which belong to your editor or terminal):
+(Emacs's window keys without the `C-x`; neverlight-pgtop ignores Ctrl and
+Alt chords, which belong to your editor or terminal):
 
 | Key | Action | Key | Action |
 |-----|--------|-----|--------|
@@ -103,7 +127,7 @@ the config's `layout_keys`, by action name (`enter_layout_mode`,
 ```
 
 An unknown action, a key bound twice, or a tab key (`q Q / s S ? + - = _`)
-to enter layout mode stops pgtop at startup.
+to enter layout mode stops neverlight-pgtop at startup.
 
 ### Mouse
 Off by default: a program that captures the mouse stops the terminal
@@ -123,21 +147,21 @@ saves the result.
   refreshes; `-` until there are two, for a new row, or after a stats reset
 - `?` - Show help
 - `/` - Search within focused pane
-- `Q` / `Esc` - Quit pgtop
+- `Q` / `Esc` - Quit neverlight-pgtop
 
 ## Installation
 
 ```bash
-git clone https://github.com/jstelzer/pgtop.git
-cd pgtop
-cargo build --release --locked -p pgtop
+git clone https://github.com/jstelzer/neverlight-pgtop.git
+cd neverlight-pgtop
+cargo build --release --locked -p neverlight-pgtop
 
-./target/release/pgtop monitor mydb
+./target/release/neverlight-pgtop monitor mydb
 ```
 
 Release binaries (Linux x86_64 glibc and musl, Linux arm64 musl, macOS
 universal) are on the GitHub releases page, with build provenance: `gh
-attestation verify FILE -R jstelzer/pgtop`.
+attestation verify FILE -R jstelzer/neverlight-pgtop`.
 
 For a host too small to build on (a t4g.nano, say), build a static Linux
 binary elsewhere and copy it over; zig and cargo-zigbuild come from mise:
@@ -145,7 +169,7 @@ binary elsewhere and copy it over; zig and cargo-zigbuild come from mise:
 ```bash
 mise install
 just build-linux arm64     # or x86_64
-scp target/aarch64-unknown-linux-musl/release/pgtop host:
+scp target/aarch64-unknown-linux-musl/release/neverlight-pgtop host:
 ```
 
 ### Shell completion
@@ -155,9 +179,9 @@ layouts' names (built in and saved) complete on Tab in bash, zsh and fish.
 Add the line for your shell to its startup file:
 
 ```sh
-source <(COMPLETE=bash pgtop)       # ~/.bashrc
-source <(COMPLETE=zsh pgtop)        # ~/.zshrc
-COMPLETE=fish pgtop | source        # ~/.config/fish/config.fish
+source <(COMPLETE=bash neverlight-pgtop)       # ~/.bashrc
+source <(COMPLETE=zsh neverlight-pgtop)        # ~/.zshrc
+COMPLETE=fish neverlight-pgtop | source        # ~/.config/fish/config.fish
 ```
 
 Names are read from the config on each Tab, so a new remote completes
@@ -168,58 +192,59 @@ keyring or a server.
 
 ### Remote Setup
 ```bash
-# Add a database connection. On first connect pgtop asks for the password
+# Add a database connection. On first connect neverlight-pgtop asks for the password
 # and keeps it in the system keyring; PGPASSWORD, if set, wins.
-pgtop remote add mydb --host db.example.com --port 5432 --user foo --database whatever
+neverlight-pgtop remote add mydb --host db.example.com --port 5432 --user foo --database whatever
 
 # TLS: --sslmode disable | prefer (default) | require | verify-full.
 # Only verify-full checks the server's certificate; --root-cert trusts a
 # CA bundle (an RDS one, say) instead of the OS store.
-pgtop remote add prod --host prod.example.com --sslmode verify-full --root-cert ~/certs/rds.pem
+neverlight-pgtop remote add prod --host prod.example.com --sslmode verify-full --root-cert ~/certs/rds.pem
 
 # Behind RDS Proxy or pgbouncer, which refuse startup options, the default
-# --limits-via auto applies pgtop's limits with SET instead (see below).
-pgtop remote add proxied --host my-proxy.proxy-xyz.us-east-1.rds.amazonaws.com --limits-via auto
+# --limits-via auto applies neverlight-pgtop's limits with SET instead (see below).
+neverlight-pgtop remote add proxied --host my-proxy.proxy-xyz.us-east-1.rds.amazonaws.com --limits-via auto
 
-pgtop remote list
-pgtop remote remove mydb
-pgtop monitor mydb
+neverlight-pgtop remote list
+neverlight-pgtop remote remove mydb
+neverlight-pgtop monitor mydb
 ```
 
-### What pgtop does to the server
+### What neverlight-pgtop does to the server
 
-Every session pgtop opens is read-only, with `statement_timeout` 10 s,
-`lock_timeout` 1 s and `idle_in_transaction_session_timeout` 10 s, shows in
-`pg_stat_activity` as `application_name = pgtop`, and there are at most 4.
-One query runs at a time (`concurrent_queries`, at most the pool's size).
-Panes showing the same query share one run, a query still running is never
-started again, a slow one is refreshed less often, and a pane you leave has
-its query cancelled on the server. pgtop checks the server applied them before it starts, and won't run if it
-didn't (a connection pooler dropping startup options, say). Each remote's
-`limits` in the config file can change them.
+Every session neverlight-pgtop opens is read-only, with `statement_timeout`
+10 s, `lock_timeout` 1 s and `idle_in_transaction_session_timeout` 10 s,
+shows in `pg_stat_activity` as `application_name = neverlight-pgtop`, and
+there are at most 4. One query runs at a time (`concurrent_queries`, at most
+the pool's size). Panes showing the same query share one run, a query still
+running is never started again, a slow one is refreshed less often, and a
+pane you leave has its query cancelled on the server. neverlight-pgtop
+checks the server applied them before it starts, and won't run if it didn't
+(a connection pooler dropping startup options, say). Each remote's `limits`
+in the config file can change them.
 
 The limits go in the connection's startup packet, so they hold from the
 first statement. RDS Proxy and pgbouncer refuse startup options; there
-pgtop applies the same limits with `SET` on each new connection, before
-using it, and the check above still has to pass. `--limits-via` (the
+neverlight-pgtop applies the same limits with `SET` on each new connection,
+before using it, and the check above still has to pass. `--limits-via` (the
 remote's `limits_via`) picks: `auto` (default: the startup packet, or `SET`
 where it's refused), `startup` or `set`. Through RDS Proxy, `SET` pins each
-of pgtop's sessions (at most 4) to one database connection, which is
-expected. For a hard guarantee, connect
-as a role that can't write, such as one granted only `pg_monitor`.
+of neverlight-pgtop's sessions (at most 4) to one database connection, which
+is expected. For a hard guarantee, connect as a role that can't write, such
+as one granted only `pg_monitor`.
 
 ### When the server goes away
 
-pgtop keeps running when the server restarts, fails over, or a proxy
-closes its idle connections, and reconnects by itself:
+neverlight-pgtop keeps running when the server restarts, fails over, or a
+proxy closes its idle connections, and reconnects by itself:
 - each pane keeps its last rows, marked `offline` with their age;
 - the top bar says `reconnecting (attempt n, next in Ns): <why>`.
 
-While the server's away, pgtop makes one connect attempt at a time, and
-none until a backoff runs out. The backoff doubles from 1 s to 30 s, with
-jitter. Every new connection has its limits checked before it's used, so a
-server that comes back without them (behind a pooler that drops startup
-options, say) is refused, and the top bar says so.
+While the server's away, neverlight-pgtop makes one connect attempt at a
+time, and none until a backoff runs out. The backoff doubles from 1 s to 30
+s, with jitter. Every new connection has its limits checked before it's
+used, so a server that comes back without them (behind a pooler that drops
+startup options, say) is refused, and the top bar says so.
 
 ### Passwords and config
 A remote's password comes from its `auth` source (`--auth` on `remote add`),
@@ -229,47 +254,47 @@ never from the config file:
   there.
 - `env`: `PGPASSWORD`, which must be set.
 - `command`: a shell command that prints the password (`--password-command
-  'vault read -field=password secret/db'`), run for each new connection.
-  Its output is never shown or stored; when it fails, pgtop shows its
+  'vault read -field=password secret/db'`), run for each new connection. Its
+  output is never shown or stored; when it fails, neverlight-pgtop shows its
   stderr.
 - `rds-iam`: an RDS IAM auth token, signed with your AWS credentials
-  (`--aws-profile`, else the default chain: SSO, `credential_process`,
-  keys, the environment, an instance role) for the endpoint's region
-  (`--region` to override). Needs `--sslmode verify-full`: the token is a
-  credential, so it only goes to a server whose certificate checks out.
-  RDS Proxy's verifies against the OS trust store; an RDS instance's needs
-  `--root-cert` with the RDS CA bundle.
-  A token is reused for new connections for up to 10 minutes, then signed
-  again. When the AWS credentials run out, the top bar says so: `aws sso
-  login --profile <p>` for an SSO profile (or one whose `source_profile`
-  is), otherwise to refresh that profile's credentials (an MFA role
-  session, a `credential_process`), with the provider's own error.
-  Connections already open keep working, and pgtop picks up the new
-  credentials on its own. `pgtop monitor <remote> --aws-profile <p>` signs with another
-  profile for one run.
+  (`--aws-profile`, else the default chain: SSO, `credential_process`, keys,
+  the environment, an instance role) for the endpoint's region (`--region`
+  to override). Needs `--sslmode verify-full`: the token is a credential, so
+  it only goes to a server whose certificate checks out. RDS Proxy's
+  verifies against the OS trust store; an RDS instance's needs `--root-cert`
+  with the RDS CA bundle. A token is reused for new connections for up to 10
+  minutes, then signed again. When the AWS credentials run out, the top bar
+  says so: `aws sso login --profile <p>` for an SSO profile (or one whose
+  `source_profile` is), otherwise to refresh that profile's credentials (an
+  MFA role session, a `credential_process`), with the provider's own error.
+  Connections already open keep working, and neverlight-pgtop picks up the
+  new credentials on its own. `neverlight-pgtop monitor <remote>
+  --aws-profile <p>` signs with another profile for one run.
 
 ```sh
-pgtop remote add prod --host my-proxy.proxy-abc123.us-east-1.rds.amazonaws.com \
-    --user pgtop_monitor --sslmode verify-full --root-cert ~/certs/rds.pem \
+neverlight-pgtop remote add prod --host my-proxy.proxy-abc123.us-east-1.rds.amazonaws.com \
+    --user neverlight_pgtop_monitor --sslmode verify-full --root-cert ~/certs/rds.pem \
     --auth rds-iam --aws-profile prod-readonly
 ```
 
 The config file is private to you (directory 0700, file 0600):
-- `~/.config/pgtop/config.json` on Linux and macOS (`$XDG_CONFIG_HOME/pgtop/config.json` if that is set)
+- `~/.config/neverlight-pgtop/config.json` on Linux and macOS
+  (`$XDG_CONFIG_HOME/neverlight-pgtop/config.json` if that is set)
 
 ### Layouts
 The tabs below are the built-in `default` layout. `minimal` is one pane,
 Active Connections refreshed every 30 s, for a server already in trouble:
 
 ```sh
-pgtop monitor prod --layout minimal
+neverlight-pgtop monitor prod --layout minimal
 ```
 
 A remote's `"layout": "<name>"` in the config picks one without the flag.
-Your own go in `~/.config/pgtop/layouts/<name>.json` (one named `default`
-replaces the built-in). A tab is a tree of splits; `rows` stacks `first`
-above `second`, `columns` puts it to the left, `ratio` is `first`'s percent;
-a pane names a query by its catalog name and may refresh on its own
+Your own go in `~/.config/neverlight-pgtop/layouts/<name>.json` (one named
+`default` replaces the built-in). A tab is a tree of splits; `rows` stacks
+`first` above `second`, `columns` puts it to the left, `ratio` is `first`'s
+percent; a pane names a query by its catalog name and may refresh on its own
 interval:
 
 ```json
@@ -283,9 +308,9 @@ interval:
 
 Query names are the ones in `apps/tui/layouts/default.json`, or any
 `DbClient` method listed in `apps/tui/src/catalog.rs`. A layout that doesn't
-parse, or names a query that doesn't exist, stops pgtop before it connects,
-with the file and the place in it. The Queries tab always follows the
-layout's tabs.
+parse, or names a query that doesn't exist, stops neverlight-pgtop before it
+connects, with the file and the place in it. The Queries tab always follows
+the layout's tabs.
 
 ## Query Tabs
 
@@ -328,17 +353,17 @@ Specialized analysis queries accessed via modal:
 - **Toast Usage**: TOAST table statistics
 - **Temp File Usage**: Temp files per database: work that spilled past
   `work_mem`. `r` shows the spill per second
-- **Config Check**: PostgreSQL configuration review. Limits pgtop sets on
-  its own session are marked as such, not judged
+- **Config Check**: PostgreSQL configuration review. Limits neverlight-pgtop
+  sets on its own session are marked as such, not judged
 - **Schema by Size**: Database schema size breakdown
-- **Blocking Chains**: who waits on whom, from `pg_blocking_pids()`, including
-  the queue behind waiting DDL
+- **Blocking Chains**: who waits on whom, from `pg_blocking_pids()`,
+  including the queue behind waiting DDL
 - **Largest Tables** / **Largest Indexes**
 - **Prepared Transactions**: two-phase transactions never committed or
   rolled back (they hold locks and the xmin horizon across restarts)
 - **Wait Events**: what active backends are waiting on right now
-- **Connection Headroom**: client connections against `max_connections`
-  less the reserved slots, by state and by top user, application and client
+- **Connection Headroom**: client connections against `max_connections` less
+  the reserved slots, by state and by top user, application and client
 - **Top Statements**: from `pg_stat_statements`, the top five by total time,
   mean time, calls, blocks read and temp blocks written; says so if the
   extension isn't installed or preloaded
@@ -346,8 +371,8 @@ Specialized analysis queries accessed via modal:
   and its write/flush/replay lag
 - **WAL Archiver**: whether `archive_command` is failing, and how many
   segments wait to be archived
-- **Database Counters**: per database, checksum failures, deadlocks, recovery
-  conflicts, killed and fatal sessions, rollback ratio
+- **Database Counters**: per database, checksum failures, deadlocks,
+  recovery conflicts, killed and fatal sessions, rollback ratio
 - **Maintenance Progress**: VACUUM, ANALYZE, CREATE INDEX, CLUSTER, base
   backups and COPY running now, with phase and percent done
 - **Autovacuum Stats**: autovacuum workers running now, with their progress
@@ -364,14 +389,14 @@ Specialized analysis queries accessed via modal:
 
 ## Hunter mode
 
-`pgtop monitor` shows what the server is doing. `pgtop hunt` looks for
-what will cause its next incident: it runs every check once and prints a
-report.
+`neverlight-pgtop monitor` shows what the server is doing. `neverlight-pgtop
+hunt` looks for what will cause its next incident: it runs every check once
+and prints a report.
 
 ```sh
-pgtop hunt prod                    # text, worst first
-pgtop hunt prod --json             # for CI and audits ("schema": 1)
-pgtop hunt prod --fail-on critical # exit 1 only for critical findings
+neverlight-pgtop hunt prod                     # text, worst first
+neverlight-pgtop hunt prod --json              # for CI and audits ("schema": 1)
+neverlight-pgtop hunt prod --fail-on critical  # exit 1 only for critical findings
 ```
 
 Each finding gives:
@@ -379,8 +404,8 @@ Each finding gives:
   **advice** (depends on the workload);
 - the object, the evidence read from the server, the risk, and a fix.
 
-pgtop never applies a fix. Hunts run under the same session limits as
-monitoring: read-only, one query at a time.
+neverlight-pgtop never applies a fix. Hunts run under the same session
+limits as monitoring: read-only, one query at a time.
 
 ```
 [HIGH] Unbounded WAL retention  (replication.slot_unbounded_retention)
@@ -450,26 +475,26 @@ Exit codes:
 ### A monitoring login
 
 ```sql
-CREATE ROLE pgtop_monitor LOGIN;   -- PASSWORD '...' unless it signs in by IAM
-GRANT pg_monitor TO pgtop_monitor;
-GRANT rds_iam TO pgtop_monitor;    -- RDS/Aurora, to sign in with --auth rds-iam
+CREATE ROLE neverlight_pgtop_monitor LOGIN;   -- PASSWORD '...' unless it signs in by IAM
+GRANT pg_monitor TO neverlight_pgtop_monitor;
+GRANT rds_iam TO neverlight_pgtop_monitor;    -- RDS/Aurora, to sign in with --auth rds-iam
 ```
 
 `pg_monitor` includes `pg_read_all_stats`, which is what lets a role see
 other sessions. Without it, `pg_stat_activity` shows their queries as
 `<insufficient privilege>` and nulls their state, times and wait events, and
 `pg_stat_statements` hides other users' query text. The activity panes would
-look nearly empty, as if the server were idle. pgtop checks at each top bar
-sample: the top bar says `limited: no pg_read_all_stats`, and each pane
-built on those views has a line over it with the grant that fixes it. A
-grant made while pgtop runs shows at the next sample.
+look nearly empty, as if the server were idle. neverlight-pgtop checks at
+each top bar sample: the top bar says `limited: no pg_read_all_stats`, and
+each pane built on those views has a line over it with the grant that fixes
+it. A grant made while neverlight-pgtop runs shows at the next sample.
 
 With the grant, the role reads every session's query text, and a query's
 text can hold literal values (an email in a `WHERE` clause). That's what a
 monitoring login is for; weigh it where those values matter.
 
 On RDS, an IAM login also needs an IAM policy allowing `rds-db:connect` on
-`arn:aws:rds-db:<region>:<account>:dbuser:<resource-id>/pgtop_monitor`,
+`arn:aws:rds-db:<region>:<account>:dbuser:<resource-id>/neverlight_pgtop_monitor`,
 where the resource id is the proxy's (`prx-...`) when signing in through
 RDS Proxy, else the cluster's or instance's.
 

@@ -1,8 +1,8 @@
-//! `pgtop hunt <remote>` (#80): every check once, a report as text or JSON,
+//! `neverlight-pgtop hunt <remote>` (#80): every check once, a report as text or JSON,
 //! and an exit code a CI job or a scheduled audit can act on. The checks
-//! and rules are core's (`pgtop_core::hunt`); this prints them.
+//! and rules are core's (`neverlight_pgtop_core::hunt`); this prints them.
 
-use pgtop_core::hunt::{Finding, Kind, Report, Severity, Status, Thresholds};
+use neverlight_pgtop_core::hunt::{Finding, Kind, Report, Severity, Status, Thresholds};
 use std::fmt::Write;
 
 /// The least severity that fails the hunt.
@@ -46,7 +46,7 @@ pub async fn run(remote: &str, options: &Options, aws_profile: Option<&str>) -> 
                 match report.to_json() {
                     Ok(json) => println!("{json}"),
                     Err(e) => {
-                        eprintln!("pgtop hunt: {e}");
+                        eprintln!("neverlight-pgtop hunt: {e}");
                         return INCOMPLETE;
                     }
                 }
@@ -56,7 +56,7 @@ pub async fn run(remote: &str, options: &Options, aws_profile: Option<&str>) -> 
             exit_code(&report, options)
         }
         Err(e) => {
-            eprintln!("pgtop hunt: {}", clean(&e.to_string()));
+            eprintln!("neverlight-pgtop hunt: {}", clean(&e.to_string()));
             INCOMPLETE
         }
     }
@@ -66,15 +66,19 @@ async fn hunt(
     remote: &str,
     aws_profile: Option<&str>,
 ) -> Result<Report, Box<dyn std::error::Error>> {
-    let config =
-        pgtop_core::config::load_config().map_err(|e| format!("failed to load config: {e}"))?;
+    let config = neverlight_pgtop_core::config::load_config()
+        .map_err(|e| format!("failed to load config: {e}"))?;
     let Some(rcfg) = config.remotes.iter().find(|r| r.name == remote) else {
         return Err(format!("remote '{remote}' not found in config").into());
     };
     let (db, _) = crate::connect(rcfg, aws_profile).await?;
-    db.hunt(&Thresholds::default())
-        .await
-        .map_err(|e| format!("{remote}: {}", pgtop_core::db::describe(e.as_ref())).into())
+    db.hunt(&Thresholds::default()).await.map_err(|e| {
+        format!(
+            "{remote}: {}",
+            neverlight_pgtop_core::db::describe(e.as_ref())
+        )
+        .into()
+    })
 }
 
 pub fn exit_code(report: &Report, options: &Options) -> i32 {
@@ -114,7 +118,7 @@ pub fn text(report: &Report) -> String {
     let aurora = if report.aurora { ", Aurora" } else { "" };
     let _ = writeln!(
         out,
-        "pgtop hunt: database {} on PostgreSQL {} ({role}{aurora})\n",
+        "neverlight-pgtop hunt: database {} on PostgreSQL {} ({role}{aurora})\n",
         clean(&report.database),
         clean(&report.server_version)
     );

@@ -208,9 +208,9 @@ SELECT
   END::text, '') AS section,
   COALESCE(
   CASE
-    -- pgtop sets these for its own session at connect: what this session
+    -- neverlight-pgtop sets these for its own session at connect: what this session
     -- shows isn't the server's, so nothing is judged from it
-    WHEN source = 'client' THEN 'Set by pgtop for its own session: not the server''s value'
+    WHEN source = 'client' THEN 'Set by neverlight-pgtop for its own session: not the server''s value'
     WHEN name = 'autovacuum' AND setting = 'off' THEN 'Autovacuum disabled'
     WHEN name = 'statement_timeout' AND setting = '0' THEN 'No statement timeout'
     WHEN name = 'idle_in_transaction_session_timeout' AND setting = '0' THEN 'No idle-in-tx timeout'

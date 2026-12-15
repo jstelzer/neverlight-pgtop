@@ -97,7 +97,7 @@ enum Route {
 }
 
 /// Where a key goes. Ctrl and Alt chords are the editor's or the
-/// terminal's, never pgtop's: dropping the modifier would turn C-w into w
+/// terminal's, never neverlight-pgtop's: dropping the modifier would turn C-w into w
 /// and C-h into h. The arrows switch tabs only outside layout mode, whose
 /// prompts and lists have keys of their own.
 fn route(key: KeyEvent, normal_mode: bool) -> Route {
@@ -123,7 +123,7 @@ mod tests {
     }
 
     #[test]
-    fn ctrl_and_alt_chords_are_not_pgtops() {
+    fn ctrl_and_alt_chords_are_not_ours() {
         for modifiers in [KeyModifiers::CONTROL, KeyModifiers::ALT] {
             for c in ['w', 'h', 'q', 'Q'] {
                 assert_eq!(route(key(KeyCode::Char(c), modifiers), true), Route::Ignore);

@@ -1,15 +1,15 @@
-//! The layout the TUI shows (`pgtop_core::layout`), with each pane's query
+//! The layout the TUI shows (`neverlight_pgtop_core::layout`), with each pane's query
 //! resolved against the catalog. Built-in layouts are JSON files compiled
 //! in (`apps/tui/layouts/`), checked the same way as saved ones; a saved
 //! layout with a built-in's name replaces it.
 
 use crate::query_system::PredefinedQuery;
-use pgtop_core::layout::{self as saved, Node};
-use pgtop_core::layout_edit::Side;
+use neverlight_pgtop_core::layout::{self as saved, Node};
+use neverlight_pgtop_core::layout_edit::Side;
 use ratatui::layout::{Constraint, Direction, Layout as Split, Rect};
 use std::path::Path;
 
-/// The built-in layouts: `default` is the tabs pgtop always had;
+/// The built-in layouts: `default` is the tabs neverlight-pgtop always had;
 /// `minimal`, one pane on a long interval, for a server already in trouble.
 pub const BUILT_IN: &[(&str, &str)] = &[
     ("default", include_str!("../layouts/default.json")),

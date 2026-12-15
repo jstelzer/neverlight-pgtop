@@ -1,10 +1,10 @@
 //! Per-second rates for panes whose queries return cumulative counters
 //! (#31): `r` flips the focused pane between the totals and their rates
-//! between the last two snapshots (`pgtop_core::rates`). Which columns are
+//! between the last two snapshots (`neverlight_pgtop_core::rates`). Which columns are
 //! counters, and which identify a row, is declared here per query.
 
 use crate::query_system::{PredefinedQuery, QueryResult};
-use pgtop_core::rates::{Sample, per_second};
+use neverlight_pgtop_core::rates::{Sample, per_second};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 

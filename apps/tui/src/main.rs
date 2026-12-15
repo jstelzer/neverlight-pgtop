@@ -17,7 +17,7 @@ mod state;
 mod ui;
 use clap::{CommandFactory, Parser};
 use clap_complete::engine::ArgValueCandidates;
-use pgtop_core::config::{
+use neverlight_pgtop_core::config::{
     Auth, AuthFlags, LimitsVia, RemoteConfig, SessionLimits, SslMode, TimingConfig, TlsConfig,
     add_remote, list_remotes, remove_remote,
 };
@@ -26,20 +26,26 @@ use std::path::PathBuf;
 
 /// The remote's pool, connected once: a bad password or TLS failure shows
 /// here, and so does a server (or pooler) that didn't apply the session
-/// limits, in which case pgtop doesn't run.
+/// limits, in which case neverlight-pgtop doesn't run.
 pub async fn connect(
     rcfg: &RemoteConfig,
     aws_profile: Option<&str>,
-) -> Result<(pgtop_core::db::DbClient, pgtop_core::db::SessionGuards), Box<dyn Error>> {
+) -> Result<
+    (
+        neverlight_pgtop_core::db::DbClient,
+        neverlight_pgtop_core::db::SessionGuards,
+    ),
+    Box<dyn Error>,
+> {
     let password = password::source(rcfg, aws_profile)
         .await
         .map_err(|e| format!("failed to get password: {e}"))?;
-    let dbclient = pgtop_core::db::DbClient::new(rcfg, password)
+    let dbclient = neverlight_pgtop_core::db::DbClient::new(rcfg, password)
         .map_err(|e| format!("failed to set up the connection: {e}"))?;
     let guards = dbclient.verify_session(&rcfg.limits).await.map_err(|e| {
         let e = e.as_ref();
-        let why = pgtop_core::credentials::credential_problem(e)
-            .unwrap_or_else(|| pgtop_core::db::describe(e));
+        let why = neverlight_pgtop_core::credentials::credential_problem(e)
+            .unwrap_or_else(|| neverlight_pgtop_core::db::describe(e));
         format!("{}: {why}", rcfg.name)
     })?;
     Ok((dbclient, guards))
@@ -54,8 +60,8 @@ async fn run_monitor_command(
     // Use new simplified system
     use crate::app::App;
 
-    let config =
-        pgtop_core::config::load_config().map_err(|e| format!("failed to load config: {e}"))?;
+    let config = neverlight_pgtop_core::config::load_config()
+        .map_err(|e| format!("failed to load config: {e}"))?;
     let Some(rcfg) = config.remotes.iter().find(|r| r.name == remote) else {
         return Err(format!("remote '{remote}' not found in config").into());
     };
@@ -67,7 +73,12 @@ async fn run_monitor_command(
     let (dbclient, guards) = connect(rcfg, aws_profile).await?;
 
     let tick_rate = std::time::Duration::from_millis(tick_rate);
-    let mut app = App::new("pgtop - simplified architecture", dbclient, rcfg, layout);
+    let mut app = App::new(
+        "neverlight-pgtop - simplified architecture",
+        dbclient,
+        rcfg,
+        layout,
+    );
     app.keys = keys;
     app.connection_info.transport = Some(state::Transport::from_ssl(guards.ssl));
     app.layout_name = layout_name.to_string();
@@ -82,7 +93,7 @@ async fn run_monitor_command(
     Ok(())
 }
 
-/// Pgtop commandline args
+/// neverlight-pgtop's command-line arguments
 #[derive(Parser, Debug)]
 #[clap(author, version, about, long_about = None)]
 pub struct Cli {
@@ -100,7 +111,7 @@ pub enum Commands {
         /// time in ms between two ticks. Used when running the main UI.
         #[clap(long, default_value_t = 1000)]
         tick_rate: u64,
-        /// The layout to show: a saved one (~/.config/pgtop/layouts/<name>.json)
+        /// The layout to show: a saved one (~/.config/neverlight-pgtop/layouts/<name>.json)
         /// or a built-in (default, minimal). Overrides the remote's `layout`.
         #[clap(long, add = ArgValueCandidates::new(completions::layouts))]
         layout: Option<String>,
@@ -162,7 +173,7 @@ pub enum RemoteAction {
         /// OS trust store
         #[clap(long)]
         root_cert: Option<PathBuf>,
-        /// How pgtop's session limits reach the server: auto (default:
+        /// How neverlight-pgtop's session limits reach the server: auto (default:
         /// startup options, or SET where they're refused, as by RDS Proxy
         /// and pgbouncer), startup or set
         #[clap(long, default_value = "auto", add = ArgValueCandidates::new(completions::limits_vias))]
@@ -197,7 +208,7 @@ pub enum RemoteAction {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    // `COMPLETE=bash|zsh|fish pgtop`: the shell's registration script, or on
+    // `COMPLETE=bash|zsh|fish neverlight-pgtop`: the shell's registration script, or on
     // Tab its candidates; either way this exits here (completions.rs).
     clap_complete::CompleteEnv::with_factory(Cli::command).complete();
     let cli = Cli::parse();

@@ -5,7 +5,7 @@ fn default() -> Layout {
     built_in("default").expect("built in").expect("valid")
 }
 
-/// The three-pane geometry pgtop drew before layouts, kept as the oracle:
+/// The three-pane geometry neverlight-pgtop drew before layouts, kept as the oracle:
 /// 60% on top, the rest split in half.
 fn before_layouts(area: Rect) -> Vec<Rect> {
     let rows = RatatuiLayout::default()
@@ -20,7 +20,7 @@ fn before_layouts(area: Rect) -> Vec<Rect> {
 }
 
 #[test]
-fn the_default_layout_is_the_tabs_pgtop_always_had() {
+fn the_default_layout_is_the_tabs_it_always_had() {
     let tabs: Vec<(String, Vec<PredefinedQuery>)> = default()
         .tabs
         .iter()

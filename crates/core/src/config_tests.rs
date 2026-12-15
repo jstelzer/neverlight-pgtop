@@ -36,7 +36,7 @@ fn mode(path: &Path) -> String {
 #[test]
 fn saved_config_is_private_to_its_owner() {
     let home = tempfile::tempdir().unwrap();
-    let path = home.path().join("pgtop").join("config.json");
+    let path = home.path().join("neverlight-pgtop").join("config.json");
     save_config_to(&path, &sample_config()).unwrap();
     assert_eq!(mode(path.parent().unwrap()), "700", "config directory");
     assert_eq!(mode(&path), "600", "config file");
@@ -45,7 +45,7 @@ fn saved_config_is_private_to_its_owner() {
 #[test]
 fn save_tightens_an_existing_open_file_and_directory() {
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join("pgtop");
+    let dir = home.path().join("neverlight-pgtop");
     let path = dir.join("config.json");
     fs::create_dir(&dir).unwrap();
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
@@ -60,7 +60,7 @@ fn save_tightens_an_existing_open_file_and_directory() {
 #[test]
 fn save_leaves_no_temporary_file_behind() {
     let home = tempfile::tempdir().unwrap();
-    let path = home.path().join("pgtop").join("config.json");
+    let path = home.path().join("neverlight-pgtop").join("config.json");
     save_config_to(&path, &sample_config()).unwrap();
     let names: Vec<_> = fs::read_dir(path.parent().unwrap())
         .unwrap()
@@ -72,7 +72,7 @@ fn save_leaves_no_temporary_file_behind() {
 #[test]
 fn config_round_trips() {
     let home = tempfile::tempdir().unwrap();
-    let path = home.path().join("pgtop").join("config.json");
+    let path = home.path().join("neverlight-pgtop").join("config.json");
     let mut config = sample_config();
     config.remotes[0].tls = TlsConfig {
         mode: SslMode::VerifyFull,
@@ -85,14 +85,15 @@ fn config_round_trips() {
 #[test]
 fn missing_config_is_empty() {
     let home = tempfile::tempdir().unwrap();
-    let config = load_config_from(&home.path().join("pgtop").join("config.json")).unwrap();
+    let config =
+        load_config_from(&home.path().join("neverlight-pgtop").join("config.json")).unwrap();
     assert!(config.remotes.is_empty());
 }
 
 #[test]
 fn legacy_plaintext_password_is_dropped_from_the_file() {
     let home = tempfile::tempdir().unwrap();
-    let dir = home.path().join("pgtop");
+    let dir = home.path().join("neverlight-pgtop");
     let path = dir.join("config.json");
     fs::create_dir(&dir).unwrap();
     fs::write(

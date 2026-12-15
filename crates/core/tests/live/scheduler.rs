@@ -1,11 +1,11 @@
 //! The scheduler against a real server (#35): runs `pg_sleep` as its
-//! queries and counts what pgtop has running in pg_stat_activity.
+//! queries and counts what neverlight-pgtop has running in pg_stat_activity.
 
 use crate::common::*;
-use pgtop_core::cancel::{CancelSlot, SessionError, with_cancel_slot};
-use pgtop_core::config::SessionLimits;
-use pgtop_core::runner::{Exec, Runner, Update};
-use pgtop_core::scheduler::Pacing;
+use neverlight_pgtop_core::cancel::{CancelSlot, SessionError, with_cancel_slot};
+use neverlight_pgtop_core::config::SessionLimits;
+use neverlight_pgtop_core::runner::{Exec, Runner, Update};
+use neverlight_pgtop_core::scheduler::Pacing;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -25,12 +25,12 @@ fn sleeper(started: Arc<AtomicUsize>) -> Exec<u32, Result<(), String>> {
     })
 }
 
-/// pgtop's sessions running a sleep right now, by the server's count.
+/// neverlight-pgtop's sessions running a sleep right now, by the server's count.
 async fn sleeping(observer: &Client) -> i64 {
     observer
         .query_one(
             "SELECT count(*) FROM pg_stat_activity \
-             WHERE application_name = 'pgtop' AND state = 'active' \
+             WHERE application_name = 'neverlight-pgtop' AND state = 'active' \
                AND query LIKE 'SELECT pg_sleep%'",
             &[],
         )
@@ -54,7 +54,11 @@ const TICK: Duration = Duration::from_millis(100);
 async fn panes_sharing_a_slow_query_run_it_once_without_piling_up() {
     let observer = setup_session().await;
     let started = Arc::new(AtomicUsize::new(0));
-    let mut runner = Runner::new(pgtop(), &SessionLimits::default(), sleeper(started.clone()));
+    let mut runner = Runner::new(
+        neverlight_pgtop(),
+        &SessionLimits::default(),
+        sleeper(started.clone()),
+    );
     // Three panes on a 2 s query refreshed every 500 ms: the old TUI started
     // a run per pane per refresh, piling up behind the slow server.
     let every = pacing(Duration::from_millis(500), Duration::from_secs(15));
@@ -106,7 +110,7 @@ async fn tick_until(
 async fn switching_away_cancels_the_run_on_the_server() {
     let observer = setup_session().await;
     let mut runner = Runner::new(
-        pgtop(),
+        neverlight_pgtop(),
         &SessionLimits::default(),
         sleeper(Arc::new(AtomicUsize::new(0))),
     );
@@ -141,7 +145,7 @@ async fn switching_away_cancels_the_run_on_the_server() {
 async fn a_run_past_its_deadline_times_out_and_is_cancelled() {
     let observer = setup_session().await;
     let mut runner = Runner::new(
-        pgtop(),
+        neverlight_pgtop(),
         &SessionLimits::default(),
         sleeper(Arc::new(AtomicUsize::new(0))),
     );
@@ -182,7 +186,7 @@ async fn a_run_past_its_deadline_times_out_and_is_cancelled() {
 async fn a_late_cancel_never_lands_on_the_next_run() {
     for attempt in 0..10 {
         let mut runner = Runner::new(
-            pgtop(),
+            neverlight_pgtop(),
             &SessionLimits::default(),
             sleeper(Arc::new(AtomicUsize::new(0))),
         );
@@ -215,7 +219,7 @@ async fn a_late_cancel_never_lands_on_the_next_run() {
     }
 }
 
-async fn backend_pid(session: &pgtop_core::cancel::Session) -> i32 {
+async fn backend_pid(session: &neverlight_pgtop_core::cancel::Session) -> i32 {
     session
         .query_one("SELECT pg_backend_pid()", &[])
         .await
@@ -229,7 +233,7 @@ async fn backend_pid(session: &pgtop_core::cancel::Session) -> i32 {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_cancelled_runs_connection_is_never_reused() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let slot = CancelSlot::default();
     let pid = with_cancel_slot(slot.clone(), async {
         let session = db.session().await.expect("session");
@@ -254,7 +258,7 @@ async fn a_cancelled_runs_connection_is_never_reused() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_run_cancelled_before_its_connection_never_queries() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let slot = CancelSlot::default();
     assert!(
         slot.cancel().is_none(),

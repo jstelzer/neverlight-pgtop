@@ -2,7 +2,7 @@
 //! title to go to it, `[q] Queries` or `[?] Help` to open them; click a pane
 //! to focus it, scroll over one to move its selection; drag the border
 //! between two panes to resize them. A drag sets the split's ratio through
-//! `pgtop_core::layout_edit`, like layout mode's keys, within the same
+//! `neverlight_pgtop_core::layout_edit`, like layout mode's keys, within the same
 //! bounds; nothing is saved until layout mode's save.
 
 use crate::app::App;

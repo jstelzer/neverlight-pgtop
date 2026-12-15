@@ -8,8 +8,9 @@ pub struct ConnectionInfo {
     pub database: String,
     pub user: String,
     pub version: Option<String>,
-    /// Transactions, rows returned and WAL bytes per second between the last
-    /// two samples (#31); none until there are two.
+    /// Transactions, rows read (`tup_returned`: scanned, not sent to
+    /// clients) and WAL bytes per second between the last two samples
+    /// (#31); none until there are two.
     pub tps: Option<f64>,
     pub qps: Option<f64>,
     pub wal_per_s: Option<f64>,
@@ -19,14 +20,14 @@ pub struct ConnectionInfo {
     pub db_size_mb: Option<f64>,              // Database size in MB
     pub total_connections: Option<i32>,       // Total connections
     pub replication_lag_seconds: Option<i32>, // Replication lag for replicas
-    /// How the last session pgtop checked reaches the server: at connect
+    /// How the last session neverlight-pgtop checked reaches the server: at connect
     /// (`verify_session`), then each top bar sample. None until known.
     pub transport: Option<Transport>,
     /// Why the last top bar sample failed (credentials, the server gone);
     /// cleared by the next one that doesn't.
     pub problem: Option<String>,
     /// What the role sees of other sessions, from the last sample (#67).
-    pub sessions: pgtop_core::sessions::Sessions,
+    pub sessions: neverlight_pgtop_core::sessions::Sessions,
 }
 
 /// Whether a session is encrypted, as `pg_stat_ssl` reports it.
@@ -46,7 +47,7 @@ impl ConnectionInfo {
     /// The top bar's word for a role that can't see other sessions in full.
     pub fn sessions_span(&self) -> Option<ratatui::text::Span<'static>> {
         use ratatui::style::{Color, Modifier, Style};
-        (self.sessions == pgtop_core::sessions::Sessions::OwnOnly).then(|| {
+        (self.sessions == neverlight_pgtop_core::sessions::Sessions::OwnOnly).then(|| {
             let style = Style::default().fg(Color::Black).bg(Color::Yellow);
             ratatui::text::Span::styled(
                 " limited: no pg_read_all_stats ",
@@ -58,7 +59,7 @@ impl ConnectionInfo {
     /// The line over a pane whose rows hide other sessions from this role:
     /// what's missing, and the grant that shows it.
     pub fn sessions_notice(&self, query: crate::catalog::PredefinedQuery) -> Option<String> {
-        use pgtop_core::sessions::{Sessions, fix, hides_other_sessions};
+        use neverlight_pgtop_core::sessions::{Sessions, fix, hides_other_sessions};
         (self.sessions == Sessions::OwnOnly && hides_other_sessions(query.key())).then(|| {
             format!(
                 "⚠ other sessions' queries and state hidden: {}",
@@ -107,7 +108,7 @@ impl Default for ConnectionInfo {
             replication_lag_seconds: None,
             transport: None,
             problem: None,
-            sessions: pgtop_core::sessions::Sessions::All,
+            sessions: neverlight_pgtop_core::sessions::Sessions::All,
         }
     }
 }

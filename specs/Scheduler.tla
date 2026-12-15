@@ -1,8 +1,8 @@
 ---------------------------- MODULE Scheduler ----------------------------
 (***************************************************************************)
-(* pgtop's query scheduler: when each query pgtop shows runs against the   *)
+(* neverlight-pgtop's query scheduler: when each query neverlight-pgtop shows runs against the   *)
 (* server it watches. The observer must never become the incident, so the *)
-(* scheduler bounds what pgtop costs the server however many panes show   *)
+(* scheduler bounds what neverlight-pgtop costs the server however many panes show   *)
 (* whatever queries, however slow the server is (#35).                    *)
 (*                                                                         *)
 (* Consumers (panes, the top bar, the Queries modal) want a query each, or *)
@@ -28,7 +28,7 @@ EXTENDS Naturals, Sequences, FiniteSets
 CONSTANTS
     Queries,    \* what can be run
     Consumers,  \* who shows results
-    Budget,     \* runs the server may have from pgtop at once
+    Budget,     \* runs the server may have from neverlight-pgtop at once
     NoQuery     \* a consumer wanting nothing (a model value)
 
 ASSUME Budget \in Nat \ {0} /\ NoQuery \notin Queries
@@ -165,7 +165,7 @@ Spec == Init /\ [][Next]_vars /\ Fairness
 ---------------------------------------------------------------------------
 (* The scheduler's invariants (#35). *)
 
-\* 1. pgtop never has more than Budget runs on the server, counting those
+\* 1. neverlight-pgtop never has more than Budget runs on the server, counting those
 \*    cancelled but not confirmed.
 BoundedConcurrency == Cardinality(inflight) <= Budget
 

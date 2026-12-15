@@ -151,7 +151,7 @@ LIMIT 50;
 
 --! config_file_access
 -- Which configuration files this role may read. A function a query names
--- needs EXECUTE when the query starts, whatever its WHERE says, so pgtop
+-- needs EXECUTE when the query starts, whatever its WHERE says, so neverlight-pgtop
 -- asks first and runs only the queries it may (DbClient::settings_not_in_effect).
 SELECT
     has_function_privilege('pg_show_all_file_settings()', 'execute') AS file_settings,

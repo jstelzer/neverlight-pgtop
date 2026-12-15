@@ -7,7 +7,7 @@ use crate::common::*;
 /// A schema holding one table of `rows` rows (an index on id, a TOASTed
 /// text column); returns the schema and the table.
 async fn sized(setup: &tokio_postgres::Client, rows: i32) -> (String, String) {
-    let schema = unique("pgtop_sized");
+    let schema = unique("neverlight_pgtop_sized");
     let table = "big".to_string();
     setup
         .batch_execute(&format!(
@@ -28,7 +28,7 @@ async fn sized(setup: &tokio_postgres::Client, rows: i32) -> (String, String) {
 async fn size_panes_show_a_table_its_index_toast_and_schema() {
     let setup = setup_session().await;
     let (schema, table) = sized(&setup, 2000).await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
 
     let tables = db.largest_tables().await.expect("largest_tables");
     let Some(t) = tables
@@ -90,12 +90,15 @@ async fn size_panes_show_a_table_its_index_toast_and_schema() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn database_sizes_lists_every_database() {
     let setup = setup_session().await;
-    let database = unique("pgtop_sized_db");
+    let database = unique("neverlight_pgtop_sized_db");
     setup
         .batch_execute(&format!("CREATE DATABASE {database}"))
         .await
         .expect("create database");
-    let rows = pgtop().database_sizes().await.expect("database_sizes");
+    let rows = neverlight_pgtop()
+        .database_sizes()
+        .await
+        .expect("database_sizes");
     for name in ["postgres", database.as_str()] {
         let Some(row) = rows.iter().find(|r| r.datname == name) else {
             panic!("{name} not listed: {rows:#?}");
@@ -116,9 +119,9 @@ async fn database_sizes_lists_every_database() {
 async fn table_bloat_tells_a_hollowed_table_from_a_packed_one() {
     let setup = setup_session().await;
     let (packed, hollow, unknown) = (
-        unique("pgtop_packed"),
-        unique("pgtop_hollow"),
-        unique("pgtop_unanalyzed"),
+        unique("neverlight_pgtop_packed"),
+        unique("neverlight_pgtop_hollow"),
+        unique("neverlight_pgtop_unanalyzed"),
     );
     for table in [&packed, &hollow] {
         for sql in [
@@ -138,7 +141,7 @@ async fn table_bloat_tells_a_hollowed_table_from_a_packed_one() {
     ] {
         setup.batch_execute(&sql).await.expect(&sql);
     }
-    let rows = pgtop().table_bloat().await.expect("table_bloat");
+    let rows = neverlight_pgtop().table_bloat().await.expect("table_bloat");
     setup
         .batch_execute(&format!("DROP TABLE {packed}, {hollow}, {unknown}"))
         .await

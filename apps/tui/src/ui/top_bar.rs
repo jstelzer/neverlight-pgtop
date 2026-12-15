@@ -21,7 +21,7 @@ pub(super) fn render_top_bar(f: &mut Frame<'_>, app: &App, area: Rect) {
     // Down, the link's state says why and when it tries again, live; the
     // last failed sample's message would only repeat it, older.
     match app.link_status() {
-        pgtop_core::link::Status::Connected => spans.extend(conn.problem_span()),
+        neverlight_pgtop_core::link::Status::Connected => spans.extend(conn.problem_span()),
         down => spans.push(Span::styled(
             format!(" {down} "),
             Style::default()

@@ -1,4 +1,4 @@
-//! When each query pgtop shows runs: the state machine `specs/Scheduler.tla`
+//! When each query neverlight-pgtop shows runs: the state machine `specs/Scheduler.tla`
 //! models and TLC checks (`just check-specs`). Pure: no clock, no I/O. The
 //! caller feeds it events (a consumer wants a query, time passes, a run
 //! finished) with the time they happened, and carries out the commands it
@@ -135,7 +135,7 @@ pub struct Scheduler<C, Q> {
 }
 
 impl<C: Ord + Copy, Q: Ord + Copy> Scheduler<C, Q> {
-    /// `budget`: the most runs pgtop may have on the server at once.
+    /// `budget`: the most runs neverlight-pgtop may have on the server at once.
     pub fn new(budget: usize) -> Self {
         Scheduler {
             budget: budget.max(1),

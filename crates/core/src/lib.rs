@@ -1,4 +1,4 @@
-//! pgtop-core: everything pgtop does with a database, with no terminal UI.
+//! neverlight-pgtop-core: everything neverlight-pgtop does with a database, with no terminal UI.
 //! Remotes and their config, credentials, and the database client. Frontends
 //! hold UI state only.
 

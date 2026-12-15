@@ -4,7 +4,7 @@
 use super::{advice, bytes, fact};
 use crate::db::SequencesNearLimit;
 use crate::hunt::{Finding, Severity, Thresholds};
-use pgtop_queries::queries::hunt::{HuntFkUnindexed, HuntIndexOverlap};
+use neverlight_pgtop_queries::queries::hunt::{HuntFkUnindexed, HuntIndexOverlap};
 
 /// Sequences running out: past the limit, inserts fail.
 pub fn sequences(rows: &[SequencesNearLimit], t: &Thresholds) -> Vec<Finding> {

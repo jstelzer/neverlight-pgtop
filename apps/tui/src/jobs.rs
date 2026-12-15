@@ -1,12 +1,12 @@
-//! What the TUI asks the scheduler (`pgtop_core::runner`) for: who shows
+//! What the TUI asks the scheduler (`neverlight_pgtop_core::runner`) for: who shows
 //! what (consumers), what can run (jobs), and how a run's result comes back.
 //! The TUI starts no query itself.
 
 use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
 use crate::state::ConnectionInfo;
-use pgtop_core::rates::rate;
-use pgtop_core::runner::Exec;
-use pgtop_core::top_bar::TopBarSample;
+use neverlight_pgtop_core::rates::rate;
+use neverlight_pgtop_core::runner::Exec;
+use neverlight_pgtop_core::top_bar::TopBarSample;
 use rust_decimal::prelude::*;
 use std::sync::Arc;
 
@@ -55,8 +55,8 @@ pub fn exec(registry: &QueryRegistry) -> Exec<Job, JobResult> {
         }
         Job::TopBar => Box::pin(async move {
             JobResult::TopBar(db.top_bar_sample().await.map_err(|e| {
-                pgtop_core::credentials::credential_problem(e.as_ref())
-                    .unwrap_or_else(|| pgtop_core::db::describe(e.as_ref()))
+                neverlight_pgtop_core::credentials::credential_problem(e.as_ref())
+                    .unwrap_or_else(|| neverlight_pgtop_core::db::describe(e.as_ref()))
             }))
         }),
     })

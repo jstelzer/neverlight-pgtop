@@ -7,14 +7,14 @@
 //! through statistics ends with pg_stat_force_next_flush().
 
 use crate::common::*;
-use pgtop_core::config::{SessionLimits, SslMode};
+use neverlight_pgtop_core::config::{SessionLimits, SslMode};
 use tokio_postgres::error::SqlState;
 
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn invalid_indexes_lists_a_failed_concurrent_build() {
     let setup = setup_session().await;
-    let table = unique("pgtop_invalid");
+    let table = unique("neverlight_pgtop_invalid");
     setup
         .batch_execute(&format!(
             "CREATE TABLE {table} (x int); INSERT INTO {table} VALUES (1), (1)"
@@ -31,7 +31,10 @@ async fn invalid_indexes_lists_a_failed_concurrent_build() {
     };
     assert_eq!(sql_state(&e), Some(&SqlState::UNIQUE_VIOLATION), "{e}");
 
-    let rows = pgtop().invalid_indexes().await.expect("invalid_indexes");
+    let rows = neverlight_pgtop()
+        .invalid_indexes()
+        .await
+        .expect("invalid_indexes");
     setup
         .batch_execute(&format!("DROP TABLE {table}"))
         .await
@@ -48,7 +51,7 @@ async fn invalid_indexes_lists_a_failed_concurrent_build() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn unused_indexes_lists_only_the_unscanned_one() {
     let setup = setup_session().await;
-    let table = unique("pgtop_unused");
+    let table = unique("neverlight_pgtop_unused");
     setup
         .batch_execute(&format!(
             "CREATE TABLE {table} (id int PRIMARY KEY, a int, b int); \
@@ -72,7 +75,7 @@ async fn unused_indexes_lists_only_the_unscanned_one() {
         format!("public.{table}_b"),
         format!("public.{table}_pkey"),
     );
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let rows = eventually("index a's scan counted", || async {
         let rows = db.unused_indexes().await.expect("unused_indexes");
         (!rows.iter().any(|r| r.index == used)).then_some(rows)
@@ -99,8 +102,8 @@ const NEAR_INT4_MAX: i64 = 2_040_109_465;
 #[ignore = "needs a database: just test-live <pg>"]
 async fn sequences_near_limit_flags_the_sequence_and_the_int4_column() {
     let setup = setup_session().await;
-    let serial = unique("pgtop_serial");
-    let narrow = unique("pgtop_narrow");
+    let serial = unique("neverlight_pgtop_serial");
+    let narrow = unique("neverlight_pgtop_narrow");
     // A serial at 95%; and a bigint sequence, nowhere near its own limit,
     // feeding an int4 column at 95% of the column's.
     setup
@@ -114,7 +117,7 @@ async fn sequences_near_limit_flags_the_sequence_and_the_int4_column() {
         .await
         .expect("create");
 
-    let rows = pgtop()
+    let rows = neverlight_pgtop()
         .sequences_near_limit()
         .await
         .expect("sequences_near_limit");
@@ -152,7 +155,7 @@ async fn sequences_near_limit_flags_the_sequence_and_the_int4_column() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn vacuum_overdue_lists_a_table_autovacuum_skips() {
     let setup = setup_session().await;
-    let table = unique("pgtop_overdue");
+    let table = unique("neverlight_pgtop_overdue");
     // 1000 rows analyzed: the threshold is 50 + 0.2 * 1000 = 250 dead.
     setup
         .batch_execute(&format!(
@@ -166,7 +169,7 @@ async fn vacuum_overdue_lists_a_table_autovacuum_skips() {
         .expect("create");
 
     let name = format!("public.{table}");
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let row = eventually("the table overdue", || async {
         let rows = db.vacuum_overdue().await.expect("vacuum_overdue");
         rows.into_iter().find(|r| r.table_name == name)
@@ -196,7 +199,7 @@ async fn settings_not_in_effect_shows_a_pending_restart() {
         setup.batch_execute(sql).await.expect(sql);
     }
 
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let row = eventually("shared_buffers pending restart", || async {
         let rows = db
             .settings_not_in_effect()
@@ -219,7 +222,7 @@ async fn settings_not_in_effect_shows_a_pending_restart() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn checkpoint_stats_counts_a_requested_checkpoint() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let requested = || async {
         let rows = db.checkpoint_stats().await.expect("checkpoint_stats");
         let Some(row) = rows.first() else {
@@ -242,7 +245,7 @@ async fn checkpoint_stats_counts_a_requested_checkpoint() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn io_stats_counts_a_client_backend_extending_a_table() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let extends = || async {
         let rows = db.io_stats().await.expect("io_stats");
         rows.iter()
@@ -256,7 +259,7 @@ async fn io_stats_counts_a_client_backend_extending_a_table() {
     };
     let before = extends().await;
     let setup = setup_session().await;
-    let table = unique("pgtop_io");
+    let table = unique("neverlight_pgtop_io");
     setup
         .batch_execute(&format!(
             "CREATE TABLE {table} (g int); \
@@ -277,11 +280,11 @@ async fn io_stats_counts_a_client_backend_extending_a_table() {
         .expect("drop");
 }
 
-/// config_check judges the server's settings, not the limits pgtop sets on
+/// config_check judges the server's settings, not the limits neverlight-pgtop sets on
 /// its own session at connect.
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
-async fn config_check_flags_the_server_and_not_pgtops_own_limits() {
+async fn config_check_flags_the_server_and_not_its_own_limits() {
     let setup = setup_session().await;
     for sql in [
         "ALTER SYSTEM SET synchronous_commit = off",
@@ -290,7 +293,7 @@ async fn config_check_flags_the_server_and_not_pgtops_own_limits() {
         setup.batch_execute(sql).await.expect(sql);
     }
     // A reload reaches a session at its next command; a new one at start.
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let rows = db.config_check().await.expect("config_check");
     for sql in [
         "ALTER SYSTEM RESET synchronous_commit",
@@ -317,9 +320,9 @@ async fn config_check_flags_the_server_and_not_pgtops_own_limits() {
             ("client", ""),
             "{r:?}"
         );
-        assert!(r.note.contains("pgtop"), "{r:?}");
+        assert!(r.note.contains("neverlight-pgtop"), "{r:?}");
     }
-    // A remote configured with no statement timeout sends 0: still pgtop's
+    // A remote configured with no statement timeout sends 0: still neverlight-pgtop's
     // own session, not a server without one.
     let unlimited = SessionLimits {
         statement_timeout_ms: 0,

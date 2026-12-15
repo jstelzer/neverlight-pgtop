@@ -2,9 +2,9 @@
 //! (#65), and only then: a `command` source that counts its runs.
 
 use crate::common::*;
-use pgtop_core::config::{RemoteConfig, SessionLimits, SslMode};
-use pgtop_core::credentials::Password;
-use pgtop_core::db::DbClient;
+use neverlight_pgtop_core::config::{RemoteConfig, SessionLimits, SslMode};
+use neverlight_pgtop_core::credentials::Password;
+use neverlight_pgtop_core::db::DbClient;
 use std::path::Path;
 
 fn local() -> RemoteConfig {
@@ -16,7 +16,7 @@ fn local() -> RemoteConfig {
 fn counting(dir: &Path) -> Password {
     Password::Command(format!(
         "cd '{}' && echo $(( $(cat count 2>/dev/null || echo 0) + 1 )) > count \
-         && printf '%s\\n' \"$PGTOP_LIVE_PASSWORD\"",
+         && printf '%s\\n' \"$NEVERLIGHT_PGTOP_LIVE_PASSWORD\"",
         dir.display()
     ))
 }
@@ -102,7 +102,7 @@ async fn a_failed_command_is_reported_with_its_stderr_only() {
     let Err(e) = db.verify_session(&remote.limits).await else {
         panic!("connected without a password");
     };
-    let text = pgtop_core::db::describe(e.as_ref());
+    let text = neverlight_pgtop_core::db::describe(e.as_ref());
     assert!(text.contains("no token: run login first"), "{text}");
     assert!(!text.contains("not-for-display"), "{text}");
 }

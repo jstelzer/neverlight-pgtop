@@ -5,9 +5,9 @@
 //! uniquely: other tests run at once on the same server.
 
 use crate::common::*;
-use pgtop_core::config::{SessionLimits, SslMode};
-use pgtop_core::db::DbClient;
-use pgtop_core::hunt::{Finding, Report, Severity, Status, Thresholds};
+use neverlight_pgtop_core::config::{SessionLimits, SslMode};
+use neverlight_pgtop_core::db::DbClient;
+use neverlight_pgtop_core::hunt::{Finding, Report, Severity, Status, Thresholds};
 use std::time::Duration;
 
 pub fn thresholds() -> Thresholds {
@@ -43,14 +43,14 @@ pub async fn setup(sql: &str) {
     setup_session().await.batch_execute(sql).await.expect(sql);
 }
 
-/// A role pgtop can log in as, in `member_of` if given.
+/// A role neverlight-pgtop can log in as, in `member_of` if given.
 async fn login_role(name: &str, member_of: Option<&str>) {
     let grant = member_of.map_or(String::new(), |role| format!(" IN ROLE {role}"));
     setup_session()
         .await
         .batch_execute(&format!(
             "CREATE ROLE {name} LOGIN PASSWORD '{}'{grant}",
-            env("PGTOP_LIVE_PASSWORD")
+            env("NEVERLIGHT_PGTOP_LIVE_PASSWORD")
         ))
         .await
         .expect("create role");
@@ -65,7 +65,7 @@ async fn an_abandoned_slot_is_found_until_dropped() {
         "SELECT pg_create_physical_replication_slot('{slot}', true)"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!("SELECT pg_drop_replication_slot('{slot}')")).await;
     let fixed = hunt(&db).await;
@@ -84,7 +84,7 @@ async fn an_abandoned_slot_is_found_until_dropped() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_failing_archive_command_is_found() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     // Something to archive, so the archiver has failed at least once.
     setup("SELECT pg_switch_wal()").await;
     let report = eventually("the archiver failing", || async {
@@ -106,7 +106,7 @@ async fn a_forgotten_prepared_transaction_is_found_until_finished() {
         "BEGIN; CREATE TABLE {table} (id int); PREPARE TRANSACTION '{gid}'"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!("ROLLBACK PREPARED '{gid}'")).await;
     let fixed = hunt(&db).await;
@@ -136,7 +136,7 @@ async fn an_invalid_index_is_found_until_dropped() {
         ))
         .await;
     assert!(failed.is_err(), "the duplicate should fail the build");
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!("DROP INDEX {index}")).await;
     let fixed = hunt(&db).await;
@@ -163,7 +163,7 @@ async fn a_sequence_running_out_and_a_table_without_autovacuum_are_found() {
          CREATE TABLE {table} (id int) WITH (autovacuum_enabled = false)"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!("DROP SEQUENCE {seq}; DROP TABLE {table}")).await;
     let fixed = hunt(&db).await;
@@ -193,7 +193,7 @@ async fn synchronous_commit_off_is_found_for_the_role_that_has_it() {
     let db = client(&remote);
     let report = hunt(&db).await;
     drop(db);
-    let unaffected = hunt(&pgtop()).await;
+    let unaffected = hunt(&neverlight_pgtop()).await;
     setup(&format!(
         "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = '{role}'; \
          DROP ROLE {role}"

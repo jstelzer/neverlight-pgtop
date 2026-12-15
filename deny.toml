@@ -29,7 +29,7 @@ yanked = "deny"
 unsound = "all"
 ignore = []
 
-# pgtop ships as an MIT binary: everything linked in must allow that.
+# neverlight-pgtop ships as an MIT binary: everything linked in must allow that.
 [licenses]
 version = 2
 confidence-threshold = 0.9

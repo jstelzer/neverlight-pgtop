@@ -1,4 +1,4 @@
-//! Remotes: the databases pgtop knows how to reach, kept in config.json under
+//! Remotes: the databases neverlight-pgtop knows how to reach, kept in config.json under
 //! the user's config directory. The file holds no passwords (they live in the
 //! keyring, or come from PGPASSWORD) and is private to its owner: the
 //! directory 0700, the file 0600, written whole or not at all.
@@ -12,7 +12,7 @@ use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-const CONFIG_DIR: &str = "pgtop";
+const CONFIG_DIR: &str = "neverlight-pgtop";
 const CONFIG_FILE: &str = "config.json";
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
@@ -166,7 +166,7 @@ pub struct TlsConfig {
     pub root_cert: Option<PathBuf>,
 }
 
-/// What pgtop's monitoring sessions may cost the server. Applied in the
+/// What neverlight-pgtop's monitoring sessions may cost the server. Applied in the
 /// startup packet of every connection, so the server enforces them.
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
 #[serde(default)]
@@ -176,12 +176,12 @@ pub struct SessionLimits {
     /// lock_timeout: how long a query may wait for a lock (catalog reads
     /// can queue behind DDL).
     pub lock_timeout_ms: u32,
-    /// idle_in_transaction_session_timeout: pgtop never leaves a
+    /// idle_in_transaction_session_timeout: neverlight-pgtop never leaves a
     /// transaction open; if it somehow does, the server ends it.
     pub idle_in_transaction_ms: u32,
-    /// Connections pgtop holds at most.
+    /// Connections neverlight-pgtop holds at most.
     pub pool_size: usize,
-    /// Queries pgtop runs on the server at once (the scheduler's budget),
+    /// Queries neverlight-pgtop runs on the server at once (the scheduler's budget),
     /// at most `pool_size`. One by default: panes take turns.
     pub concurrent_queries: usize,
     /// How long a query waits for a pooled connection, or for a new one to
@@ -219,7 +219,7 @@ impl Default for TimingConfig {
     }
 }
 
-/// `~/.config/pgtop/config.json` on every platform, or under
+/// `~/.config/neverlight-pgtop/config.json` on every platform, or under
 /// `$XDG_CONFIG_HOME` when that is set. No home directory is an error, not a
 /// fallback to somewhere shared like /tmp.
 pub fn config_path() -> io::Result<PathBuf> {
@@ -232,8 +232,8 @@ pub fn config_path() -> io::Result<PathBuf> {
     Ok(dir.join(CONFIG_DIR).join(CONFIG_FILE))
 }
 
-/// The directory pgtop's config file is in.
-pub(crate) fn pgtop_dir() -> io::Result<PathBuf> {
+/// The directory neverlight-pgtop's config file is in.
+pub(crate) fn neverlight_pgtop_dir() -> io::Result<PathBuf> {
     let path = config_path()?;
     let Some(dir) = path.parent() else {
         return Err(io::Error::other("config path has no directory"));
@@ -244,7 +244,7 @@ pub(crate) fn pgtop_dir() -> io::Result<PathBuf> {
 /// The base config directory: `$XDG_CONFIG_HOME` if it is an absolute path
 /// (the XDG spec says to ignore a relative one), else `<home>/.config`. Not
 /// `dirs::config_dir()`, which on macOS is `~/Library/Application Support`:
-/// pgtop is a terminal tool and keeps its config where terminal tools do.
+/// neverlight-pgtop is a terminal tool and keeps its config where terminal tools do.
 pub fn config_dir(xdg_config_home: Option<OsString>, home: Option<PathBuf>) -> Option<PathBuf> {
     let xdg = xdg_config_home
         .map(PathBuf::from)
@@ -261,7 +261,7 @@ pub fn save_config(config: &Config) -> io::Result<()> {
 }
 
 /// Read the config at `path`; none yet is an empty one. A remote saved by an
-/// older pgtop may carry a `password` entry, possibly a plaintext password:
+/// older neverlight-pgtop may carry a `password` entry, possibly a plaintext password:
 /// it's dropped, and the file rewritten without it.
 pub fn load_config_from(path: &Path) -> io::Result<Config> {
     if !path.exists() {

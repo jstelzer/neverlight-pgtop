@@ -1,5 +1,5 @@
 //! Each health query against the condition it exists to show: the test
-//! creates the problem with a plain session, then checks pgtop's query
+//! creates the problem with a plain session, then checks neverlight-pgtop's query
 //! reports it.
 
 use crate::common::*;
@@ -19,7 +19,7 @@ async fn burn_xids(session: &Client, n: usize) {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn wraparound_risk_reports_the_oldest_table() {
     let setup = setup_session().await;
-    let table = unique("pgtop_old");
+    let table = unique("neverlight_pgtop_old");
     setup
         .batch_execute(&format!("CREATE TABLE {table} (id int)"))
         .await
@@ -42,7 +42,10 @@ async fn wraparound_risk_reports_the_oldest_table() {
             .expect("freeze");
     }
 
-    let rows = pgtop().wraparound_risk().await.expect("wraparound_risk");
+    let rows = neverlight_pgtop()
+        .wraparound_risk()
+        .await
+        .expect("wraparound_risk");
     let name = format!("public.{table}");
     let Some(row) = rows.iter().find(|r| r.kind == "table" && r.name == name) else {
         panic!("{name} isn't among the oldest tables: {rows:#?}");
@@ -63,7 +66,7 @@ async fn wraparound_risk_reports_the_oldest_table() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn replication_slots_shows_an_inactive_slot_keeping_wal() {
     let setup = setup_session().await;
-    let slot = unique("pgtop_slot");
+    let slot = unique("neverlight_pgtop_slot");
     setup
         .execute(
             "SELECT pg_create_physical_replication_slot($1, true)",
@@ -71,7 +74,7 @@ async fn replication_slots_shows_an_inactive_slot_keeping_wal() {
         )
         .await
         .expect("create slot");
-    let table = unique("pgtop_wal");
+    let table = unique("neverlight_pgtop_wal");
     setup
         .batch_execute(&format!(
             "CREATE TABLE {table} AS SELECT g FROM generate_series(1, 20000) g; \
@@ -80,7 +83,7 @@ async fn replication_slots_shows_an_inactive_slot_keeping_wal() {
         .await
         .expect("write WAL");
 
-    let rows = pgtop()
+    let rows = neverlight_pgtop()
         .replication_slots()
         .await
         .expect("replication_slots");
@@ -107,7 +110,10 @@ async fn xmin_horizon_names_the_snapshot_holding_it_back() {
         .expect("take a snapshot");
     burn_xids(&setup_session().await, 50).await;
 
-    let rows = pgtop().xmin_horizon().await.expect("xmin_horizon");
+    let rows = neverlight_pgtop()
+        .xmin_horizon()
+        .await
+        .expect("xmin_horizon");
     holder.batch_execute("COMMIT").await.expect("release");
     let Some(row) = rows.first() else {
         panic!("no holders listed");
@@ -124,8 +130,8 @@ async fn xmin_horizon_names_the_snapshot_holding_it_back() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn prepared_xacts_lists_an_orphaned_transaction() {
     let setup = setup_session().await;
-    let gid = unique("pgtop_gid");
-    let table = unique("pgtop_prepared");
+    let gid = unique("neverlight_pgtop_gid");
+    let table = unique("neverlight_pgtop_prepared");
     setup
         .batch_execute(&format!(
             "BEGIN; CREATE TABLE {table} (id int); PREPARE TRANSACTION '{gid}'"
@@ -133,7 +139,7 @@ async fn prepared_xacts_lists_an_orphaned_transaction() {
         .await
         .expect("prepare");
 
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let prepared = db.prepared_xacts().await.expect("prepared_xacts");
     let horizon = db.xmin_horizon().await.expect("xmin_horizon");
     setup
@@ -160,7 +166,7 @@ async fn prepared_xacts_lists_an_orphaned_transaction() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn wait_events_shows_a_backend_waiting_on_a_lock() {
     let holder = setup_session().await;
-    let table = unique("pgtop_wait");
+    let table = unique("neverlight_pgtop_wait");
     holder
         .batch_execute(&format!("CREATE TABLE {table} (id int)"))
         .await
@@ -174,7 +180,7 @@ async fn wait_events_shows_a_backend_waiting_on_a_lock() {
     let (_, waiter) = blocked(format!("SELECT count(*) FROM {table}")).await;
     settle().await;
 
-    let rows = pgtop().wait_events().await.expect("wait_events");
+    let rows = neverlight_pgtop().wait_events().await.expect("wait_events");
     holder
         .batch_execute(&format!("COMMIT; DROP TABLE {table}"))
         .await
@@ -193,7 +199,7 @@ async fn blocking_chains_follows_the_queue_behind_ddl() {
     // A long reader; DDL waiting for it; a second reader queued behind the
     // DDL. The second reader is blocked by the DDL, not by the first
     // reader, whose lock it doesn't conflict with.
-    let table = unique("pgtop_chain");
+    let table = unique("neverlight_pgtop_chain");
     let reader = setup_session().await;
     let reader_pid = pid(&reader).await;
     reader
@@ -209,7 +215,10 @@ async fn blocking_chains_follows_the_queue_behind_ddl() {
     let (queued_pid, queued) = blocked(format!("SELECT count(*) FROM {table}")).await;
     settle().await;
 
-    let rows = pgtop().blocking_chains().await.expect("blocking_chains");
+    let rows = neverlight_pgtop()
+        .blocking_chains()
+        .await
+        .expect("blocking_chains");
     reader.batch_execute("COMMIT").await.expect("release");
     ddl.await.expect("ddl");
     queued.await.expect("queued reader");

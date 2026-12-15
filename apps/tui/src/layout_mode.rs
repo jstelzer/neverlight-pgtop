@@ -1,6 +1,6 @@
 //! Layout mode (#38): edit the layout's tabs and panes, save and load
 //! layouts, with plain keys (`crate::keys`) until Esc. Every edit goes
-//! through `pgtop_core::layout_edit` on the layout as saved, then is
+//! through `neverlight_pgtop_core::layout_edit` on the layout as saved, then is
 //! resolved again; one that can't apply leaves the layout as it was and
 //! says why.
 
@@ -9,8 +9,8 @@ use crate::keys::{ACTIONS, Action};
 use crate::layout::{BUILT_IN, load_in, resolve};
 use crate::query_system::PredefinedQuery;
 use crossterm::event::KeyCode;
-use pgtop_core::layout::{self as saved, Pane};
-use pgtop_core::layout_edit::Axis;
+use neverlight_pgtop_core::layout::{self as saved, Pane};
+use neverlight_pgtop_core::layout_edit::Axis;
 use ratatui::{
     Frame,
     layout::Rect,

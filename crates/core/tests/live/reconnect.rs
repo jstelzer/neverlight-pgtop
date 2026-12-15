@@ -1,14 +1,14 @@
 //! Staying up while the server comes and goes (#66, `specs/Reconnect.tla`):
-//! pgtop reconnects by itself, one attempt at a time, backing off while
+//! neverlight-pgtop reconnects by itself, one attempt at a time, backing off while
 //! the server's away, and checks every new connection's limits before
 //! using it. The server is taken away by a proxy in front of it
 //! (`flaky.rs`); the shared server itself stays up for the other tests.
 
 use crate::common::*;
 use crate::flaky::{Flaky, Mode};
-use pgtop_core::config::{LimitsVia, SessionLimits, SslMode};
-use pgtop_core::db::{DbClient, unreachable};
-use pgtop_core::link::Status;
+use neverlight_pgtop_core::config::{LimitsVia, SessionLimits, SslMode};
+use neverlight_pgtop_core::db::{DbClient, unreachable};
+use neverlight_pgtop_core::link::Status;
 use std::time::{Duration, Instant};
 
 fn limits() -> SessionLimits {
@@ -18,7 +18,7 @@ fn limits() -> SessionLimits {
     }
 }
 
-/// pgtop through `flaky`.
+/// neverlight-pgtop through `flaky`.
 fn through(flaky: &Flaky, tls: SslMode, via: LimitsVia) -> DbClient {
     let mut remote = remote("127.0.0.1", mode(tls), limits());
     remote.port = flaky.port;
@@ -39,7 +39,7 @@ async fn refresh(db: &DbClient) -> Result<(), bool> {
 async fn until_answered(db: &DbClient, panes: usize, within: Duration) -> Option<Duration> {
     let start = Instant::now();
     while start.elapsed() < within {
-        // Each pane's run is a task of its own, as in pgtop.
+        // Each pane's run is a task of its own, as in neverlight-pgtop.
         let runs: Vec<_> = (0..panes)
             .map(|_| {
                 let db = db.clone();
@@ -64,18 +64,18 @@ async fn until_answered(db: &DbClient, panes: usize, within: Duration) -> Option
     None
 }
 
-/// pgtop's backends terminated from another session: the next refresh
+/// neverlight-pgtop's backends terminated from another session: the next refresh
 /// gets a new connection, and any refresh in between is unreachable, not
 /// an error to show.
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn terminated_backends_are_replaced() {
-    let role = unique("pgtop_terminated");
+    let role = unique("neverlight_pgtop_terminated");
     let setup = setup_session().await;
     setup
         .batch_execute(&format!(
             "CREATE ROLE {role} LOGIN PASSWORD '{}' IN ROLE pg_monitor",
-            env("PGTOP_LIVE_PASSWORD")
+            env("NEVERLIGHT_PGTOP_LIVE_PASSWORD")
         ))
         .await
         .expect("create role");
@@ -113,12 +113,12 @@ async fn terminated_backends_are_replaced() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_query_answered_by_the_termination_is_unreachable() {
-    let role = unique("pgtop_racing");
+    let role = unique("neverlight_pgtop_racing");
     let setup = setup_session().await;
     setup
         .batch_execute(&format!(
             "CREATE ROLE {role} LOGIN PASSWORD '{}' IN ROLE pg_monitor",
-            env("PGTOP_LIVE_PASSWORD")
+            env("NEVERLIGHT_PGTOP_LIVE_PASSWORD")
         ))
         .await
         .expect("create role");
@@ -154,13 +154,13 @@ async fn a_query_answered_by_the_termination_is_unreachable() {
     );
 }
 
-/// The server goes away under four panes refreshing every 100 ms: pgtop
+/// The server goes away under four panes refreshing every 100 ms: neverlight-pgtop
 /// sees it, tries one connect at a time, spaced by the backoff, and is
 /// back within a backoff of the server's return.
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_server_that_goes_away_is_retried_one_at_a_time_and_recovered() {
-    let flaky = Flaky::start(env("PGTOP_LIVE_PORT").parse().expect(NEEDS_DB)).await;
+    let flaky = Flaky::start(env("NEVERLIGHT_PGTOP_LIVE_PORT").parse().expect(NEEDS_DB)).await;
     let db = through(&flaky, SslMode::Prefer, LimitsVia::Auto);
     assert_eq!(refresh(&db).await, Ok(()));
 
@@ -197,13 +197,13 @@ async fn a_server_that_goes_away_is_retried_one_at_a_time_and_recovered() {
     assert_eq!(db.link_status(), Status::Connected);
 }
 
-/// The server comes back without pgtop's limits (a pooler dropping the
+/// The server comes back without neverlight-pgtop's limits (a pooler dropping the
 /// startup options): the new connection is checked, refused and closed,
-/// and the link says why. Once the limits hold again, pgtop's back.
+/// and the link says why. Once the limits hold again, neverlight-pgtop's back.
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_server_back_without_the_limits_is_refused_and_says_so() {
-    let flaky = Flaky::start(env("PGTOP_LIVE_PORT").parse().expect(NEEDS_DB)).await;
+    let flaky = Flaky::start(env("NEVERLIGHT_PGTOP_LIVE_PORT").parse().expect(NEEDS_DB)).await;
     let db = through(&flaky, SslMode::Disable, LimitsVia::Startup);
     assert_eq!(refresh(&db).await, Ok(()));
 
@@ -221,19 +221,19 @@ async fn a_server_back_without_the_limits_is_refused_and_says_so() {
         panic!("connected without the limits: {status:?}");
     };
     assert!(
-        cause.contains("didn't apply pgtop's session limits"),
+        cause.contains("didn't apply neverlight-pgtop's session limits"),
         "{cause}"
     );
     assert!(back.is_some(), "not back once the limits held");
 }
 
 /// A server that takes the connection and never answers: the pool's
-/// create timeout gives up, and that counts as a failure, so pgtop backs
+/// create timeout gives up, and that counts as a failure, so neverlight-pgtop backs
 /// off from a hanging server too.
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_server_that_hangs_is_backed_off_from() {
-    let flaky = Flaky::start(env("PGTOP_LIVE_PORT").parse().expect(NEEDS_DB)).await;
+    let flaky = Flaky::start(env("NEVERLIGHT_PGTOP_LIVE_PORT").parse().expect(NEEDS_DB)).await;
     flaky.set(Mode::Hang);
     let db = through(&flaky, SslMode::Prefer, LimitsVia::Auto);
     assert_eq!(refresh(&db).await, Err(true));

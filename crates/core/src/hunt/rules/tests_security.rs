@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::hunt::{Finding, Kind, Severity};
-use pgtop_queries::queries::hunt::{
+use neverlight_pgtop_queries::queries::hunt::{
     HuntDefinerFunctions, HuntPrivilegedLogins, HuntPublicCreate, HuntPublicGrants,
 };
 

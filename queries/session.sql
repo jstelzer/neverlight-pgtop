@@ -1,5 +1,5 @@
 --! session_guards
--- What this session is held to, as the server sees it: the limits pgtop
+-- What this session is held to, as the server sees it: the limits neverlight-pgtop
 -- sends at connect time, and whether the connection is encrypted.
 SELECT
     current_setting('application_name') AS application_name,
