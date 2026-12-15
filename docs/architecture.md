@@ -219,7 +219,8 @@ While the server can't be reached, panes keep their last rows marked
 
 **Hunter's rules are pure, and found live** (#80). `pgtop_core::hunt` runs
 each check's query through the pool, one at a time, under the same limits
-as monitoring. `hunt/rules.rs` turns rows into findings, and
+as monitoring. `hunt/rules/`, a file per failure class (replication,
+vacuum, operations, configuration, schema), turns rows into findings, and
 `just check-architecture` keeps I/O out of it: no `async`, `DbClient`,
 `Session`, `tokio`, or `std::fs`/`net`/`process`/`io`.
 
@@ -228,7 +229,13 @@ How each rule is tested:
 - `tests/live/hunt.rs` breaks a fixture on the test server, expects the
   finding, fixes it and expects it gone. Fixtures: a slot, a failed unique
   build, a prepared transaction, a sequence at 99 of 100, a table without
-  autovacuum, a role with `synchronous_commit` off;
+  autovacuum, a role with `synchronous_commit` off, a foreign key without
+  an index, duplicate and redundant indexes, autovacuum thresholds above a
+  table's size. Next to each, what looks similar and must not be found (a
+  foreign key covered by an index in another column order, a unique
+  index under a longer one);
+- `every_query_runs_and_decodes` and `every_query_runs_as_pg_monitor` run
+  the hunt too, and fail on a query in `queries/hunt.sql` no check runs;
 - a role with only `LOGIN` gets `partial`, with the privilege named, where
   it can't see everything;
 - the JSON report's shape is pinned by a test: changing it means bumping

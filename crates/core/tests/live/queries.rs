@@ -1,6 +1,7 @@
 use crate::common::*;
 use pgtop_core::config::{SessionLimits, SslMode};
 use pgtop_core::db::DbClient;
+use pgtop_core::hunt::{Status, Thresholds};
 use std::time::Duration;
 
 /// Give the server what pgtop exists to show: a session idle in a
@@ -101,6 +102,27 @@ async fn run_every_query(db: &DbClient) -> (Vec<&'static str>, Vec<String>) {
         hba_file_problems,
         ident_file_problems,
     );
+    // The hunt's queries run through its checks: a check whose query fails
+    // reports Error. A task of its own: polled inside this function's
+    // (large, in a debug build) frame, it overflows a test thread's stack.
+    ran.push("hunt");
+    let hunter = db.clone();
+    let hunt = tokio::spawn(async move {
+        hunter
+            .hunt(&Thresholds::default())
+            .await
+            .map_err(|e| format!("{e:?}"))
+    });
+    match hunt.await.expect("the hunt's task") {
+        Ok(report) => failed.extend(
+            report
+                .checks
+                .iter()
+                .filter(|c| c.status == Status::Error)
+                .map(|c| format!("hunt {}: {}", c.id, c.notes.join("; "))),
+        ),
+        Err(e) => failed.push(format!("hunt: {e:?}")),
+    }
     (ran, failed)
 }
 
@@ -132,6 +154,16 @@ async fn every_query_runs_and_decodes() {
         !defined.is_empty() && missing.is_empty(),
         "every_query_runs_and_decodes doesn't run: {missing:?}"
     );
+
+    // And every hunt query is one a check runs.
+    let checks = include_str!("../../src/hunt/mod.rs");
+    let unused: Vec<_> = include_str!("../../../../queries/hunt.sql")
+        .lines()
+        .filter_map(|line| line.strip_prefix("--! "))
+        .map(str::trim)
+        .filter(|name| !checks.contains(&format!("{name}()")))
+        .collect();
+    assert!(unused.is_empty(), "no hunt check runs: {unused:?}");
 }
 
 /// The role the README recommends: `pg_monitor`, no superuser. Every query

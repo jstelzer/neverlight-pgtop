@@ -400,9 +400,13 @@ monitoring: read-only, one query at a time.
 | `vacuum.wraparound` | XID or multixact age: critical from 50% of 2^31; high past 1.5 × the freeze max age |
 | `vacuum.xmin_held` | an xmin holder: high from 100M XIDs, medium from 10M |
 | `vacuum.autovacuum_off` | `autovacuum` or `track_counts` off high; a table with it off medium |
+| `vacuum.autovacuum_unreachable` | a table's own threshold above its row count (vacuum or analyze): medium once changed rows pass the server's default trigger, else low; its insert-driven vacuum off: low |
 | `operations.prepared_xact_stale` | a prepared transaction: high after 1 h, medium after 5 min |
 | `operations.invalid_index` | high if still maintained on writes, else medium |
 | `schema.sequence_exhaustion` | critical from 98% used, high from 90%, medium from 75% |
+| `schema.fk_unindexed` | **advice**: a foreign key no index leads with; medium from a 100 MiB referencing table, low from 1 MiB |
+| `schema.index_duplicate` | the same index twice: medium from 1 GiB, else low |
+| `schema.index_redundant` | **advice**: a plain btree whose columns lead another's: low |
 
 Index, table and sequence checks look at the database the remote connects
 to. A check that needs a privilege the role lacks says what it couldn't

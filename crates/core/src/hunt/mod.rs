@@ -15,7 +15,8 @@ pub mod rules;
 use crate::db::{DbClient, describe};
 use crate::sessions::Sessions;
 use pgtop_queries::queries::hunt::{
-    hunt_archiver, hunt_autovacuum_off, hunt_context, hunt_prepared, hunt_settings, hunt_slots,
+    hunt_archiver, hunt_autovacuum_off, hunt_autovacuum_thresholds, hunt_context,
+    hunt_fk_unindexed, hunt_index_overlap, hunt_prepared, hunt_settings, hunt_slots,
     hunt_unreadable_sequences, hunt_wraparound,
 };
 use pgtop_queries::queries::top_bar_query::sessions_visible;
@@ -147,6 +148,14 @@ pub struct Thresholds {
     pub sequence_medium_pct: f64,
     pub sequence_high_pct: f64,
     pub sequence_critical_pct: f64,
+    /// A foreign key's referencing table smaller than this isn't reported.
+    pub fk_min_bytes: i64,
+    pub fk_medium_bytes: i64,
+    /// A duplicate index this big is medium.
+    pub index_large_bytes: i64,
+    /// A table with fewer rows (or never analyzed) isn't judged on its
+    /// autovacuum thresholds.
+    pub autovacuum_min_rows: f64,
 }
 
 impl Default for Thresholds {
@@ -162,6 +171,10 @@ impl Default for Thresholds {
             sequence_medium_pct: 75.0,
             sequence_high_pct: 90.0,
             sequence_critical_pct: 98.0,
+            fk_min_bytes: 1 << 20,
+            fk_medium_bytes: 100 << 20,
+            index_large_bytes: 1 << 30,
+            autovacuum_min_rows: 1000.0,
         }
     }
 }
@@ -178,7 +191,10 @@ pub enum Check {
     PreparedXacts,
     InvalidIndexes,
     AutovacuumTables,
+    AutovacuumThresholds,
     Sequences,
+    ForeignKeys,
+    IndexOverlap,
 }
 
 impl Check {
@@ -192,7 +208,10 @@ impl Check {
         Check::PreparedXacts,
         Check::InvalidIndexes,
         Check::AutovacuumTables,
+        Check::AutovacuumThresholds,
         Check::Sequences,
+        Check::ForeignKeys,
+        Check::IndexOverlap,
     ];
 
     pub fn id(self) -> &'static str {
@@ -207,6 +226,9 @@ impl Check {
             Check::InvalidIndexes => "invalid_indexes",
             Check::AutovacuumTables => "autovacuum_tables",
             Check::Sequences => "sequences",
+            Check::AutovacuumThresholds => "autovacuum_thresholds",
+            Check::ForeignKeys => "foreign_keys",
+            Check::IndexOverlap => "index_overlap",
         }
     }
 
@@ -222,6 +244,9 @@ impl Check {
             Check::InvalidIndexes => "Invalid indexes (this database)",
             Check::AutovacuumTables => "Tables without autovacuum (this database)",
             Check::Sequences => "Sequences near their limit (this database)",
+            Check::AutovacuumThresholds => "Autovacuum thresholds per table (this database)",
+            Check::ForeignKeys => "Foreign keys without an index (this database)",
+            Check::IndexOverlap => "Duplicate and redundant indexes (this database)",
         }
     }
 }
@@ -350,6 +375,27 @@ impl DbClient {
                 let session = self.session().await?;
                 checked(rules::autovacuum_tables(
                     &hunt_autovacuum_off().bind(&session).all().await?,
+                ))
+            }
+            Check::AutovacuumThresholds => {
+                let session = self.session().await?;
+                checked(rules::autovacuum_thresholds(
+                    &hunt_autovacuum_thresholds().bind(&session).all().await?,
+                    t,
+                ))
+            }
+            Check::ForeignKeys => {
+                let session = self.session().await?;
+                checked(rules::fk_unindexed(
+                    &hunt_fk_unindexed().bind(&session).all().await?,
+                    t,
+                ))
+            }
+            Check::IndexOverlap => {
+                let session = self.session().await?;
+                checked(rules::index_overlap(
+                    &hunt_index_overlap().bind(&session).all().await?,
+                    t,
                 ))
             }
             Check::Sequences => {
