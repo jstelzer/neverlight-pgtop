@@ -10,25 +10,25 @@ use pgtop_core::db::DbClient;
 use pgtop_core::hunt::{Finding, Report, Severity, Status, Thresholds};
 use std::time::Duration;
 
-fn thresholds() -> Thresholds {
+pub fn thresholds() -> Thresholds {
     Thresholds {
         prepared_medium: Duration::ZERO,
         ..Thresholds::default()
     }
 }
 
-async fn hunt(db: &DbClient) -> Report {
+pub async fn hunt(db: &DbClient) -> Report {
     db.hunt(&thresholds()).await.expect("the hunt runs")
 }
 
-fn found<'a>(report: &'a Report, rule: &str, object: &str) -> Option<&'a Finding> {
+pub fn found<'a>(report: &'a Report, rule: &str, object: &str) -> Option<&'a Finding> {
     report
         .findings
         .iter()
         .find(|f| f.rule == rule && f.object.contains(object))
 }
 
-fn no_errors(report: &Report) {
+pub fn no_errors(report: &Report) {
     let errors: Vec<_> = report
         .checks
         .iter()
@@ -39,7 +39,7 @@ fn no_errors(report: &Report) {
 
 /// Run fixture SQL, naming it if it fails. Never one with a password in
 /// it: `login_role` creates roles.
-async fn setup(sql: &str) {
+pub async fn setup(sql: &str) {
     setup_session().await.batch_execute(sql).await.expect(sql);
 }
 

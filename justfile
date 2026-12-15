@@ -81,8 +81,8 @@ check-architecture:
 
     # Hunter's rules are pure: rows in, findings out, no I/O (#80). The
     # checks that run their queries are hunt/mod.rs's.
-    hits=$(grep -nE '\basync\b|\.await|DbClient|Session|tokio|std::(fs|net|process|io)' crates/core/src/hunt/rules.rs || true)
-    [ -z "$hits" ] || fail "crates/core/src/hunt/rules.rs does no I/O: each rule takes rows and returns findings (docs/architecture.md):"$'\n'"$hits"
+    hits=$(grep -rnE '\basync\b|\.await|DbClient|Session|tokio|std::(fs|net|process|io)' crates/core/src/hunt/rules/ || true)
+    [ -z "$hits" ] || fail "crates/core/src/hunt/rules/ does no I/O: each rule takes rows and returns findings (docs/architecture.md):"$'\n'"$hits"
     # The postgres image keeps its data in an anonymous volume: a container
     # removed without -v leaves it behind, ~100 MB a test run.
     hits=$(grep -nE 'docker rm [-"$]' justfile | grep -vE 'docker rm( -f)? -v ' || true)

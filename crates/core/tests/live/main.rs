@@ -11,6 +11,7 @@ mod credentials;
 mod flaky;
 mod health;
 mod hunt;
+mod hunt_schema;
 mod pooler;
 mod queries;
 mod reconnect;

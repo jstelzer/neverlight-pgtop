@@ -415,6 +415,327 @@ impl HuntAutovacuumOff {
         ]
     }
 }
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntFkUnindexed {
+    pub constraint_name: String,
+    pub table_name: String,
+    pub referenced_table: String,
+    pub columns: String,
+    pub table_bytes: i64,
+    pub referenced_changes: i64,
+}
+pub struct HuntFkUnindexedBorrowed<'a> {
+    pub constraint_name: &'a str,
+    pub table_name: &'a str,
+    pub referenced_table: &'a str,
+    pub columns: &'a str,
+    pub table_bytes: i64,
+    pub referenced_changes: i64,
+}
+impl<'a> From<HuntFkUnindexedBorrowed<'a>> for HuntFkUnindexed {
+    fn from(
+        HuntFkUnindexedBorrowed {
+            constraint_name,
+            table_name,
+            referenced_table,
+            columns,
+            table_bytes,
+            referenced_changes,
+        }: HuntFkUnindexedBorrowed<'a>,
+    ) -> Self {
+        Self {
+            constraint_name: constraint_name.into(),
+            table_name: table_name.into(),
+            referenced_table: referenced_table.into(),
+            columns: columns.into(),
+            table_bytes,
+            referenced_changes,
+        }
+    }
+}
+impl HuntFkUnindexed {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "constraint_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "table_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "referenced_table",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "columns",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "table_bytes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "referenced_changes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntIndexOverlap {
+    pub overlap: String,
+    pub table_name: String,
+    pub dropped: String,
+    pub kept: String,
+    pub dropped_definition: String,
+    pub kept_definition: String,
+    pub dropped_bytes: i64,
+    pub dropped_scans: i64,
+    pub dropped_constrained: bool,
+}
+pub struct HuntIndexOverlapBorrowed<'a> {
+    pub overlap: &'a str,
+    pub table_name: &'a str,
+    pub dropped: &'a str,
+    pub kept: &'a str,
+    pub dropped_definition: &'a str,
+    pub kept_definition: &'a str,
+    pub dropped_bytes: i64,
+    pub dropped_scans: i64,
+    pub dropped_constrained: bool,
+}
+impl<'a> From<HuntIndexOverlapBorrowed<'a>> for HuntIndexOverlap {
+    fn from(
+        HuntIndexOverlapBorrowed {
+            overlap,
+            table_name,
+            dropped,
+            kept,
+            dropped_definition,
+            kept_definition,
+            dropped_bytes,
+            dropped_scans,
+            dropped_constrained,
+        }: HuntIndexOverlapBorrowed<'a>,
+    ) -> Self {
+        Self {
+            overlap: overlap.into(),
+            table_name: table_name.into(),
+            dropped: dropped.into(),
+            kept: kept.into(),
+            dropped_definition: dropped_definition.into(),
+            kept_definition: kept_definition.into(),
+            dropped_bytes,
+            dropped_scans,
+            dropped_constrained,
+        }
+    }
+}
+impl HuntIndexOverlap {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "overlap",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "table_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "dropped",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "kept",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "dropped_definition",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "kept_definition",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "dropped_bytes",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "dropped_scans",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "dropped_constrained",
+                rust_type: "bool",
+                pg_type: "pg_catalog.bool",
+            },
+        ]
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct HuntAutovacuumThresholds {
+    pub table_name: String,
+    pub options: String,
+    pub live_rows: f64,
+    pub dead_rows: i64,
+    pub changed_since_analyze: i64,
+    pub vacuum_threshold: f64,
+    pub vacuum_scale_factor: f64,
+    pub analyze_threshold: f64,
+    pub analyze_scale_factor: f64,
+    pub insert_threshold: f64,
+    pub default_vacuum_threshold: f64,
+    pub default_vacuum_scale_factor: f64,
+    pub default_analyze_threshold: f64,
+    pub default_analyze_scale_factor: f64,
+}
+pub struct HuntAutovacuumThresholdsBorrowed<'a> {
+    pub table_name: &'a str,
+    pub options: &'a str,
+    pub live_rows: f64,
+    pub dead_rows: i64,
+    pub changed_since_analyze: i64,
+    pub vacuum_threshold: f64,
+    pub vacuum_scale_factor: f64,
+    pub analyze_threshold: f64,
+    pub analyze_scale_factor: f64,
+    pub insert_threshold: f64,
+    pub default_vacuum_threshold: f64,
+    pub default_vacuum_scale_factor: f64,
+    pub default_analyze_threshold: f64,
+    pub default_analyze_scale_factor: f64,
+}
+impl<'a> From<HuntAutovacuumThresholdsBorrowed<'a>> for HuntAutovacuumThresholds {
+    fn from(
+        HuntAutovacuumThresholdsBorrowed {
+            table_name,
+            options,
+            live_rows,
+            dead_rows,
+            changed_since_analyze,
+            vacuum_threshold,
+            vacuum_scale_factor,
+            analyze_threshold,
+            analyze_scale_factor,
+            insert_threshold,
+            default_vacuum_threshold,
+            default_vacuum_scale_factor,
+            default_analyze_threshold,
+            default_analyze_scale_factor,
+        }: HuntAutovacuumThresholdsBorrowed<'a>,
+    ) -> Self {
+        Self {
+            table_name: table_name.into(),
+            options: options.into(),
+            live_rows,
+            dead_rows,
+            changed_since_analyze,
+            vacuum_threshold,
+            vacuum_scale_factor,
+            analyze_threshold,
+            analyze_scale_factor,
+            insert_threshold,
+            default_vacuum_threshold,
+            default_vacuum_scale_factor,
+            default_analyze_threshold,
+            default_analyze_scale_factor,
+        }
+    }
+}
+impl HuntAutovacuumThresholds {
+    pub fn field_metadata() -> &'static [FieldMetadata] {
+        &[
+            FieldMetadata {
+                name: "table_name",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "options",
+                rust_type: "String",
+                pg_type: "pg_catalog.text",
+            },
+            FieldMetadata {
+                name: "live_rows",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "dead_rows",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "changed_since_analyze",
+                rust_type: "i64",
+                pg_type: "pg_catalog.int8",
+            },
+            FieldMetadata {
+                name: "vacuum_threshold",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "vacuum_scale_factor",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "analyze_threshold",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "analyze_scale_factor",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "insert_threshold",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "default_vacuum_threshold",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "default_vacuum_scale_factor",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "default_analyze_threshold",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+            FieldMetadata {
+                name: "default_analyze_scale_factor",
+                rust_type: "f64",
+                pg_type: "pg_catalog.float8",
+            },
+        ]
+    }
+}
 use crate::client::async_::GenericClient;
 use futures::{self, StreamExt, TryStreamExt};
 pub struct HuntContextQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
@@ -947,6 +1268,208 @@ where
         Ok(mapped)
     }
 }
+pub struct HuntFkUnindexedQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<HuntFkUnindexedBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntFkUnindexedBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntFkUnindexedQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntFkUnindexedBorrowed) -> R,
+    ) -> HuntFkUnindexedQuery<'c, 'a, 's, C, R, N> {
+        HuntFkUnindexedQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct HuntIndexOverlapQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor: fn(&tokio_postgres::Row) -> Result<HuntIndexOverlapBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntIndexOverlapBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntIndexOverlapQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntIndexOverlapBorrowed) -> R,
+    ) -> HuntIndexOverlapQuery<'c, 'a, 's, C, R, N> {
+        HuntIndexOverlapQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
+pub struct HuntAutovacuumThresholdsQuery<'c, 'a, 's, C: GenericClient, T, const N: usize> {
+    client: &'c C,
+    params: [&'a (dyn postgres_types::ToSql + Sync); N],
+    query: &'static str,
+    cached: Option<&'s tokio_postgres::Statement>,
+    extractor:
+        fn(&tokio_postgres::Row) -> Result<HuntAutovacuumThresholdsBorrowed, tokio_postgres::Error>,
+    mapper: fn(HuntAutovacuumThresholdsBorrowed) -> T,
+}
+impl<'c, 'a, 's, C, T: 'c, const N: usize> HuntAutovacuumThresholdsQuery<'c, 'a, 's, C, T, N>
+where
+    C: GenericClient,
+{
+    pub fn map<R>(
+        self,
+        mapper: fn(HuntAutovacuumThresholdsBorrowed) -> R,
+    ) -> HuntAutovacuumThresholdsQuery<'c, 'a, 's, C, R, N> {
+        HuntAutovacuumThresholdsQuery {
+            client: self.client,
+            params: self.params,
+            query: self.query,
+            cached: self.cached,
+            extractor: self.extractor,
+            mapper,
+        }
+    }
+    pub async fn one(self) -> Result<T, tokio_postgres::Error> {
+        let row =
+            crate::client::async_::one(self.client, self.query, &self.params, self.cached).await?;
+        Ok((self.mapper)((self.extractor)(&row)?))
+    }
+    pub async fn all(self) -> Result<Vec<T>, tokio_postgres::Error> {
+        self.iter().await?.try_collect().await
+    }
+    pub async fn opt(self) -> Result<Option<T>, tokio_postgres::Error> {
+        let opt_row =
+            crate::client::async_::opt(self.client, self.query, &self.params, self.cached).await?;
+        Ok(opt_row
+            .map(|row| {
+                let extracted = (self.extractor)(&row)?;
+                Ok((self.mapper)(extracted))
+            })
+            .transpose()?)
+    }
+    pub async fn iter(
+        self,
+    ) -> Result<
+        impl futures::Stream<Item = Result<T, tokio_postgres::Error>> + 'c,
+        tokio_postgres::Error,
+    > {
+        let stream = crate::client::async_::raw(
+            self.client,
+            self.query,
+            crate::slice_iter(&self.params),
+            self.cached,
+        )
+        .await?;
+        let mapped = stream
+            .map(move |res| {
+                res.and_then(|row| {
+                    let extracted = (self.extractor)(&row)?;
+                    Ok((self.mapper)(extracted))
+                })
+            })
+            .into_stream();
+        Ok(mapped)
+    }
+}
 pub struct HuntContextStmt(&'static str, Option<tokio_postgres::Statement>);
 pub fn hunt_context() -> HuntContextStmt {
     HuntContextStmt(
@@ -1237,6 +1760,137 @@ impl HuntAutovacuumOffStmt {
                 })
             },
             mapper: |it| HuntAutovacuumOff::from(it),
+        }
+    }
+}
+pub struct HuntFkUnindexedStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_fk_unindexed() -> HuntFkUnindexedStmt {
+    HuntFkUnindexedStmt(
+        "WITH fk AS ( SELECT c.conname, c.conrelid, c.confrelid, c.conkey, (SELECT array_agg(k ORDER BY k) FROM unnest(c.conkey) k) AS keys FROM pg_constraint c JOIN pg_class r ON r.oid = c.conrelid JOIN pg_namespace n ON n.oid = r.relnamespace WHERE c.contype = 'f' AND c.conparentid = 0 AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' ) SELECT fk.conname::text AS constraint_name, fk.conrelid::regclass::text AS table_name, fk.confrelid::regclass::text AS referenced_table, (SELECT string_agg(a.attname::text, ', ' ORDER BY k.ord) FROM unnest(fk.conkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = fk.conrelid AND a.attnum = k.attnum) AS columns, COALESCE((SELECT sum(pg_table_size(p.relid)) FROM pg_partition_tree(fk.conrelid) p WHERE p.isleaf), pg_table_size(fk.conrelid))::bigint AS table_bytes, COALESCE((SELECT sum(s.n_tup_upd + s.n_tup_del) FROM pg_partition_tree(fk.confrelid) p JOIN pg_stat_all_tables s ON s.relid = p.relid), (SELECT s.n_tup_upd + s.n_tup_del FROM pg_stat_all_tables s WHERE s.relid = fk.confrelid), 0)::bigint AS referenced_changes FROM fk WHERE NOT EXISTS ( SELECT 1 FROM pg_index i WHERE i.indrelid = fk.conrelid AND i.indisvalid AND i.indpred IS NULL AND i.indnkeyatts >= cardinality(fk.conkey) AND (SELECT array_agg(i.indkey[s] ORDER BY i.indkey[s]) FROM generate_series(0, cardinality(fk.conkey) - 1) s) = fk.keys ) ORDER BY table_bytes DESC, table_name, constraint_name",
+        None,
+    )
+}
+impl HuntFkUnindexedStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntFkUnindexedQuery<'c, 'a, 's, C, HuntFkUnindexed, 0> {
+        HuntFkUnindexedQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntFkUnindexedBorrowed, tokio_postgres::Error> {
+                Ok(HuntFkUnindexedBorrowed {
+                    constraint_name: row.try_get(0)?,
+                    table_name: row.try_get(1)?,
+                    referenced_table: row.try_get(2)?,
+                    columns: row.try_get(3)?,
+                    table_bytes: row.try_get(4)?,
+                    referenced_changes: row.try_get(5)?,
+                })
+            },
+            mapper: |it| HuntFkUnindexed::from(it),
+        }
+    }
+}
+pub struct HuntIndexOverlapStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_index_overlap() -> HuntIndexOverlapStmt {
+    HuntIndexOverlapStmt(
+        "WITH ix AS ( SELECT i.indexrelid, i.indrelid, i.indisunique, i.indisprimary, i.indnkeyatts, i.indnatts, i.indkey, i.indclass, i.indcollation, i.indoption, pg_get_expr(i.indexprs, i.indrelid) AS exprs, pg_get_expr(i.indpred, i.indrelid) AS pred, c.relam, EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.indexrelid) AS constrained FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE i.indisvalid AND i.indislive AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_toast' AND NOT EXISTS (SELECT 1 FROM pg_inherits h WHERE h.inhrelid = i.indexrelid) ), pairs AS ( SELECT 'duplicate' AS overlap, a.*, b.indexrelid AS kept FROM ix a JOIN ix b ON b.indrelid = a.indrelid AND b.indexrelid <> a.indexrelid WHERE a.relam = b.relam AND a.indkey::text = b.indkey::text AND a.indclass::text = b.indclass::text AND a.indcollation::text = b.indcollation::text AND a.indoption::text = b.indoption::text AND a.exprs IS NOT DISTINCT FROM b.exprs AND a.pred IS NOT DISTINCT FROM b.pred AND (a.indisprimary, a.constrained, a.indisunique, b.indexrelid) < (b.indisprimary, b.constrained, b.indisunique, a.indexrelid) UNION ALL SELECT 'prefix', a.*, b.indexrelid FROM ix a JOIN ix b ON b.indrelid = a.indrelid AND b.indexrelid <> a.indexrelid JOIN pg_am am ON am.oid = a.relam AND am.amname = 'btree' WHERE b.relam = a.relam AND NOT a.indisunique AND NOT a.constrained AND a.indnatts = a.indnkeyatts AND a.indnkeyatts < b.indnkeyatts AND a.exprs IS NULL AND b.exprs IS NULL AND a.pred IS NOT DISTINCT FROM b.pred AND NOT EXISTS ( SELECT 1 FROM generate_series(0, a.indnkeyatts - 1) s WHERE a.indkey[s] <> b.indkey[s] OR a.indclass[s] <> b.indclass[s] OR a.indcollation[s] <> b.indcollation[s] OR a.indoption[s] <> b.indoption[s]) ) SELECT p.overlap::text AS overlap, p.indrelid::regclass::text AS table_name, p.indexrelid::regclass::text AS dropped, p.kept::regclass::text AS kept, pg_get_indexdef(p.indexrelid) AS dropped_definition, pg_get_indexdef(p.kept) AS kept_definition, COALESCE((SELECT sum(pg_relation_size(t.relid)) FROM pg_partition_tree(p.indexrelid) t WHERE t.isleaf), pg_relation_size(p.indexrelid))::bigint AS dropped_bytes, COALESCE((SELECT sum(s.idx_scan) FROM pg_partition_tree(p.indexrelid) t JOIN pg_stat_all_indexes s ON s.indexrelid = t.relid), (SELECT s.idx_scan FROM pg_stat_all_indexes s WHERE s.indexrelid = p.indexrelid), 0)::bigint AS dropped_scans, p.constrained AS dropped_constrained FROM pairs p ORDER BY dropped_bytes DESC, table_name, dropped",
+        None,
+    )
+}
+impl HuntIndexOverlapStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntIndexOverlapQuery<'c, 'a, 's, C, HuntIndexOverlap, 0> {
+        HuntIndexOverlapQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntIndexOverlapBorrowed, tokio_postgres::Error> {
+                Ok(HuntIndexOverlapBorrowed {
+                    overlap: row.try_get(0)?,
+                    table_name: row.try_get(1)?,
+                    dropped: row.try_get(2)?,
+                    kept: row.try_get(3)?,
+                    dropped_definition: row.try_get(4)?,
+                    kept_definition: row.try_get(5)?,
+                    dropped_bytes: row.try_get(6)?,
+                    dropped_scans: row.try_get(7)?,
+                    dropped_constrained: row.try_get(8)?,
+                })
+            },
+            mapper: |it| HuntIndexOverlap::from(it),
+        }
+    }
+}
+pub struct HuntAutovacuumThresholdsStmt(&'static str, Option<tokio_postgres::Statement>);
+pub fn hunt_autovacuum_thresholds() -> HuntAutovacuumThresholdsStmt {
+    HuntAutovacuumThresholdsStmt(
+        "WITH t AS ( SELECT c.oid, c.reltuples, c.reloptions, (n.nspname || '.' || c.relname)::text AS table_name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'm') AND EXISTS (SELECT 1 FROM unnest(c.reloptions) o WHERE o ~ '^autovacuum_(vacuum|analyze)_') AND NOT ('autovacuum_enabled=false' = ANY (c.reloptions)) ), o AS ( SELECT t.*, (SELECT split_part(o, '=', 2) FROM unnest(t.reloptions) o WHERE split_part(o, '=', 1) = 'autovacuum_vacuum_threshold') AS vt, (SELECT split_part(o, '=', 2) FROM unnest(t.reloptions) o WHERE split_part(o, '=', 1) = 'autovacuum_vacuum_scale_factor') AS vsf, (SELECT split_part(o, '=', 2) FROM unnest(t.reloptions) o WHERE split_part(o, '=', 1) = 'autovacuum_analyze_threshold') AS at, (SELECT split_part(o, '=', 2) FROM unnest(t.reloptions) o WHERE split_part(o, '=', 1) = 'autovacuum_analyze_scale_factor') AS asf, (SELECT split_part(o, '=', 2) FROM unnest(t.reloptions) o WHERE split_part(o, '=', 1) = 'autovacuum_vacuum_insert_threshold') AS it FROM t ) SELECT o.table_name, array_to_string(ARRAY(SELECT x FROM unnest(o.reloptions) x WHERE x ~ '^autovacuum_' ORDER BY x), ', ') AS options, o.reltuples::float8 AS live_rows, COALESCE(s.n_dead_tup, 0)::bigint AS dead_rows, COALESCE(s.n_mod_since_analyze, 0)::bigint AS changed_since_analyze, COALESCE(o.vt, current_setting('autovacuum_vacuum_threshold'))::float8 AS vacuum_threshold, COALESCE(o.vsf, current_setting('autovacuum_vacuum_scale_factor'))::float8 AS vacuum_scale_factor, COALESCE(o.at, current_setting('autovacuum_analyze_threshold'))::float8 AS analyze_threshold, COALESCE(o.asf, current_setting('autovacuum_analyze_scale_factor'))::float8 AS analyze_scale_factor, COALESCE(o.it, current_setting('autovacuum_vacuum_insert_threshold'))::float8 AS insert_threshold, current_setting('autovacuum_vacuum_threshold')::float8 AS default_vacuum_threshold, current_setting('autovacuum_vacuum_scale_factor')::float8 AS default_vacuum_scale_factor, current_setting('autovacuum_analyze_threshold')::float8 AS default_analyze_threshold, current_setting('autovacuum_analyze_scale_factor')::float8 AS default_analyze_scale_factor FROM o LEFT JOIN pg_stat_all_tables s ON s.relid = o.oid ORDER BY o.table_name",
+        None,
+    )
+}
+impl HuntAutovacuumThresholdsStmt {
+    pub async fn prepare<'a, C: GenericClient>(
+        mut self,
+        client: &'a C,
+    ) -> Result<Self, tokio_postgres::Error> {
+        self.1 = Some(client.prepare(self.0).await?);
+        Ok(self)
+    }
+    pub fn bind<'c, 'a, 's, C: GenericClient>(
+        &'s self,
+        client: &'c C,
+    ) -> HuntAutovacuumThresholdsQuery<'c, 'a, 's, C, HuntAutovacuumThresholds, 0> {
+        HuntAutovacuumThresholdsQuery {
+            client,
+            params: [],
+            query: self.0,
+            cached: self.1.as_ref(),
+            extractor: |
+                row: &tokio_postgres::Row,
+            | -> Result<HuntAutovacuumThresholdsBorrowed, tokio_postgres::Error> {
+                Ok(HuntAutovacuumThresholdsBorrowed {
+                    table_name: row.try_get(0)?,
+                    options: row.try_get(1)?,
+                    live_rows: row.try_get(2)?,
+                    dead_rows: row.try_get(3)?,
+                    changed_since_analyze: row.try_get(4)?,
+                    vacuum_threshold: row.try_get(5)?,
+                    vacuum_scale_factor: row.try_get(6)?,
+                    analyze_threshold: row.try_get(7)?,
+                    analyze_scale_factor: row.try_get(8)?,
+                    insert_threshold: row.try_get(9)?,
+                    default_vacuum_threshold: row.try_get(10)?,
+                    default_vacuum_scale_factor: row.try_get(11)?,
+                    default_analyze_threshold: row.try_get(12)?,
+                    default_analyze_scale_factor: row.try_get(13)?,
+                })
+            },
+            mapper: |it| HuntAutovacuumThresholds::from(it),
         }
     }
 }
