@@ -3,7 +3,7 @@
 use super::fact;
 use crate::db::SettingProblem;
 use crate::hunt::{Finding, Severity};
-use pgtop_queries::queries::hunt::HuntSettings;
+use neverlight_pgtop_queries::queries::hunt::HuntSettings;
 
 /// Configuration not in effect, and what couldn't be read: the gaps.
 pub fn settings_not_in_effect(rows: &[SettingProblem]) -> (Vec<Finding>, Vec<String>) {

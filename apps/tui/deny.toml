@@ -1,4 +1,4 @@
-# Architecture rules for pgtop (the terminal UI).
+# Architecture rules for neverlight-pgtop (the terminal UI).
 # `just check-architecture` runs `cargo deny check bans` with this file on this
 # crate's manifest, so the graph is this crate's own dependency tree, not the
 # workspace's. Each ban's reason names the rule it enforces
@@ -19,11 +19,11 @@ multiple-versions = "allow"
 # `wrappers` names the only crates allowed to depend on the banned crate
 # directly: anything else that does, this crate included, fails.
 deny = [
-    { crate = "tokio-postgres", wrappers = ["pgtop-core", "pgtop-queries", "deadpool-postgres", "postgres", "tokio-postgres-rustls"], reason = "every database call goes through pgtop-core, so session settings and safety limits are applied in one place (docs/architecture.md)" },
-    { crate = "deadpool-postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
-    { crate = "aws-config", wrappers = ["pgtop-core"], reason = "AWS credentials and RDS IAM tokens are core's (docs/architecture.md)" },
-    { crate = "deadpool", wrappers = ["pgtop-core", "deadpool-postgres", "deadpool-runtime"], reason = "the pool is core's: credentials and session limits per connection (docs/architecture.md)" },
-    { crate = "postgres", wrappers = ["pgtop-queries"], reason = "every database call goes through pgtop-core (docs/architecture.md)" },
-    { crate = "keyring-core", wrappers = ["pgtop-core", "apple-native-keyring-store", "zbus-secret-service-keyring-store"], reason = "credential storage belongs to pgtop-core (docs/architecture.md)" },
-    { crate = "dirs", wrappers = ["pgtop-core"], reason = "config storage belongs to pgtop-core (docs/architecture.md)" },
+    { crate = "tokio-postgres", wrappers = ["neverlight-pgtop-core", "neverlight-pgtop-queries", "deadpool-postgres", "postgres", "tokio-postgres-rustls"], reason = "every database call goes through neverlight-pgtop-core, so session settings and safety limits are applied in one place (docs/architecture.md)" },
+    { crate = "deadpool-postgres", wrappers = ["neverlight-pgtop-queries"], reason = "every database call goes through neverlight-pgtop-core (docs/architecture.md)" },
+    { crate = "aws-config", wrappers = ["neverlight-pgtop-core"], reason = "AWS credentials and RDS IAM tokens are core's (docs/architecture.md)" },
+    { crate = "deadpool", wrappers = ["neverlight-pgtop-core", "deadpool-postgres", "deadpool-runtime"], reason = "the pool is core's: credentials and session limits per connection (docs/architecture.md)" },
+    { crate = "postgres", wrappers = ["neverlight-pgtop-queries"], reason = "every database call goes through neverlight-pgtop-core (docs/architecture.md)" },
+    { crate = "keyring-core", wrappers = ["neverlight-pgtop-core", "apple-native-keyring-store", "zbus-secret-service-keyring-store"], reason = "credential storage belongs to neverlight-pgtop-core (docs/architecture.md)" },
+    { crate = "dirs", wrappers = ["neverlight-pgtop-core"], reason = "config storage belongs to neverlight-pgtop-core (docs/architecture.md)" },
 ]

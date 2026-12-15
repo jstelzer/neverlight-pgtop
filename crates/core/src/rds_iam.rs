@@ -4,7 +4,7 @@
 //! until shortly before it (or the credentials that signed it) runs out,
 //! then a fresh one is signed. The AWS credentials come from aws-config's
 //! chain for the remote's profile: SSO, `credential_process`, static keys,
-//! the environment, an instance role. pgtop never runs `aws sso login`;
+//! the environment, an instance role. neverlight-pgtop never runs `aws sso login`;
 //! when the credentials are gone it says to, and picks up new ones on the
 //! next connection once they're there.
 
@@ -182,7 +182,7 @@ impl IamTokens {
             Refresh::Chain => "no AWS credentials from the environment or instance role".into(),
         };
         CredentialError::new(format!(
-            "{what}; pgtop picks new ones up by itself ({})",
+            "{what}; neverlight-pgtop picks new ones up by itself ({})",
             crate::db::describe(e)
         ))
     }

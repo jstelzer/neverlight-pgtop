@@ -1,7 +1,7 @@
 //! Layouts: what the TUI shows, as tabs of panes. A tab is a tree of
 //! two-way splits; each leaf is a pane showing one catalog query, named as
 //! the catalog names it (`active_connections`). Saved as JSON in
-//! `~/.config/pgtop/layouts/<name>.json`, private like the config.
+//! `~/.config/neverlight-pgtop/layouts/<name>.json`, private like the config.
 //!
 //! ```json
 //! {"tabs": [{"title": "Main", "root":
@@ -141,9 +141,9 @@ pub fn check_name(name: &str) -> Result<(), String> {
     }
 }
 
-/// The layouts directory, under pgtop's config directory.
+/// The layouts directory, under neverlight-pgtop's config directory.
 pub fn dir() -> io::Result<PathBuf> {
-    Ok(crate::config::pgtop_dir()?.join(LAYOUTS_DIR))
+    Ok(crate::config::neverlight_pgtop_dir()?.join(LAYOUTS_DIR))
 }
 
 fn path_in(dir: &Path, name: &str) -> io::Result<PathBuf> {

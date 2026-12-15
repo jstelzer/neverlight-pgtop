@@ -5,7 +5,7 @@
 
 use crate::common::*;
 use crate::hunt::{found, hunt, no_errors, setup};
-use pgtop_core::hunt::{Finding, Kind, Severity};
+use neverlight_pgtop_core::hunt::{Finding, Kind, Severity};
 
 fn evidence<'a>(f: &'a Finding, name: &str) -> &'a str {
     f.evidence
@@ -30,7 +30,7 @@ async fn a_definer_function_without_a_search_path_is_found_until_it_has_one() {
          CREATE FUNCTION {invoker}() RETURNS int LANGUAGE sql AS 'SELECT 1'"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!(
         "ALTER FUNCTION {bare}() SET search_path = pg_catalog, pg_temp"
@@ -64,7 +64,7 @@ async fn a_schema_anyone_can_create_in_is_found_until_revoked() {
         "CREATE SCHEMA {schema}; GRANT CREATE ON SCHEMA {schema} TO PUBLIC"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!("REVOKE CREATE ON SCHEMA {schema} FROM PUBLIC")).await;
     let fixed = hunt(&db).await;
@@ -103,7 +103,7 @@ async fn privileged_logins_are_found_until_stripped() {
          CREATE ROLE {group} NOLOGIN SUPERUSER"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!(
         "ALTER ROLE {admin} NOSUPERUSER; ALTER ROLE {reporting} NOBYPASSRLS"
@@ -167,7 +167,7 @@ async fn grants_to_public_rise_and_fall_with_what_they_allow() {
          CREATE TABLE {open}.shared (id int); GRANT SELECT ON {open}.shared TO PUBLIC"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let mixed = hunt(&db).await;
     setup(&format!(
         "REVOKE INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {schema} FROM PUBLIC"
@@ -186,22 +186,23 @@ async fn grants_to_public_rise_and_fall_with_what_they_allow() {
 
     no_errors(&mixed);
     let rule = "security.public_grants";
-    let in_schema = |report: &pgtop_core::hunt::Report, schema: &str| -> Vec<[String; 5]> {
-        report
-            .findings
-            .iter()
-            .filter(|f| f.rule == rule && f.object == format!("schema {schema}"))
-            .map(|f| {
-                [
-                    f.severity.label().to_string(),
-                    evidence(f, "by_privilege").to_string(),
-                    evidence(f, "objects").to_string(),
-                    evidence(f, "object_names").to_string(),
-                    evidence(f, "public_can_use_schema").to_string(),
-                ]
-            })
-            .collect()
-    };
+    let in_schema =
+        |report: &neverlight_pgtop_core::hunt::Report, schema: &str| -> Vec<[String; 5]> {
+            report
+                .findings
+                .iter()
+                .filter(|f| f.rule == rule && f.object == format!("schema {schema}"))
+                .map(|f| {
+                    [
+                        f.severity.label().to_string(),
+                        evidence(f, "by_privilege").to_string(),
+                        evidence(f, "objects").to_string(),
+                        evidence(f, "object_names").to_string(),
+                        evidence(f, "public_can_use_schema").to_string(),
+                    ]
+                })
+                .collect()
+        };
     let row = |cells: [&str; 5]| cells.map(str::to_string);
     assert_eq!(
         in_schema(&mixed, &schema),

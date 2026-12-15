@@ -4,12 +4,12 @@
 //! `query_system.rs`, or the Queries modal).
 
 use crate::query_system::{QueryInfo, QueryRegistry};
-use pgtop_core::db::DbClient;
+use neverlight_pgtop_core::db::DbClient;
 
 /// A row as display strings, one per column, in `field_metadata` order.
 pub trait RowStrings {
     fn to_strings(&self) -> Vec<String>;
-    fn field_metadata() -> &'static [pgtop_queries::types::FieldMetadata];
+    fn field_metadata() -> &'static [neverlight_pgtop_queries::types::FieldMetadata];
 }
 
 macro_rules! catalog {
@@ -50,22 +50,22 @@ macro_rules! catalog {
         }
 
         $(
-            impl RowStrings for pgtop_core::db::$row {
+            impl RowStrings for neverlight_pgtop_core::db::$row {
                 fn to_strings(&self) -> Vec<String> {
                     vec![$(self.$field.to_string()),*]
                 }
 
-                fn field_metadata() -> &'static [pgtop_queries::types::FieldMetadata] {
-                    pgtop_core::db::$row::field_metadata()
+                fn field_metadata() -> &'static [neverlight_pgtop_queries::types::FieldMetadata] {
+                    neverlight_pgtop_core::db::$row::field_metadata()
                 }
             }
         )*
 
         /// The generated row type's columns for `query`.
         #[cfg(test)]
-        pub fn field_metadata(query: PredefinedQuery) -> &'static [pgtop_queries::types::FieldMetadata] {
+        pub fn field_metadata(query: PredefinedQuery) -> &'static [neverlight_pgtop_queries::types::FieldMetadata] {
             match query {
-                $(PredefinedQuery::$variant => pgtop_core::db::$row::field_metadata()),*
+                $(PredefinedQuery::$variant => neverlight_pgtop_core::db::$row::field_metadata()),*
             }
         }
 
@@ -79,8 +79,8 @@ macro_rules! catalog {
                     },
                     |client: DbClient| async move {
                         client.$method().await.map_err(|e| {
-                            let why = pgtop_core::db::describe(e.as_ref());
-                            if pgtop_core::db::unreachable(e.as_ref()) {
+                            let why = neverlight_pgtop_core::db::describe(e.as_ref());
+                            if neverlight_pgtop_core::db::unreachable(e.as_ref()) {
                                 Box::new(crate::query_system::Offline(why)) as _
                             } else {
                                 why.into()

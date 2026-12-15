@@ -6,13 +6,13 @@
 use super::{Check, CheckReport, Finding, Report, SCHEMA, Status, Thresholds, rules};
 use crate::db::{DbClient, describe};
 use crate::sessions::Sessions;
-use pgtop_queries::queries::hunt::{
+use neverlight_pgtop_queries::queries::hunt::{
     hunt_archiver, hunt_autovacuum_off, hunt_autovacuum_thresholds, hunt_context,
     hunt_definer_functions, hunt_fk_unindexed, hunt_index_overlap, hunt_prepared,
     hunt_privileged_logins, hunt_public_create, hunt_public_grants, hunt_settings, hunt_slots,
     hunt_unreadable_sequences, hunt_wraparound,
 };
-use pgtop_queries::queries::top_bar_query::sessions_visible;
+use neverlight_pgtop_queries::queries::top_bar_query::sessions_visible;
 use std::error::Error;
 
 /// What the server is, for checks that depend on it.

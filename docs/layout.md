@@ -41,11 +41,11 @@ Conceptually we could do an exmacs style set  of keybinds ala
 
 ## On layouts 
 
-The way i see this coming together is we save the default pgtop configs/layouts in a consistent place.
+The way i see this coming together is we save the default neverlight-pgtop configs/layouts in a consistent place.
 
-perhaps under `~/.config/pgtop`? 
+perhaps under `~/.config/neverlight-pgtop`? 
 
-then, we save layouts under `~/.config/pgtop/layouts` as json files. We could add a `--layout` cli param to overrride the default saved value. This  would be nice for when we are connecting to an already poorly performing database so as not to immediately hammer it.
+then, we save layouts under `~/.config/neverlight-pgtop/layouts` as json files. We could add a `--layout` cli param to overrride the default saved value. This  would be nice for when we are connecting to an already poorly performing database so as not to immediately hammer it.
 
 ## On key bindings
 
@@ -68,8 +68,8 @@ Tracked in #40.
   is outstanding. One connection by default, one query in flight, skip a
   refresh that's still running, back off when slow. TLA+ model first. Custom
   panes multiply queries, so this lands before layouts.
-- **Config in `~/.config/pgtop` on every platform (#36)**, or
-  `$XDG_CONFIG_HOME/pgtop`. Layouts go in `~/.config/pgtop/layouts/*.json`.
+- **Config in `~/.config/neverlight-pgtop` on every platform (#36)**, or
+  `$XDG_CONFIG_HOME/neverlight-pgtop`. Layouts go in `~/.config/neverlight-pgtop/layouts/*.json`.
 - **Layout model (#37).** A tab is a tree of splits; each leaf pane shows one
   catalog query. Today's tabs become the built-in default. `--layout <name>`
   at startup, plus a built-in minimal layout for a server already in trouble.
@@ -84,11 +84,11 @@ Tracked in #40.
   belong to Emacs/ghostel. One plain key enters layout mode, plain keys act
   until Esc, and bindings are configurable. Built: `w` enters; Emacs's
   window keys without `C-x` (2 3 0 1 o O ^ v } {), t/T tabs, s/l/d
-  layouts, ? help; `layout_keys` in the config rebinds them. pgtop now
+  layouts, ? help; `layout_keys` in the config rebinds them. neverlight-pgtop now
   ignores Ctrl and Alt chords entirely (it used to read C-w as w). Edits:
   `crates/core/src/layout_edit.rs`; the mode: `apps/tui/src/layout_mode.rs`.
 - **Mouse (#39)** drag-to-resize, opt-in so terminal text selection still
-  works. Built: `"mouse": true` in the config. pgtop used to capture the
+  works. Built: `"mouse": true` in the config. neverlight-pgtop used to capture the
   mouse always and handle none of it, so selection was already lost; now
   it's captured only when asked. Click focuses a pane; dragging a border
   sets that split's ratio (`layout_edit::set_ratio`, same 5% floor as the

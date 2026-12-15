@@ -5,8 +5,8 @@
 use crate::app::App;
 use crate::layout::{BUILT_IN, Layout};
 use crate::query_system::{PredefinedQuery, QueryResult};
-use pgtop_core::config::{RemoteConfig, SessionLimits, TimingConfig, TlsConfig};
-use pgtop_core::db::DbClient;
+use neverlight_pgtop_core::config::{RemoteConfig, SessionLimits, TimingConfig, TlsConfig};
+use neverlight_pgtop_core::db::DbClient;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 
@@ -19,8 +19,8 @@ pub(crate) fn remote() -> RemoteConfig {
         database: "postgres".to_string(),
         tls: TlsConfig::default(),
         limits: SessionLimits::default(),
-        limits_via: pgtop_core::config::LimitsVia::default(),
-        auth: pgtop_core::config::Auth::default(),
+        limits_via: neverlight_pgtop_core::config::LimitsVia::default(),
+        auth: neverlight_pgtop_core::config::Auth::default(),
         timing: TimingConfig::default(),
         layout: None,
     }
@@ -41,7 +41,7 @@ fn layout(name: &str) -> Layout {
 pub(crate) fn app_with(remote: &RemoteConfig, name: &str) -> App<'static> {
     let client = DbClient::new(
         remote,
-        pgtop_core::credentials::Password::Fixed("unused".into()),
+        neverlight_pgtop_core::credentials::Password::Fixed("unused".into()),
     )
     .expect("pool");
     App::new("render test", client, remote, layout(name))
@@ -257,13 +257,13 @@ fn line_over(screen: &str, title: &str) -> Option<String> {
 
 #[test]
 fn a_role_that_cant_read_all_stats_is_told_where_it_matters() {
-    use pgtop_core::sessions::Sessions;
+    use neverlight_pgtop_core::sessions::Sessions;
     let remote = remote();
     let mut app = app(&remote);
     for query in PredefinedQuery::ALL {
         app.query_results.insert(*query, canned(*query, "cell"));
     }
-    let sample = |sessions| pgtop_core::top_bar::TopBarSample {
+    let sample = |sessions| neverlight_pgtop_core::top_bar::TopBarSample {
         sessions,
         ..crate::rates::tests::top_bar(1000, 1, 1, 1)
     };
@@ -282,7 +282,7 @@ fn a_role_that_cant_read_all_stats_is_told_where_it_matters() {
         "Database Sizes hides nothing:\n{screen}"
     );
 
-    // The grant made while pgtop runs: the next sample clears it all.
+    // The grant made while neverlight-pgtop runs: the next sample clears it all.
     crate::jobs::apply_top_bar(&mut app.connection_info, &sample(Sessions::All));
     let screen = draw(&mut app);
     assert!(!screen.contains("limited:"), "{screen}");
@@ -299,7 +299,7 @@ fn a_link_down_is_on_the_top_bar() {
     remote.port = 1;
     let client = DbClient::new(
         &remote,
-        pgtop_core::credentials::Password::Fixed("unused".into()),
+        neverlight_pgtop_core::credentials::Password::Fixed("unused".into()),
     )
     .expect("pool");
     let runtime = tokio::runtime::Builder::new_current_thread()

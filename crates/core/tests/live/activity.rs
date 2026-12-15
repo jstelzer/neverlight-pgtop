@@ -3,7 +3,7 @@
 //! made with a plain session, found by its pid or name.
 
 use crate::common::*;
-use pgtop_core::config::{SessionLimits, SslMode};
+use neverlight_pgtop_core::config::{SessionLimits, SslMode};
 use std::time::Duration;
 use tokio_postgres::Client;
 
@@ -19,9 +19,9 @@ async fn run_each(session: &Client, statements: &[String]) {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn active_connections_lists_a_session_by_its_name() {
-    let name = unique("pgtop-visible");
+    let name = unique("neverlight-pgtop-visible");
     let _session = session_named(&name).await;
-    let rows = pgtop()
+    let rows = neverlight_pgtop()
         .active_connections()
         .await
         .expect("active_connections");
@@ -41,7 +41,7 @@ async fn idle_in_transaction_lists_an_open_transaction_and_not_an_idle_session()
     open.batch_execute("BEGIN; SELECT 1").await.expect("begin");
     let idle = setup_session().await;
     let (open_pid, idle_pid) = (pid(&open).await, pid(&idle).await);
-    let rows = pgtop()
+    let rows = neverlight_pgtop()
         .idle_in_transaction()
         .await
         .expect("idle_in_transaction");
@@ -68,7 +68,7 @@ async fn long_running_transactions_lists_a_snapshot_holder() {
         .await
         .expect("snapshot");
     let holder_pid = pid(&holder).await;
-    let rows = pgtop()
+    let rows = neverlight_pgtop()
         .long_running_transactions()
         .await
         .expect("long_running_transactions");
@@ -87,7 +87,10 @@ async fn long_running_transactions_lists_a_snapshot_holder() {
 async fn slow_queries_lists_a_running_statement_with_its_duration() {
     let (sleeper, task) = blocked("SELECT pg_sleep(3)".to_string()).await;
     tokio::time::sleep(Duration::from_secs(1)).await;
-    let rows = pgtop().slow_queries().await.expect("slow_queries");
+    let rows = neverlight_pgtop()
+        .slow_queries()
+        .await
+        .expect("slow_queries");
     task.await.expect("sleep");
     let Some(row) = rows.iter().find(|r| r.pid == sleeper) else {
         panic!("{sleeper} not listed: {rows:#?}");
@@ -100,7 +103,7 @@ async fn slow_queries_lists_a_running_statement_with_its_duration() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn lock_info_lists_a_waiter_first_and_the_holders_lock() {
-    let table = unique("pgtop_locked");
+    let table = unique("neverlight_pgtop_locked");
     let holder = setup_session().await;
     run_each(
         &holder,
@@ -113,7 +116,7 @@ async fn lock_info_lists_a_waiter_first_and_the_holders_lock() {
     let holder_pid = pid(&holder).await;
     let (waiter, task) = blocked(format!("SELECT * FROM {table}")).await;
     settle().await;
-    let rows = pgtop().lock_info().await.expect("lock_info");
+    let rows = neverlight_pgtop().lock_info().await.expect("lock_info");
     holder.batch_execute("COMMIT").await.expect("release");
     task.await.expect("waiter");
     holder
@@ -140,7 +143,7 @@ async fn lock_info_lists_a_waiter_first_and_the_holders_lock() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn high_io_tables_ranks_a_scanned_table_with_its_scans() {
     let setup = setup_session().await;
-    let table = unique("pgtop_scanned");
+    let table = unique("neverlight_pgtop_scanned");
     setup
         .batch_execute(&format!("CREATE TABLE {table} (id int)"))
         .await
@@ -156,7 +159,7 @@ async fn high_io_tables_ranks_a_scanned_table_with_its_scans() {
         .await
         .expect("flush");
     setup.batch_execute("SELECT 1").await.expect("flush");
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let row = eventually("the scans in high_io_tables", || async {
         let rows = db.high_io_tables().await.expect("high_io_tables");
         rows.into_iter()
@@ -177,7 +180,7 @@ async fn high_io_tables_ranks_a_scanned_table_with_its_scans() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn auto_vacuum_stats_shows_an_autovacuum_in_progress() {
     let setup = setup_session().await;
-    let table = unique("pgtop_autovac");
+    let table = unique("neverlight_pgtop_autovac");
     run_each(
         &setup,
         &[
@@ -194,7 +197,7 @@ async fn auto_vacuum_stats_shows_an_autovacuum_in_progress() {
         ],
     )
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let seen = tokio::time::timeout(Duration::from_secs(60), async {
         loop {
             let rows = db.auto_vacuum_stats().await.expect("auto_vacuum_stats");
@@ -225,7 +228,7 @@ async fn auto_vacuum_stats_shows_an_autovacuum_in_progress() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn temp_file_usage_counts_a_sort_that_spilled() {
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let before = db.temp_file_usage().await.expect("temp_file_usage");
     let Some(before) = before.into_iter().find(|r| r.datname == "postgres") else {
         panic!("no postgres row");
@@ -254,17 +257,17 @@ async fn temp_file_usage_counts_a_sort_that_spilled() {
 
 /// A role without `pg_read_all_stats` sees other sessions' queries as
 /// `<insufficient privilege>`: the top bar sample says so (#67), and a grant
-/// made while pgtop runs shows at the next sample, on the same pool.
+/// made while neverlight-pgtop runs shows at the next sample, on the same pool.
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn a_role_without_pg_read_all_stats_is_reported_limited_until_granted() {
-    use pgtop_core::sessions::Sessions;
-    let role = unique("pgtop_reader");
+    use neverlight_pgtop_core::sessions::Sessions;
+    let role = unique("neverlight_pgtop_reader");
     let setup = setup_session().await;
     setup
         .batch_execute(&format!(
             "CREATE ROLE {role} LOGIN PASSWORD '{}'",
-            env("PGTOP_LIVE_PASSWORD")
+            env("NEVERLIGHT_PGTOP_LIVE_PASSWORD")
         ))
         .await
         .expect("create role");

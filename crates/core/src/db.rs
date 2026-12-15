@@ -1,9 +1,9 @@
-//! The database client. Every connection pgtop opens is a monitoring
+//! The database client. Every connection neverlight-pgtop opens is a monitoring
 //! session the server itself keeps in bounds: read-only, statement and lock
 //! timeouts, an idle-in-transaction timeout, sent in the startup packet so
 //! they hold from the first query, or set before first use where the server
 //! refuses startup options (`connect.rs`). Sessions show in pg_stat_activity as
-//! application_name pgtop. The pool caps how many there are.
+//! application_name neverlight-pgtop. The pool caps how many there are.
 
 use crate::credentials::Password;
 use std::error::Error;
@@ -18,38 +18,38 @@ use crate::connect::{CredentialedManager, LimitedConnect, Resolution};
 pub use crate::connect::{limits_not_applied, missing_limits};
 use crate::link::{self, Link};
 
-/// pgtop's connection pool: per-connection credentials, session limits.
+/// neverlight-pgtop's connection pool: per-connection credentials, session limits.
 pub type Pool = deadpool::managed::Pool<CredentialedManager>;
 use crate::tls;
 
-// Row types, re-exported so frontends needn't depend on pgtop-queries.
-pub use pgtop_queries::queries::activity::ActiveConnections;
-pub use pgtop_queries::queries::activity::HighIoTables;
-pub use pgtop_queries::queries::activity::IdleInTransaction;
-pub use pgtop_queries::queries::activity::LongRunningTransactions;
-pub use pgtop_queries::queries::activity::SlowQueries;
-pub use pgtop_queries::queries::activity::TempFileUsage;
-pub use pgtop_queries::queries::blockers::BlockingChains;
-pub use pgtop_queries::queries::health::{
+// Row types, re-exported so frontends needn't depend on neverlight-pgtop-queries.
+pub use neverlight_pgtop_queries::queries::activity::ActiveConnections;
+pub use neverlight_pgtop_queries::queries::activity::HighIoTables;
+pub use neverlight_pgtop_queries::queries::activity::IdleInTransaction;
+pub use neverlight_pgtop_queries::queries::activity::LongRunningTransactions;
+pub use neverlight_pgtop_queries::queries::activity::SlowQueries;
+pub use neverlight_pgtop_queries::queries::activity::TempFileUsage;
+pub use neverlight_pgtop_queries::queries::blockers::BlockingChains;
+pub use neverlight_pgtop_queries::queries::health::{
     PreparedXacts, ReplicationSlots, WaitEvents, WraparoundRisk, XminHorizon,
 };
-pub use pgtop_queries::queries::largest_things::{LargestIndexes, LargestTables};
-pub use pgtop_queries::queries::main::LockInfo;
-pub use pgtop_queries::queries::saturation::{
+pub use neverlight_pgtop_queries::queries::largest_things::{LargestIndexes, LargestTables};
+pub use neverlight_pgtop_queries::queries::main::LockInfo;
+pub use neverlight_pgtop_queries::queries::saturation::{
     ConnectionHeadroom, DatabaseCounters, MaintenanceProgress, PgStatStatementsStatus,
     PgStatStatementsTop, ReplicationLag, WalArchiver,
 };
-pub use pgtop_queries::queries::session::SessionGuards;
-pub use pgtop_queries::queries::stats::AutoVacuumStats;
-pub use pgtop_queries::queries::stats::CheckpointStats;
-pub use pgtop_queries::queries::stats::ConfigCheck;
-pub use pgtop_queries::queries::stats::DatabaseSizes;
-pub use pgtop_queries::queries::stats::IoStats;
-pub use pgtop_queries::queries::stats::SchemaBySize;
-pub use pgtop_queries::queries::stats::TableBloat;
-pub use pgtop_queries::queries::stats::ToastStats;
-pub use pgtop_queries::queries::top_bar_query::TopBarInfo;
-pub use pgtop_queries::queries::upkeep::{
+pub use neverlight_pgtop_queries::queries::session::SessionGuards;
+pub use neverlight_pgtop_queries::queries::stats::AutoVacuumStats;
+pub use neverlight_pgtop_queries::queries::stats::CheckpointStats;
+pub use neverlight_pgtop_queries::queries::stats::ConfigCheck;
+pub use neverlight_pgtop_queries::queries::stats::DatabaseSizes;
+pub use neverlight_pgtop_queries::queries::stats::IoStats;
+pub use neverlight_pgtop_queries::queries::stats::SchemaBySize;
+pub use neverlight_pgtop_queries::queries::stats::TableBloat;
+pub use neverlight_pgtop_queries::queries::stats::ToastStats;
+pub use neverlight_pgtop_queries::queries::top_bar_query::TopBarInfo;
+pub use neverlight_pgtop_queries::queries::upkeep::{
     ConfigFileAccess, InvalidIndexes, SequencesNearLimit, SettingProblem, UnusedIndexes,
     VacuumOverdue,
 };
@@ -73,7 +73,7 @@ pub fn describe(e: &(dyn Error + 'static)) -> String {
 }
 
 /// What the server sees as the client's name.
-pub const APPLICATION_NAME: &str = "pgtop";
+pub const APPLICATION_NAME: &str = "neverlight-pgtop";
 
 // Macro to generate repetitive query methods
 macro_rules! define_query_method {
@@ -150,7 +150,7 @@ impl DbClient {
 
     /// Connect and confirm the server holds this session to `limits`: read
     /// only, and every configured timeout in force. A pooler that drops the
-    /// startup options would otherwise leave pgtop running unbounded.
+    /// startup options would otherwise leave neverlight-pgtop running unbounded.
     pub async fn verify_session(
         &self,
         limits: &SessionLimits,
@@ -169,206 +169,214 @@ impl DbClient {
     define_query_method!(
         long_running_transactions,
         LongRunningTransactions,
-        pgtop_queries::queries::activity::long_running_transactions
+        neverlight_pgtop_queries::queries::activity::long_running_transactions
     );
     define_query_method!(
         active_connections,
         ActiveConnections,
-        pgtop_queries::queries::activity::active_connections
+        neverlight_pgtop_queries::queries::activity::active_connections
     );
     define_query_method!(
         database_sizes,
         DatabaseSizes,
-        pgtop_queries::queries::stats::database_sizes
+        neverlight_pgtop_queries::queries::stats::database_sizes
     );
     define_query_method!(
         high_io_tables,
         HighIoTables,
-        pgtop_queries::queries::activity::high_io_tables
+        neverlight_pgtop_queries::queries::activity::high_io_tables
     );
     define_query_method!(
         idle_in_transaction,
         IdleInTransaction,
-        pgtop_queries::queries::activity::idle_in_transaction
+        neverlight_pgtop_queries::queries::activity::idle_in_transaction
     );
-    define_query_method!(lock_info, LockInfo, pgtop_queries::queries::main::lock_info);
+    define_query_method!(
+        lock_info,
+        LockInfo,
+        neverlight_pgtop_queries::queries::main::lock_info
+    );
     define_query_method!(
         slow_queries,
         SlowQueries,
-        pgtop_queries::queries::activity::slow_queries
+        neverlight_pgtop_queries::queries::activity::slow_queries
     );
     define_query_method!(
         table_bloat,
         TableBloat,
-        pgtop_queries::queries::stats::table_bloat
+        neverlight_pgtop_queries::queries::stats::table_bloat
     );
     define_query_method!(
         temp_file_usage,
         TempFileUsage,
-        pgtop_queries::queries::activity::temp_file_usage
+        neverlight_pgtop_queries::queries::activity::temp_file_usage
     );
     define_query_method!(
         auto_vacuum_stats,
         AutoVacuumStats,
-        pgtop_queries::queries::stats::auto_vacuum_stats
+        neverlight_pgtop_queries::queries::stats::auto_vacuum_stats
     );
     define_query_method!(
         checkpoint_stats,
         CheckpointStats,
-        pgtop_queries::queries::stats::checkpoint_stats
+        neverlight_pgtop_queries::queries::stats::checkpoint_stats
     );
-    define_query_method!(io_stats, IoStats, pgtop_queries::queries::stats::io_stats);
+    define_query_method!(
+        io_stats,
+        IoStats,
+        neverlight_pgtop_queries::queries::stats::io_stats
+    );
     define_query_method!(
         toast_stats,
         ToastStats,
-        pgtop_queries::queries::stats::toast_stats
+        neverlight_pgtop_queries::queries::stats::toast_stats
     );
     define_query_method!(
         top_bar_info,
         TopBarInfo,
-        pgtop_queries::queries::top_bar_query::top_bar_info
+        neverlight_pgtop_queries::queries::top_bar_query::top_bar_info
     );
     define_query_method!(
         config_check,
         ConfigCheck,
-        pgtop_queries::queries::stats::config_check
+        neverlight_pgtop_queries::queries::stats::config_check
     );
     define_query_method!(
         schema_by_size,
         SchemaBySize,
-        pgtop_queries::queries::stats::schema_by_size
+        neverlight_pgtop_queries::queries::stats::schema_by_size
     );
     define_query_method!(
         blocking_chains,
         BlockingChains,
-        pgtop_queries::queries::blockers::blocking_chains
+        neverlight_pgtop_queries::queries::blockers::blocking_chains
     );
     define_query_method!(
         largest_tables,
         LargestTables,
-        pgtop_queries::queries::largest_things::largest_tables
+        neverlight_pgtop_queries::queries::largest_things::largest_tables
     );
     define_query_method!(
         largest_indexes,
         LargestIndexes,
-        pgtop_queries::queries::largest_things::largest_indexes
+        neverlight_pgtop_queries::queries::largest_things::largest_indexes
     );
     define_query_method!(
         wraparound_risk,
         WraparoundRisk,
-        pgtop_queries::queries::health::wraparound_risk
+        neverlight_pgtop_queries::queries::health::wraparound_risk
     );
     define_query_method!(
         replication_slots,
         ReplicationSlots,
-        pgtop_queries::queries::health::replication_slots
+        neverlight_pgtop_queries::queries::health::replication_slots
     );
     define_query_method!(
         xmin_horizon,
         XminHorizon,
-        pgtop_queries::queries::health::xmin_horizon
+        neverlight_pgtop_queries::queries::health::xmin_horizon
     );
     define_query_method!(
         prepared_xacts,
         PreparedXacts,
-        pgtop_queries::queries::health::prepared_xacts
+        neverlight_pgtop_queries::queries::health::prepared_xacts
     );
     define_query_method!(
         wait_events,
         WaitEvents,
-        pgtop_queries::queries::health::wait_events
+        neverlight_pgtop_queries::queries::health::wait_events
     );
     define_query_method!(
         connection_headroom,
         ConnectionHeadroom,
-        pgtop_queries::queries::saturation::connection_headroom
+        neverlight_pgtop_queries::queries::saturation::connection_headroom
     );
     define_query_method!(
         pg_stat_statements_status,
         PgStatStatementsStatus,
-        pgtop_queries::queries::saturation::pg_stat_statements_status
+        neverlight_pgtop_queries::queries::saturation::pg_stat_statements_status
     );
     define_query_method!(
         pg_stat_statements_top,
         PgStatStatementsTop,
-        pgtop_queries::queries::saturation::pg_stat_statements_top
+        neverlight_pgtop_queries::queries::saturation::pg_stat_statements_top
     );
     define_query_method!(
         replication_lag,
         ReplicationLag,
-        pgtop_queries::queries::saturation::replication_lag
+        neverlight_pgtop_queries::queries::saturation::replication_lag
     );
     define_query_method!(
         wal_archiver,
         WalArchiver,
-        pgtop_queries::queries::saturation::wal_archiver
+        neverlight_pgtop_queries::queries::saturation::wal_archiver
     );
     define_query_method!(
         database_counters,
         DatabaseCounters,
-        pgtop_queries::queries::saturation::database_counters
+        neverlight_pgtop_queries::queries::saturation::database_counters
     );
     define_query_method!(
         maintenance_progress,
         MaintenanceProgress,
-        pgtop_queries::queries::saturation::maintenance_progress
+        neverlight_pgtop_queries::queries::saturation::maintenance_progress
     );
     define_query_method!(
         invalid_indexes,
         InvalidIndexes,
-        pgtop_queries::queries::upkeep::invalid_indexes
+        neverlight_pgtop_queries::queries::upkeep::invalid_indexes
     );
     define_query_method!(
         unused_indexes,
         UnusedIndexes,
-        pgtop_queries::queries::upkeep::unused_indexes
+        neverlight_pgtop_queries::queries::upkeep::unused_indexes
     );
     define_query_method!(
         sequences_near_limit,
         SequencesNearLimit,
-        pgtop_queries::queries::upkeep::sequences_near_limit
+        neverlight_pgtop_queries::queries::upkeep::sequences_near_limit
     );
     define_query_method!(
         vacuum_overdue,
         VacuumOverdue,
-        pgtop_queries::queries::upkeep::vacuum_overdue
+        neverlight_pgtop_queries::queries::upkeep::vacuum_overdue
     );
     define_query_method!(
         config_file_access,
         ConfigFileAccess,
-        pgtop_queries::queries::upkeep::config_file_access
+        neverlight_pgtop_queries::queries::upkeep::config_file_access
     );
     define_query_method!(
         settings_pending_restart,
         SettingProblem,
-        pgtop_queries::queries::upkeep::settings_pending_restart
+        neverlight_pgtop_queries::queries::upkeep::settings_pending_restart
     );
     define_query_method!(
         file_settings_problems,
         SettingProblem,
-        pgtop_queries::queries::upkeep::file_settings_problems
+        neverlight_pgtop_queries::queries::upkeep::file_settings_problems
     );
     define_query_method!(
         hba_file_problems,
         SettingProblem,
-        pgtop_queries::queries::upkeep::hba_file_problems
+        neverlight_pgtop_queries::queries::upkeep::hba_file_problems
     );
     define_query_method!(
         ident_file_problems,
         SettingProblem,
-        pgtop_queries::queries::upkeep::ident_file_problems
+        neverlight_pgtop_queries::queries::upkeep::ident_file_problems
     );
     define_query_method!(
         session_guards,
         SessionGuards,
-        pgtop_queries::queries::session::session_guards
+        neverlight_pgtop_queries::queries::session::session_guards
     );
 }
 
 impl DbClient {
     /// A connection for one query. Inside a run (`with_cancel_slot`) its
     /// cancel token goes in the run's slot, and a run already cancelled
-    /// gets none. Every query pgtop runs takes one of these.
+    /// gets none. Every query neverlight-pgtop runs takes one of these.
     pub async fn session(&self) -> Result<Session, SessionError> {
         let client = self.pool.get().await.map_err(SessionError::Pool)?;
         cancel::arm(client)

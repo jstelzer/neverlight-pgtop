@@ -1,6 +1,6 @@
 pub use crate::catalog::PredefinedQuery;
 use crate::catalog::RowStrings;
-use pgtop_core::db::DbClient;
+use neverlight_pgtop_core::db::DbClient;
 use std::collections::HashMap;
 use std::error::Error;
 use std::sync::Arc;
@@ -25,7 +25,7 @@ pub struct QueryResult {
     pub rows: Vec<Vec<String>>,
     pub error: Option<String>,
     pub query_name: String,
-    pub field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
+    pub field_metadata: Vec<neverlight_pgtop_queries::types::FieldMetadata>,
     /// Shown after the name: the last run timed out, or the rows are stale,
     /// or the server couldn't be reached ("offline", with their age).
     pub note: Option<&'static str>,
@@ -49,7 +49,7 @@ impl QueryResult {
     pub fn success(
         rows: Vec<Vec<String>>,
         query_name: String,
-        field_metadata: Vec<pgtop_queries::types::FieldMetadata>,
+        field_metadata: Vec<neverlight_pgtop_queries::types::FieldMetadata>,
     ) -> Self {
         Self {
             rows,

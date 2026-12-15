@@ -2,7 +2,7 @@
 
 use super::{bytes, fact};
 use crate::hunt::{Finding, Severity, Thresholds};
-use pgtop_queries::queries::hunt::{HuntArchiver, HuntSlots};
+use neverlight_pgtop_queries::queries::hunt::{HuntArchiver, HuntSlots};
 
 /// Slots: one lost or about to be, and one inactive and keeping WAL with
 /// no cap on it.

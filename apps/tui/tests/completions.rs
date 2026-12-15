@@ -7,8 +7,8 @@ use std::process::Command;
 
 const SHELLS: [&str; 3] = ["bash", "zsh", "fish"];
 
-fn pgtop(config: &Path) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_pgtop"));
+fn neverlight_pgtop(config: &Path) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_neverlight-pgtop"));
     cmd.env("XDG_CONFIG_HOME", config)
         .env("AWS_CONFIG_FILE", config.join("aws-config"))
         .env(
@@ -22,7 +22,7 @@ fn pgtop(config: &Path) -> Command {
 /// The candidates `shell` gets for `words`, the last being the word at the
 /// cursor, as that shell's registration script asks for them.
 fn complete(config: &Path, shell: &str, words: &[&str]) -> Vec<String> {
-    let mut cmd = pgtop(config);
+    let mut cmd = neverlight_pgtop(config);
     cmd.env("COMPLETE", shell).arg("--").args(words);
     let index = (words.len() - 1).to_string();
     match shell {
@@ -51,17 +51,17 @@ fn complete(config: &Path, shell: &str, words: &[&str]) -> Vec<String> {
 
 fn config_dir() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    let pgtop = dir.path().join("pgtop");
-    std::fs::create_dir_all(pgtop.join("layouts")).unwrap();
-    // A legacy password entry: loading the config to run pgtop scrubs it,
+    let app_dir = dir.path().join("neverlight-pgtop");
+    std::fs::create_dir_all(app_dir.join("layouts")).unwrap();
+    // A legacy password entry: loading the config to run neverlight-pgtop scrubs it,
     // so completion rewriting the file would show.
     std::fs::write(
-        pgtop.join("config.json"),
+        app_dir.join("config.json"),
         r#"{"remotes":[{"name":"prod","host":"h","port":5432,"user":"u","database":"d","password":"x"},{"name":"stage","host":"h","port":5432,"user":"u","database":"d"}]}"#,
     )
     .unwrap();
-    std::fs::write(pgtop.join("layouts/triage.json"), "{}").unwrap();
-    std::fs::write(pgtop.join("layouts/minimal.json"), "{}").unwrap();
+    std::fs::write(app_dir.join("layouts/triage.json"), "{}").unwrap();
+    std::fs::write(app_dir.join("layouts/minimal.json"), "{}").unwrap();
     std::fs::write(
         dir.path().join("aws-config"),
         "[default]\nregion = us-east-1\n[profile work]\nsso_session = s\n[sso-session s]\n",
@@ -94,11 +94,14 @@ fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
 fn each_shell_gets_a_registration_script_that_calls_this_binary() {
     let dir = config_dir();
     for shell in SHELLS {
-        let out = pgtop(dir.path()).env("COMPLETE", shell).output().unwrap();
+        let out = neverlight_pgtop(dir.path())
+            .env("COMPLETE", shell)
+            .output()
+            .unwrap();
         assert!(out.status.success(), "{shell}");
         let script = String::from_utf8(out.stdout).unwrap();
         assert!(
-            script.contains(env!("CARGO_BIN_EXE_pgtop")) && script.contains(shell),
+            script.contains(env!("CARGO_BIN_EXE_neverlight-pgtop")) && script.contains(shell),
             "{shell}:\n{script}"
         );
     }
@@ -110,11 +113,11 @@ fn each_shell_completes_commands_remotes_layouts_and_sslmodes() {
     let before = snapshot(dir.path());
     let cases: [(&[&str], &[&str]); 9] = [
         (
-            &["pgtop", ""],
+            &["neverlight-pgtop", ""],
             &["--help", "--version", "help", "hunt", "monitor", "remote"],
         ),
         (
-            &["pgtop", "hunt", ""],
+            &["neverlight-pgtop", "hunt", ""],
             &[
                 "--aws-profile",
                 "--fail-on",
@@ -126,11 +129,11 @@ fn each_shell_completes_commands_remotes_layouts_and_sslmodes() {
             ],
         ),
         (
-            &["pgtop", "remote", ""],
+            &["neverlight-pgtop", "remote", ""],
             &["--help", "add", "help", "list", "remove"],
         ),
         (
-            &["pgtop", "monitor", ""],
+            &["neverlight-pgtop", "monitor", ""],
             &[
                 "--aws-profile",
                 "--help",
@@ -141,20 +144,20 @@ fn each_shell_completes_commands_remotes_layouts_and_sslmodes() {
             ],
         ),
         (
-            &["pgtop", "monitor", "prod", "--layout", ""],
+            &["neverlight-pgtop", "monitor", "prod", "--layout", ""],
             &["default", "minimal", "triage"],
         ),
-        (&["pgtop", "remote", "remove", "st"], &["stage"]),
+        (&["neverlight-pgtop", "remote", "remove", "st"], &["stage"]),
         (
-            &["pgtop", "remote", "add", "x", "--sslmode", ""],
+            &["neverlight-pgtop", "remote", "add", "x", "--sslmode", ""],
             &["disable", "prefer", "require", "verify-full"],
         ),
         (
-            &["pgtop", "remote", "add", "x", "--auth", ""],
+            &["neverlight-pgtop", "remote", "add", "x", "--auth", ""],
             &["command", "env", "keyring", "rds-iam"],
         ),
         (
-            &["pgtop", "monitor", "prod", "--aws-profile", ""],
+            &["neverlight-pgtop", "monitor", "prod", "--aws-profile", ""],
             &["ci", "default", "work"],
         ),
     ];
@@ -179,14 +182,18 @@ fn no_config_completes_built_in_layouts_and_no_remotes() {
     let dir = tempfile::tempdir().unwrap();
     for shell in SHELLS {
         assert_eq!(
-            complete(dir.path(), shell, &["pgtop", "remote", "remove", ""]),
+            complete(
+                dir.path(),
+                shell,
+                &["neverlight-pgtop", "remote", "remove", ""]
+            ),
             ["--help"]
         );
         assert_eq!(
             complete(
                 dir.path(),
                 shell,
-                &["pgtop", "monitor", "x", "--layout", ""]
+                &["neverlight-pgtop", "monitor", "x", "--layout", ""]
             ),
             ["default", "minimal"]
         );

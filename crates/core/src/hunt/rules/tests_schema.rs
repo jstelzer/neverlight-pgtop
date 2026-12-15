@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::hunt::{Finding, Kind, Severity, Thresholds};
-use pgtop_queries::queries::hunt::{HuntAutovacuumThresholds, HuntFkUnindexed, HuntIndexOverlap};
+use neverlight_pgtop_queries::queries::hunt::{
+    HuntAutovacuumThresholds, HuntFkUnindexed, HuntIndexOverlap,
+};
 
 fn t() -> Thresholds {
     Thresholds::default()

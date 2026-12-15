@@ -5,7 +5,7 @@
 
 use crate::common::*;
 use crate::hunt::{found, hunt, no_errors, setup};
-use pgtop_core::hunt::{Finding, Kind, Severity};
+use neverlight_pgtop_core::hunt::{Finding, Kind, Severity};
 
 fn evidence<'a>(f: &'a Finding, name: &str) -> &'a str {
     f.evidence
@@ -47,7 +47,7 @@ async fn a_foreign_key_without_an_index_is_found_until_indexed() {
          CREATE INDEX ON {lines} (b, a, n)"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     // The update reaches the statistics asynchronously.
     let broken = eventually("the update in the statistics", || async {
         let report = hunt(&db).await;
@@ -134,7 +134,7 @@ async fn duplicate_and_redundant_indexes_are_found_until_dropped() {
          CREATE INDEX {parted}_two ON {parted} (id)"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!("DROP INDEX {copy}, {plain}, {short}")).await;
     let fixed = hunt(&db).await;
@@ -201,7 +201,7 @@ async fn autovacuum_thresholds_no_table_reaches_are_found_until_reset() {
          ANALYZE {lazy}, {tuned}"
     ))
     .await;
-    let db = pgtop();
+    let db = neverlight_pgtop();
     let broken = hunt(&db).await;
     setup(&format!(
         "ALTER TABLE {lazy} RESET (autovacuum_vacuum_scale_factor); \

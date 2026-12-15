@@ -1,4 +1,4 @@
-# pgtop workspace. `just all` is what CI runs; a check that fails in CI fails
+# neverlight-pgtop workspace. `just all` is what CI runs; a check that fails in CI fails
 # here with the same recipe.
 
 default: check
@@ -25,10 +25,10 @@ file-size:
 # crates/queries is generated: formatting it would only make it differ from
 # what cornucopia writes (`just check-queries`).
 fmt:
-    cargo fmt -p pgtop -p pgtop-core -- --check
+    cargo fmt -p neverlight-pgtop -p neverlight-pgtop-core -- --check
 
 fmt-fix:
-    cargo fmt -p pgtop -p pgtop-core
+    cargo fmt -p neverlight-pgtop -p neverlight-pgtop-core
 
 clippy:
     cargo clippy --locked --workspace --all-targets -- -D warnings
@@ -44,7 +44,7 @@ test:
 #   Checked with `cargo deny check bans` on that member's manifest, so the
 #   graph is that crate's tree, not the workspace's.
 # - SQL: the TUI runs none; queries live in queries/*.sql and run through
-#   pgtop-core.
+#   neverlight-pgtop-core.
 # - Lint suppressions: no #[allow(...)] or #[expect(...)] but the listed
 #   exceptions (docs/code-conventions.md). The generated crate is cornucopia's.
 check-architecture:
@@ -77,7 +77,7 @@ check-architecture:
 
     # The TUI runs no SQL of its own.
     hits=$(git ls-files 'apps/*.rs' | xargs grep -nE '\.(query|query_one|query_opt|execute|batch_execute|simple_query|prepare)\(' || true)
-    [ -z "$hits" ] || fail "the TUI runs no SQL: queries live in queries/*.sql and run through pgtop-core (docs/architecture.md):"$'\n'"$hits"
+    [ -z "$hits" ] || fail "the TUI runs no SQL: queries live in queries/*.sql and run through neverlight-pgtop-core (docs/architecture.md):"$'\n'"$hits"
 
     # Hunter's rules are pure: rows in, findings out, no I/O (#80). The
     # checks that run their queries are hunt/mod.rs's.
@@ -130,8 +130,8 @@ codegen_image := "docker.io/library/postgres:17.12@sha256:97fb53376be3e4fb1a8a61
 _codegen dest:
     #!/usr/bin/env bash
     set -euo pipefail
-    name="pgtop-codegen-$$"
-    password=pgtop-codegen  # the port is bound to 127.0.0.1 only
+    name="neverlight-pgtop-codegen-$$"
+    password=neverlight-pgtop-codegen  # the port is bound to 127.0.0.1 only
     trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
     docker run -d --name "$name" -e POSTGRES_PASSWORD="$password" -p 127.0.0.1::5432 \
         "{{codegen_image}}" >/dev/null
@@ -182,7 +182,7 @@ tla_sha256 := "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 check-specs:
     #!/usr/bin/env bash
     set -euo pipefail
-    cache="${XDG_CACHE_HOME:-$HOME/.cache}/pgtop"
+    cache="${XDG_CACHE_HOME:-$HOME/.cache}/neverlight-pgtop"
     jar="$cache/tla2tools-{{tla_version}}.jar"
     if ! echo "{{tla_sha256}}  $jar" | shasum -a 256 -c --status 2>/dev/null; then
         mkdir -p "$cache"
@@ -226,16 +226,16 @@ test-live pg:
     19) image=docker.io/library/postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e ;;
     *) echo "test-live: Postgres 17, 18 or 19, not {{pg}}" >&2; exit 2 ;;
     esac
-    name="pgtop-live-{{pg}}-$$"
+    name="neverlight-pgtop-live-{{pg}}-$$"
     work=$(mktemp -d)
-    standby=pgtop-live-standby
+    standby=neverlight-pgtop-live-standby
     trap 'docker rm -f -v "$name" "$name-standby" "$name-bouncer" >/dev/null 2>&1; rm -rf "$work"' EXIT
-    docker run -d --name "$name" -e POSTGRES_PASSWORD=pgtop-live -p 127.0.0.1::5432 -p 127.0.0.1::6432 \
+    docker run -d --name "$name" -e POSTGRES_PASSWORD=neverlight-pgtop-live -p 127.0.0.1::5432 -p 127.0.0.1::6432 \
         --entrypoint sh "$image" -c '
             set -e
-            d=/etc/pgtop-tls; mkdir -p $d; cd $d
+            d=/etc/neverlight-pgtop-tls; mkdir -p $d; cd $d
             openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
-                -subj /CN=pgtop-live-ca -keyout ca.key -out ca.crt 2>/dev/null
+                -subj /CN=neverlight-pgtop-live-ca -keyout ca.key -out ca.crt 2>/dev/null
             openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
                 -subj /CN=localhost -keyout server.key -out server.csr 2>/dev/null
             printf "subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n" > ext
@@ -268,7 +268,7 @@ test-live pg:
     # pgbouncer in front of the primary on 6432: like RDS Proxy, it refuses
     # startup options, so it's where limits_via's SET fallback is tested (#64).
     docker run -d --name "$name-bouncer" --network "container:$name" \
-        -e DB_HOST=127.0.0.1 -e DB_USER=postgres -e DB_PASSWORD=pgtop-live \
+        -e DB_HOST=127.0.0.1 -e DB_USER=postgres -e DB_PASSWORD=neverlight-pgtop-live \
         -e AUTH_TYPE=scram-sha-256 -e LISTEN_PORT=6432 \
         docker.io/edoburu/pgbouncer:v1.26.1-p1@sha256:9a5a4be613e56b8f6aebe3af91bab83b730108832fa902b82e4c3ff534842680 >/dev/null
     for _ in $(seq 30); do
@@ -277,11 +277,11 @@ test-live pg:
     done
     docker exec "$name" pg_isready -q -h 127.0.0.1 -p 6432 -U postgres ||
         { docker logs "$name-bouncer" >&2; echo "test-live: pgbouncer didn't start" >&2; exit 1; }
-    docker cp -q "$name:/etc/pgtop-tls/ca.crt" "$work/ca.crt"
-    PGTOP_LIVE_PORT=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://') \
-    PGTOP_LIVE_BOUNCER_PORT=$(docker port "$name" 6432/tcp | head -1 | sed 's/.*://') \
-    PGTOP_LIVE_PASSWORD=pgtop-live PGTOP_LIVE_CA="$work/ca.crt" PGTOP_LIVE_VERSION={{pg}} PGTOP_LIVE_STANDBY=$standby \
-        cargo test --locked -p pgtop-core --test live -- --ignored --test-threads=1
+    docker cp -q "$name:/etc/neverlight-pgtop-tls/ca.crt" "$work/ca.crt"
+    NEVERLIGHT_PGTOP_LIVE_PORT=$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://') \
+    NEVERLIGHT_PGTOP_LIVE_BOUNCER_PORT=$(docker port "$name" 6432/tcp | head -1 | sed 's/.*://') \
+    NEVERLIGHT_PGTOP_LIVE_PASSWORD=neverlight-pgtop-live NEVERLIGHT_PGTOP_LIVE_CA="$work/ca.crt" NEVERLIGHT_PGTOP_LIVE_VERSION={{pg}} NEVERLIGHT_PGTOP_LIVE_STANDBY=$standby \
+        cargo test --locked -p neverlight-pgtop-core --test live -- --ignored --test-threads=1
 
 # A static Linux release binary for `arch` (arm64 or x86_64), from any host:
 # zig (mise) compiles aws-lc-sys's C and links against musl. Checks the
@@ -295,8 +295,8 @@ build-linux arch:
     *) echo "build-linux: arm64 or x86_64, not {{arch}}" >&2; exit 2 ;;
     esac
     rustup target add "$target" >/dev/null
-    CARGO_PROFILE_RELEASE_STRIP=symbols cargo zigbuild --release --locked -p pgtop --target "$target"
-    bin="target/$target/release/pgtop"
+    CARGO_PROFILE_RELEASE_STRIP=symbols cargo zigbuild --release --locked -p neverlight-pgtop --target "$target"
+    bin="target/$target/release/neverlight-pgtop"
     kind=$(file -b "$bin")
     case "$kind" in
     *"$want"*"statically linked"* | *"$want"*"static-pie linked"*) ;;
@@ -313,12 +313,12 @@ db-down:
 
 # Run the TUI: just run monitor <remote>
 run *args:
-    cargo run -p pgtop -- {{args}}
+    cargo run -p neverlight-pgtop -- {{args}}
 
 # A flamegraph of the TUI (cargo-flamegraph): just flamegraph monitor <remote>
 flamegraph *args:
     CARGO_PROFILE_RELEASE_DEBUG=true RUSTFLAGS="-C force-frame-pointers=yes" \
-        cargo flamegraph -p pgtop --bin pgtop -- {{args}}
+        cargo flamegraph -p neverlight-pgtop --bin neverlight-pgtop -- {{args}}
 
 # Is REF on main with every required check passed? (what release.yml asks first; needs gh)
 release-gate ref:

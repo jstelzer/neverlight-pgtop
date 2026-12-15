@@ -1,5 +1,5 @@
 use super::*;
-use pgtop_core::hunt::{CheckReport, Evidence, SCHEMA};
+use neverlight_pgtop_core::hunt::{CheckReport, Evidence, SCHEMA};
 
 fn report(findings: Vec<Finding>, statuses: &[Status]) -> Report {
     Report {
@@ -91,7 +91,7 @@ fn the_text_report_reads_finding_by_finding() {
     );
     let text = text(&r);
     for line in [
-        "pgtop hunt: database app on PostgreSQL 18.1 (primary)",
+        "neverlight-pgtop hunt: database app on PostgreSQL 18.1 (primary)",
         "[HIGH] Unbounded WAL retention  (replication.slot_unbounded_retention)",
         "  Object:   replication slot 'migration_2024'",
         "  Evidence: active=false, retained_wal=47.2 GiB",

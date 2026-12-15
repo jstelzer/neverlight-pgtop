@@ -5,7 +5,7 @@
 use super::*;
 use crate::db::{InvalidIndexes, SequencesNearLimit, SettingProblem, XminHorizon};
 use crate::hunt::{Finding, Severity, Thresholds};
-use pgtop_queries::queries::hunt::{
+use neverlight_pgtop_queries::queries::hunt::{
     HuntArchiver, HuntAutovacuumOff, HuntPrepared, HuntSettings, HuntSlots, HuntWraparound,
 };
 use std::time::Duration;

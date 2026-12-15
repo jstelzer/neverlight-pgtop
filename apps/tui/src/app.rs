@@ -3,10 +3,10 @@ use crate::layout::{Layout, Tab};
 use crate::query_system::{PredefinedQuery, QueryRegistry, QueryResult};
 use crate::state::{ConnectionInfo, SearchState, TabsState};
 use crossterm::event::KeyCode;
-use pgtop_core::config::SessionLimits;
-use pgtop_core::db::DbClient;
-use pgtop_core::runner::{Runner, Update, pacing};
-use pgtop_core::scheduler::Freshness;
+use neverlight_pgtop_core::config::SessionLimits;
+use neverlight_pgtop_core::db::DbClient;
+use neverlight_pgtop_core::runner::{Runner, Update, pacing};
+use neverlight_pgtop_core::scheduler::Freshness;
 use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
@@ -59,7 +59,7 @@ pub struct App<'a> {
     wanted: BTreeMap<Consumer, (Job, u32)>,
     limits: SessionLimits,
     // Configurable timing settings
-    pub timing_config: pgtop_core::config::TimingConfig,
+    pub timing_config: neverlight_pgtop_core::config::TimingConfig,
     // Layout mode (#38, `crate::layout_mode`)
     pub mode: crate::layout_mode::Mode,
     pub keys: crate::keys::LayoutKeys,
@@ -81,7 +81,7 @@ impl<'a> App<'a> {
     pub fn new(
         title: &'a str,
         dbclient: DbClient,
-        remote_config: &pgtop_core::config::RemoteConfig,
+        remote_config: &neverlight_pgtop_core::config::RemoteConfig,
         layout: Layout,
     ) -> App<'a> {
         let connection_info = ConnectionInfo {
@@ -125,7 +125,7 @@ impl<'a> App<'a> {
             mode: crate::layout_mode::Mode::Normal,
             keys: crate::keys::LayoutKeys::default(),
             layout_name: "default".to_string(),
-            layouts_dir: pgtop_core::layout::dir().unwrap_or_default(),
+            layouts_dir: neverlight_pgtop_core::layout::dir().unwrap_or_default(),
             notice: None,
             pane_area: ratatui::layout::Rect::default(),
             tab_bar: Vec::new(),
@@ -193,7 +193,7 @@ impl<'a> App<'a> {
 
     /// Tell the scheduler what changed: a tab, a pick, a refresh interval.
     /// Whether the pool can connect now, or is waiting to try again.
-    pub fn link_status(&self) -> pgtop_core::link::Status {
+    pub fn link_status(&self) -> neverlight_pgtop_core::link::Status {
         self.runner.link_status()
     }
 
@@ -372,12 +372,12 @@ impl<'a> App<'a> {
         &self,
         remote_name: &str,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let mut config = pgtop_core::config::load_config()?;
+        let mut config = neverlight_pgtop_core::config::load_config()?;
 
         // Find and update the remote with the current timing settings
         if let Some(remote) = config.remotes.iter_mut().find(|r| r.name == remote_name) {
             remote.timing = self.timing_config.clone();
-            pgtop_core::config::save_config(&config)?;
+            neverlight_pgtop_core::config::save_config(&config)?;
         }
 
         Ok(())

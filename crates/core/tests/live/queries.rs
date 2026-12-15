@@ -1,12 +1,12 @@
 use crate::common::*;
-use pgtop_core::config::{SessionLimits, SslMode};
-use pgtop_core::db::DbClient;
-use pgtop_core::hunt::{Status, Thresholds};
+use neverlight_pgtop_core::config::{SessionLimits, SslMode};
+use neverlight_pgtop_core::db::DbClient;
+use neverlight_pgtop_core::hunt::{Status, Thresholds};
 use std::time::Duration;
 
-/// Give the server what pgtop exists to show: a session idle in a
+/// Give the server what neverlight-pgtop exists to show: a session idle in a
 /// transaction holding a lock, another blocked on it, and a slow query.
-/// SHARE blocks the waiter's EXCLUSIVE but not reads, so pgtop's size
+/// SHARE blocks the waiter's EXCLUSIVE but not reads, so neverlight-pgtop's size
 /// queries aren't held up (ACCESS EXCLUSIVE would stop them at
 /// lock_timeout, as it should). The holder lets go after 3 s.
 async fn make_busy() -> (DbClient, Vec<tokio::task::JoinHandle<()>>) {
@@ -19,11 +19,13 @@ async fn make_busy() -> (DbClient, Vec<tokio::task::JoinHandle<()>>) {
     let busy = client(&remote("localhost", mode(SslMode::Prefer), limits));
     let setup = busy.pool.get().await.expect("connect");
     setup
-        .batch_execute("BEGIN READ WRITE; CREATE TABLE IF NOT EXISTS pgtop_busy (id int); COMMIT")
+        .batch_execute(
+            "BEGIN READ WRITE; CREATE TABLE IF NOT EXISTS neverlight_pgtop_busy (id int); COMMIT",
+        )
         .await
-        .expect("create pgtop_busy");
+        .expect("create neverlight_pgtop_busy");
     setup
-        .batch_execute("BEGIN READ WRITE; LOCK TABLE pgtop_busy IN SHARE MODE")
+        .batch_execute("BEGIN READ WRITE; LOCK TABLE neverlight_pgtop_busy IN SHARE MODE")
         .await
         .expect("hold the lock");
     let mut tasks = vec![tokio::spawn(async move {
@@ -31,7 +33,7 @@ async fn make_busy() -> (DbClient, Vec<tokio::task::JoinHandle<()>>) {
         drop(setup);
     })];
     for load in [
-        "BEGIN READ WRITE; LOCK TABLE pgtop_busy IN EXCLUSIVE MODE; COMMIT",
+        "BEGIN READ WRITE; LOCK TABLE neverlight_pgtop_busy IN EXCLUSIVE MODE; COMMIT",
         "SELECT pg_sleep(2)",
     ] {
         let conn = busy.pool.get().await.expect("connect");
@@ -43,7 +45,7 @@ async fn make_busy() -> (DbClient, Vec<tokio::task::JoinHandle<()>>) {
     (busy, tasks)
 }
 
-/// Run every query pgtop has on `db`: the names run, and those that failed
+/// Run every query neverlight-pgtop has on `db`: the names run, and those that failed
 /// with their error.
 async fn run_every_query(db: &DbClient) -> (Vec<&'static str>, Vec<String>) {
     let mut ran = Vec::new();
@@ -126,7 +128,7 @@ async fn run_every_query(db: &DbClient) -> (Vec<&'static str>, Vec<String>) {
     (ran, failed)
 }
 
-/// Every query pgtop runs, through its generated row type, on a busy server.
+/// Every query neverlight-pgtop runs, through its generated row type, on a busy server.
 /// A column whose type or nullability differs between versions, or that's
 /// NULL for some kind of backend, fails here.
 #[tokio::test]
@@ -172,12 +174,12 @@ async fn every_query_runs_and_decodes() {
 #[tokio::test]
 #[ignore = "needs a database: just test-live <pg>"]
 async fn every_query_runs_as_pg_monitor() {
-    let role = unique("pgtop_monitor");
+    let role = unique("neverlight_pgtop_monitor");
     let setup = setup_session().await;
     setup
         .batch_execute(&format!(
             "CREATE ROLE {role} LOGIN PASSWORD '{}' IN ROLE pg_monitor",
-            env("PGTOP_LIVE_PASSWORD")
+            env("NEVERLIGHT_PGTOP_LIVE_PASSWORD")
         ))
         .await
         .expect("create role");
@@ -195,7 +197,7 @@ async fn every_query_runs_as_pg_monitor() {
         ))
         .await
         .expect("drop role");
-    // These read the config files, which pg_monitor may not: pgtop runs
+    // These read the config files, which pg_monitor may not: neverlight-pgtop runs
     // them only after config_file_access says it can. Anything else failing
     // is a query pg_monitor should be able to run and can't.
     let needs_file_access = [

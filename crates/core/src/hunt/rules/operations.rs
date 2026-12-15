@@ -3,7 +3,7 @@
 use super::{bytes, duration, fact};
 use crate::db::InvalidIndexes;
 use crate::hunt::{Finding, Severity, Thresholds};
-use pgtop_queries::queries::hunt::HuntPrepared;
+use neverlight_pgtop_queries::queries::hunt::HuntPrepared;
 
 /// Prepared transactions left behind: they hold locks and the xmin
 /// horizon, across restarts.

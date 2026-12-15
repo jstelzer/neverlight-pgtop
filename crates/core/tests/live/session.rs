@@ -1,5 +1,5 @@
 use crate::common::*;
-use pgtop_core::config::{RemoteConfig, SessionLimits, SslMode};
+use neverlight_pgtop_core::config::{RemoteConfig, SessionLimits, SslMode};
 use std::time::{Duration, Instant};
 use tokio_postgres::error::SqlState;
 
@@ -18,7 +18,7 @@ async fn server_version_is_the_one_under_test() {
         .expect("version");
     let version: String = row.get(0);
     assert!(
-        version.starts_with(&env("PGTOP_LIVE_VERSION")),
+        version.starts_with(&env("NEVERLIGHT_PGTOP_LIVE_VERSION")),
         "server_version_num {version}"
     );
 }
@@ -35,7 +35,7 @@ async fn session_carries_its_limits() {
         .verify_session(&SessionLimits::default())
         .await
         .expect("limits applied");
-    assert_eq!(guards.application_name, "pgtop");
+    assert_eq!(guards.application_name, "neverlight-pgtop");
     assert_eq!(guards.read_only, "on");
     assert_eq!(guards.statement_timeout, "10s");
     assert_eq!(guards.lock_timeout, "1s");
@@ -46,7 +46,7 @@ async fn session_carries_its_limits() {
 #[ignore = "needs a database: just test-live <pg>"]
 async fn session_refuses_writes() {
     // default_transaction_read_only: a write outside an explicit
-    // BEGIN READ WRITE fails. pgtop never opens one; a role without write
+    // BEGIN READ WRITE fails. neverlight-pgtop never opens one; a role without write
     // privileges is what makes it absolute (docs/architecture.md).
     let db = client(&remote(
         "localhost",
@@ -55,7 +55,7 @@ async fn session_refuses_writes() {
     ));
     let conn = db.pool.get().await.expect("connect");
     let Err(e) = conn
-        .batch_execute("CREATE TABLE pgtop_must_not_exist (id int)")
+        .batch_execute("CREATE TABLE neverlight_pgtop_must_not_exist (id int)")
         .await
     else {
         panic!("the server accepted a write");

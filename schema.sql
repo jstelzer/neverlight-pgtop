@@ -22,7 +22,7 @@ SET row_security = off;
 --
 
 
--- pg_stat_statements: pgtop reads its view when it's installed (checked at
+-- pg_stat_statements: neverlight-pgtop reads its view when it's installed (checked at
 -- run time by pg_stat_statements_status). Created here so the query compiles.
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;
 SELECT pg_catalog.set_config('search_path', '"$user", public', false);

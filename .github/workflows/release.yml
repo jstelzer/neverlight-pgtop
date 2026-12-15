@@ -10,13 +10,13 @@ name: Release
 #
 # Provenance: the attest job records, in GitHub's attestation store and the
 # public Sigstore log, that this workflow built each archive at this commit;
-# `gh attestation verify FILE -R jstelzer/pgtop` checks it.
+# `gh attestation verify FILE -R jstelzer/neverlight-pgtop` checks it.
 on:
   push:
     tags: ['v*.*.*']
 
 env:
-  BIN_NAME: pgtop
+  BIN_NAME: neverlight-pgtop
   CARGO_TERM_COLOR: always
 
 permissions:
@@ -99,14 +99,14 @@ jobs:
 
       - name: Build Linux
         if: matrix.kind == 'linux-gnu' || matrix.kind == 'linux-musl'
-        run: cargo build --release --locked -p pgtop --target ${{ matrix.targets }}
+        run: cargo build --release --locked -p neverlight-pgtop --target ${{ matrix.targets }}
 
       - name: Build macOS (both architectures, lipo, ad-hoc codesign)
         if: matrix.kind == 'mac-universal'
         run: |
           set -euxo pipefail
-          cargo build --release --locked -p pgtop --target aarch64-apple-darwin
-          cargo build --release --locked -p pgtop --target x86_64-apple-darwin
+          cargo build --release --locked -p neverlight-pgtop --target aarch64-apple-darwin
+          cargo build --release --locked -p neverlight-pgtop --target x86_64-apple-darwin
           mkdir -p dist/out
           lipo -create \
             "target/aarch64-apple-darwin/release/${BIN_NAME}" \

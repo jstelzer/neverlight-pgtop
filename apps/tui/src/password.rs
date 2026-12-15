@@ -1,6 +1,6 @@
-use pgtop_core::config::{Auth, RemoteConfig};
-use pgtop_core::credentials::{Password, env_password, password, store_password};
-use pgtop_core::rds_iam::IamTokens;
+use neverlight_pgtop_core::config::{Auth, RemoteConfig};
+use neverlight_pgtop_core::credentials::{Password, env_password, password, store_password};
+use neverlight_pgtop_core::rds_iam::IamTokens;
 use rpassword::read_password;
 use std::io::{self, Write};
 use std::sync::Arc;

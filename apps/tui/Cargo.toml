@@ -1,5 +1,5 @@
 [package]
-name = "pgtop"
+name = "neverlight-pgtop"
 version = "0.0.1"
 description = "A tui to monitor postgres"
 edition.workspace = true
@@ -12,15 +12,15 @@ publish.workspace = true
 workspace = true
 
 [[bin]]
-name = "pgtop"
+name = "neverlight-pgtop"
 path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
 clap_complete.workspace = true
 crossterm.workspace = true
-pgtop-core.workspace = true
-pgtop-queries.workspace = true
+neverlight-pgtop-core.workspace = true
+neverlight-pgtop-queries.workspace = true
 ratatui.workspace = true
 rpassword.workspace = true
 rust_decimal.workspace = true

@@ -6,7 +6,7 @@
 use crate::cancel::Session;
 use crate::db::{DbClient, TopBarInfo};
 use crate::sessions::Sessions;
-use pgtop_queries::queries::top_bar_query::{
+use neverlight_pgtop_queries::queries::top_bar_query::{
     server_kind, sessions_visible, top_bar_info, wal_written,
 };
 use std::error::Error;
@@ -20,7 +20,7 @@ pub struct TopBarSample {
     /// Whether the server is Aurora.
     pub aurora: bool,
     /// What this role sees of other sessions: asked every sample, so a
-    /// grant made while pgtop runs shows at the next one.
+    /// grant made while neverlight-pgtop runs shows at the next one.
     pub sessions: Sessions,
 }
 

@@ -1,10 +1,10 @@
 ---------------------------- MODULE Reconnect ----------------------------
 (***************************************************************************)
-(* How pgtop's pool gets connections while the server comes and goes      *)
+(* How neverlight-pgtop's pool gets connections while the server comes and goes      *)
 (* (#66): RDS Proxy closing idle clients, a failover, a restart, a         *)
 (* credential running out. The observer must never become the incident,   *)
 (* so a server that's down or coming back up sees at most one connect      *)
-(* attempt from pgtop at a time, spaced by a backoff that only grows while *)
+(* attempt from neverlight-pgtop at a time, spaced by a backoff that only grows while *)
 (* the server stays away, and no query runs on a connection whose session  *)
 (* limits haven't been checked.                                            *)
 (*                                                                         *)
@@ -14,13 +14,13 @@
 (* once the backoff has run out, and that one attempt is the probe. A new *)
 (* connection's limits are verified before the caller gets it. A failed   *)
 (* connect or verification takes the link down and the backoff up a       *)
-(* level. pgtop learns the server went away only by failing to connect:   *)
+(* level. neverlight-pgtop learns the server went away only by failing to connect:   *)
 (* a query on a dead connection just fails, and the pool drops it.        *)
 (*                                                                         *)
 (* Abstractions, so TLC can check every behaviour:                         *)
 (*  - Time: the backoff's timer just fires (Ready); its length is level's *)
 (*    and the implementation's (doubling to a cap, with jitter).          *)
-(*  - The server: up, down, or "unlimited": back without pgtop's limits   *)
+(*  - The server: up, down, or "unlimited": back without neverlight-pgtop's limits   *)
 (*    (a pooler that drops startup options). Any change is a restart: it  *)
 (*    kills every connection.                                              *)
 (*  - A caller refused while the link is down does nothing (a stutter):   *)
@@ -37,7 +37,7 @@ ASSUME PoolSize \in Nat \ {0} /\ MaxLevel \in Nat \ {0}
 
 VARIABLES
     server,  \* "up", "down" or "unlimited"
-    link,    \* "connected" or "down": what pgtop believes
+    link,    \* "connected" or "down": what neverlight-pgtop believes
     level,   \* backoff level: 0 when connected, 1..MaxLevel when down
     ready,   \* the backoff ran out: one probe may go
     caller,  \* [Callers -> {"idle", "connecting", "verifying", "querying"}]
@@ -183,7 +183,7 @@ OneAttempt == Cardinality(Attempting) <= 1
 \* 2. No query runs on a connection whose limits weren't checked.
 NoQueryUnverified == \A c \in Querying : conn[c] \in {"verified", "dead"}
 
-\* 3. pgtop never holds more connections than the pool's size.
+\* 3. neverlight-pgtop never holds more connections than the pool's size.
 BoundedPool == Live <= PoolSize
 
 \* The level says where the link is.

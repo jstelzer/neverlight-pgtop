@@ -3,7 +3,9 @@
 use super::{WRAPAROUND, fact};
 use crate::db::XminHorizon;
 use crate::hunt::{Finding, Severity, Thresholds};
-use pgtop_queries::queries::hunt::{HuntAutovacuumOff, HuntAutovacuumThresholds, HuntWraparound};
+use neverlight_pgtop_queries::queries::hunt::{
+    HuntAutovacuumOff, HuntAutovacuumThresholds, HuntWraparound,
+};
 
 /// Transaction ID and multixact age: near the stop, or past the point
 /// where autovacuum should have frozen it and hasn't.

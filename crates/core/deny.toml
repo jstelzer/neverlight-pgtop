@@ -1,4 +1,4 @@
-# Architecture rules for pgtop-core (the headless engine).
+# Architecture rules for neverlight-pgtop-core (the headless engine).
 # `just check-architecture` runs `cargo deny check bans` with this file on this
 # crate's manifest, so the graph is this crate's own dependency tree, not the
 # workspace's. Each ban's reason names the rule it enforces
@@ -21,7 +21,7 @@ deny = [
     { crate = "ratatui-core", reason = "core is headless: no terminal UI crates (docs/architecture.md)" },
     { crate = "crossterm", reason = "core is headless: no terminal UI crates (docs/architecture.md)" },
     { crate = "rpassword", reason = "asking the user for a password is the frontend's job; core only reads and writes credentials (docs/architecture.md)" },
-    { crate = "pgtop", reason = "core doesn't depend on a frontend (docs/architecture.md)" },
+    { crate = "neverlight-pgtop", reason = "core doesn't depend on a frontend (docs/architecture.md)" },
     { crate = "native-tls", reason = "TLS is rustls with aws-lc-rs, the AWS crates' HTTPS client included: no second TLS stack (docs/architecture.md)" },
     { crate = "openssl", reason = "TLS is rustls with aws-lc-rs, the AWS crates' HTTPS client included: no second TLS stack (docs/architecture.md)" },
     { crate = "openssl-sys", reason = "TLS is rustls with aws-lc-rs, the AWS crates' HTTPS client included: no second TLS stack (docs/architecture.md)" },
