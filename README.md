@@ -36,11 +36,15 @@ postgres@localhost:5432/mydb | PG 18.1 | TPS: 2.50 | RPS: 150.2 | WAL: 1.20 MB/s
 - **Use**: Indicates overall transactional load and write activity
 - **Example**: `TPS: 2.5` = 2.5 transactions/second
 
-**RPS (Rows Per Second)**  
+**RPS (Rows read Per Second)**
 - **Source**: `tup_returned` from `pg_stat_database`
-- **Meaning**: Rows/tuples returned per second from SELECT queries
-- **Use**: Indicates read activity and data retrieval volume
-- **Example**: `RPS: 150.2` = 150 rows/second returned
+- **Meaning**: Live rows fetched by sequential scans plus entries returned
+  by index scans, per second, for every kind of statement. Not rows sent
+  to clients: a scan that filters most of its rows away still counts them
+- **Use**: How much reading the server does. RPS climbing while TPS holds
+  steady usually means a plan started scanning more (a lost index, stale
+  statistics)
+- **Example**: `RPS: 150.2` = 150 rows read per second
 
 **WAL (bytes written to the write-ahead log per second)**
 - **Source**: `wal_bytes` from `pg_stat_wal`
@@ -49,8 +53,11 @@ postgres@localhost:5432/mydb | PG 18.1 | TPS: 2.50 | RPS: 150.2 | WAL: 1.20 MB/s
 
 **Cache Hit Ratio**
 - **Source**: `blks_hit / (blks_hit + blks_read)` from `pg_stat_database`
-- **Meaning**: Percentage of reads served from memory vs disk
-- **Use**: Higher is better (>95% is excellent)
+- **Meaning**: Percentage of block reads found in Postgres's buffer cache
+  (`shared_buffers`). The rest were read through the OS, which may still
+  have them in its page cache: this is not a disk hit rate
+- **Use**: Higher is better (>95% is excellent); a drop means the working
+  set no longer fits in `shared_buffers`
 - **Color**: Green (>95%), Yellow (>85%), Red (<85%)
 
 **Timing Display**
@@ -63,7 +70,11 @@ intervals, and **(timed out)** when its last run was cancelled for taking
 too long; it keeps showing the last rows it had.
 
 A session that isn't encrypted shows a red **PLAINTEXT** after
-`user@host`: anyone on the network path can read it, password included.
+`user@host`: anyone on the network path can read its queries and results,
+and change them. Whether the password crosses it too depends on the
+server's authentication: `scram-sha-256` never sends it, `md5` sends a hash
+that can be cracked offline, and `password`, `ldap`, `radius` and `pam`
+send it as typed.
 It's checked on every refresh, so a `prefer` connection that fell back
 to plaintext shows too.
 

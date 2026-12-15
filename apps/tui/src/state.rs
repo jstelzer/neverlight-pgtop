@@ -8,8 +8,9 @@ pub struct ConnectionInfo {
     pub database: String,
     pub user: String,
     pub version: Option<String>,
-    /// Transactions, rows returned and WAL bytes per second between the last
-    /// two samples (#31); none until there are two.
+    /// Transactions, rows read (`tup_returned`: scanned, not sent to
+    /// clients) and WAL bytes per second between the last two samples
+    /// (#31); none until there are two.
     pub tps: Option<f64>,
     pub qps: Option<f64>,
     pub wal_per_s: Option<f64>,
