@@ -75,44 +75,73 @@ pub fn fk_unindexed(rows: &[HuntFkUnindexed], t: &Thresholds) -> Vec<Finding> {
 /// Indexes another index already covers: the same definition twice (a
 /// fact: the copy protects nothing and every write pays for it), or a
 /// btree whose columns lead another's (advice: the shorter one can still
-/// be the cheaper read).
+/// be the cheaper read). One finding an index, naming every index that
+/// covers it; a copy is a duplicate first, whatever else also covers it.
 pub fn index_overlap(rows: &[HuntIndexOverlap], t: &Thresholds) -> Vec<Finding> {
-    rows.iter()
-        .map(|row| {
-            let object = format!("index {} on {}", row.dropped, row.table_name);
-            let evidence = [
-                ("covered_by", row.kept.clone()),
-                ("size", bytes(row.dropped_bytes)),
-                ("scans", row.dropped_scans.to_string()),
-                ("backs_a_constraint", row.dropped_constrained.to_string()),
-                ("definition", row.dropped_definition.clone()),
-                ("covered_by_definition", row.kept_definition.clone()),
-            ];
-            if row.overlap == "duplicate" {
-                fact(
-                    "schema.index_duplicate",
-                    if row.dropped_bytes >= t.index_large_bytes {
-                        Severity::Medium
-                    } else {
-                        Severity::Low
-                    },
-                    "Duplicate index",
-                    object,
-                    &evidence,
-                    "Every write maintains both copies, and both take memory and WAL; no query needs the second.",
-                    "DROP INDEX CONCURRENTLY the copy. If it backs a constraint, drop the constraint instead, once nothing depends on it.",
-                )
+    let mut dropped: Vec<&str> = Vec::new();
+    for row in rows {
+        if !dropped.contains(&row.dropped.as_str()) {
+            dropped.push(&row.dropped);
+        }
+    }
+    dropped
+        .into_iter()
+        .filter_map(|name| {
+            let of = |overlap: &str| -> Vec<&HuntIndexOverlap> {
+                rows.iter()
+                    .filter(|r| r.dropped == name && r.overlap == overlap)
+                    .collect()
+            };
+            let duplicates = of("duplicate");
+            let covering = if duplicates.is_empty() {
+                of("prefix")
             } else {
-                advice(
-                    "schema.index_redundant",
-                    Severity::Low,
-                    "Index covered by a longer one",
-                    object,
-                    &evidence,
-                    "The longer index serves the same lookups; this one costs every write for the reads it makes slightly cheaper.",
-                    "If its scans are few, DROP INDEX CONCURRENTLY it and watch the queries that used it.",
-                )
-            }
+                duplicates
+            };
+            let (&row, _) = covering.split_first()?;
+            Some(covered(row, &covering, t))
         })
         .collect()
+}
+
+/// The finding for one index from every row that covers it, all of one
+/// overlap; `row` is the first.
+fn covered(row: &HuntIndexOverlap, rows: &[&HuntIndexOverlap], t: &Thresholds) -> Finding {
+    let join = |field: fn(&HuntIndexOverlap) -> &str, by: &str| {
+        rows.iter().map(|r| field(r)).collect::<Vec<_>>().join(by)
+    };
+    let object = format!("index {} on {}", row.dropped, row.table_name);
+    let evidence = [
+        ("covered_by", join(|r| &r.kept, ", ")),
+        ("size", bytes(row.dropped_bytes)),
+        ("scans", row.dropped_scans.to_string()),
+        ("backs_a_constraint", row.dropped_constrained.to_string()),
+        ("definition", row.dropped_definition.clone()),
+        ("covered_by_definition", join(|r| &r.kept_definition, "; ")),
+    ];
+    if row.overlap == "duplicate" {
+        fact(
+            "schema.index_duplicate",
+            if row.dropped_bytes >= t.index_large_bytes {
+                Severity::Medium
+            } else {
+                Severity::Low
+            },
+            "Duplicate index",
+            object,
+            &evidence,
+            "Every write maintains both copies, and both take memory and WAL; no query needs the second.",
+            "DROP INDEX CONCURRENTLY the copy. If it backs a constraint, drop the constraint instead, once nothing depends on it.",
+        )
+    } else {
+        advice(
+            "schema.index_redundant",
+            Severity::Low,
+            "Index covered by a longer one",
+            object,
+            &evidence,
+            "The longer index serves the same lookups; this one costs every write for the reads it makes slightly cheaper.",
+            "If its scans are few, DROP INDEX CONCURRENTLY it and watch the queries that used it.",
+        )
+    }
 }
