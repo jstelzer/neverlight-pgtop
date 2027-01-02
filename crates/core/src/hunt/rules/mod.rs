@@ -11,7 +11,7 @@ mod schema;
 mod security;
 mod vacuum;
 
-pub use configuration::{settings, settings_not_in_effect, work_mem_overcommit};
+pub use configuration::{full_page_writes, settings, settings_not_in_effect, work_mem_overcommit};
 pub use operations::{invalid_indexes, prepared};
 pub use performance::{checkpoint_pressure, temp_file_churn};
 pub use replication::{archiver, slots};

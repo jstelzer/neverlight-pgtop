@@ -417,7 +417,7 @@ limits as monitoring: read-only, one query at a time.
 
 | Rule | Severity |
 |---|---|
-| `configuration.durability` | `fsync` off critical; `full_page_writes` off high; `synchronous_commit` off medium |
+| `configuration.durability` | `fsync` off critical; `full_page_writes` off high (not on Aurora); `synchronous_commit` off medium |
 | `configuration.not_in_effect` | a rejected config line high; a setting waiting for a restart medium |
 | `replication.slot_lost` | `wal_status` lost critical, unreserved high |
 | `replication.slot_unbounded_retention` | an inactive slot with no `max_slot_wal_keep_size`: high from 1 GiB kept, else medium |
@@ -431,7 +431,7 @@ limits as monitoring: read-only, one query at a time.
 | `schema.sequence_exhaustion` | critical from 98% used, high from 90%, medium from 75% |
 | `schema.fk_unindexed` | **advice**: a foreign key no index leads with; medium from a 100 MiB referencing table, low from 1 MiB |
 | `schema.index_duplicate` | the same index twice: medium from 1 GiB, else low |
-| `schema.index_redundant` | **advice**: a plain btree whose columns lead another's: low |
+| `schema.index_redundant` | **advice**: a plain btree whose columns lead another's: low. One finding an index, naming every index that covers it |
 | `security.definer_search_path` | a `SECURITY DEFINER` function with no `search_path` of its own: high |
 | `security.public_create` | a schema where `PUBLIC` can `CREATE`: high |
 | `security.privileged_login` | a login role with `SUPERUSER` or `BYPASSRLS`: high |

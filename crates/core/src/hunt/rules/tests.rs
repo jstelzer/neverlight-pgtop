@@ -264,13 +264,19 @@ fn durability_and_autovacuum_settings() {
         rules_of(&found),
         [
             ("configuration.durability", Severity::Critical),
-            ("configuration.durability", Severity::High),
             ("configuration.durability", Severity::Medium),
             ("vacuum.autovacuum_off", Severity::High),
             ("vacuum.autovacuum_off", Severity::High)
         ]
     );
     assert_eq!(evidence(&found[0], "fsync"), "off");
+    assert!(full_page_writes(&safe).is_empty());
+    let torn = full_page_writes(&unsafe_);
+    assert_eq!(
+        rules_of(&torn),
+        [("configuration.durability", Severity::High)]
+    );
+    assert_eq!(evidence(&torn[0], "full_page_writes"), "off");
     let local = HuntSettings {
         synchronous_commit: "local".into(),
         ..safe

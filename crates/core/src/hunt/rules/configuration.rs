@@ -43,7 +43,8 @@ pub fn settings_not_in_effect(rows: &[SettingProblem]) -> (Vec<Finding>, Vec<Str
     (found, gaps)
 }
 
-/// Durability traded away, autovacuum switched off.
+/// Durability traded away, autovacuum switched off. full_page_writes is
+/// `full_page_writes`'s: it depends on the storage.
 pub fn settings(row: &HuntSettings) -> Vec<Finding> {
     let mut found = Vec::new();
     let mut push = |rule, severity, title, name: &str, value: &str, risk, remediation| {
@@ -67,17 +68,6 @@ pub fn settings(row: &HuntSettings) -> Vec<Finding> {
             &row.fsync,
             "A crash or power loss can corrupt the whole cluster, not just lose recent commits.",
             "Turn fsync on. Only a throwaway cluster can run without it.",
-        );
-    }
-    if row.full_page_writes == "off" {
-        push(
-            "configuration.durability",
-            Severity::High,
-            "full_page_writes is off",
-            "full_page_writes",
-            &row.full_page_writes,
-            "A crash during a page write can leave a torn page that WAL replay can't repair.",
-            "Turn full_page_writes on unless the storage guarantees atomic page writes.",
         );
     }
     if row.synchronous_commit == "off" {
@@ -114,6 +104,23 @@ pub fn settings(row: &HuntSettings) -> Vec<Finding> {
         );
     }
     found
+}
+
+/// Torn pages: full_page_writes off. Not on Aurora, whose storage
+/// doesn't tear pages and runs with it off by design.
+pub fn full_page_writes(row: &HuntSettings) -> Vec<Finding> {
+    if row.full_page_writes != "off" {
+        return Vec::new();
+    }
+    vec![fact(
+        "configuration.durability",
+        Severity::High,
+        "full_page_writes is off",
+        "setting full_page_writes".to_string(),
+        &[("full_page_writes", row.full_page_writes.clone())],
+        "A crash during a page write can leave a torn page that WAL replay can't repair.",
+        "Turn full_page_writes on unless the storage guarantees atomic page writes.",
+    )]
 }
 
 /// work_mem for every connection at once against the host's memory less

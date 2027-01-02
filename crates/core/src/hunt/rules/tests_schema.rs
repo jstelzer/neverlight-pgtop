@@ -55,13 +55,17 @@ fn foreign_keys_without_an_index_are_advice_by_the_tables_size() {
 }
 
 fn overlap(kind: &str, bytes: i64) -> HuntIndexOverlap {
+    covered_by(kind, bytes, "orders_customer_created_idx")
+}
+
+fn covered_by(kind: &str, bytes: i64, kept: &str) -> HuntIndexOverlap {
     HuntIndexOverlap {
         overlap: kind.into(),
         table_name: "orders".into(),
         dropped: "orders_customer_idx".into(),
-        kept: "orders_customer_created_idx".into(),
+        kept: kept.into(),
         dropped_definition: "CREATE INDEX orders_customer_idx ...".into(),
-        kept_definition: "CREATE INDEX orders_customer_created_idx ...".into(),
+        kept_definition: format!("CREATE INDEX {kept} ..."),
         dropped_bytes: bytes,
         dropped_scans: 7,
         dropped_constrained: false,
@@ -90,6 +94,41 @@ fn a_duplicate_is_a_fact_and_a_prefix_is_advice() {
         "orders_customer_created_idx"
     );
     assert_eq!(evidence(&found[0], "scans"), "7");
+}
+
+#[test]
+fn an_index_covered_twice_is_one_finding_naming_both() {
+    let rows = [
+        covered_by("prefix", 1, "orders_customer_created_idx"),
+        covered_by("prefix", 1, "orders_customer_status_idx"),
+    ];
+    let found = index_overlap(&rows, &t());
+    assert_eq!(
+        judged(&found),
+        [("schema.index_redundant", Severity::Low, Kind::Advice)]
+    );
+    assert_eq!(
+        evidence(&found[0], "covered_by"),
+        "orders_customer_created_idx, orders_customer_status_idx"
+    );
+    assert_eq!(
+        evidence(&found[0], "covered_by_definition"),
+        "CREATE INDEX orders_customer_created_idx ...; CREATE INDEX orders_customer_status_idx ..."
+    );
+}
+
+#[test]
+fn a_copy_that_also_leads_a_longer_index_is_a_duplicate() {
+    let rows = [
+        covered_by("prefix", 1, "orders_customer_created_idx"),
+        covered_by("duplicate", 1, "orders_customer_idx1"),
+    ];
+    let found = index_overlap(&rows, &t());
+    assert_eq!(
+        judged(&found),
+        [("schema.index_duplicate", Severity::Low, Kind::Fact)]
+    );
+    assert_eq!(evidence(&found[0], "covered_by"), "orders_customer_idx1");
 }
 
 /// 10,000 live rows; the server's defaults: 50 + 0.2 × rows to vacuum,

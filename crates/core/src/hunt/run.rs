@@ -80,9 +80,17 @@ impl DbClient {
         Ok(match check {
             Check::Settings => {
                 let session = self.session().await?;
-                checked(rules::settings(
-                    &hunt_settings().bind(&session).one().await?,
-                ))
+                let row = hunt_settings().bind(&session).one().await?;
+                let found = rules::settings(&row);
+                if server.aurora {
+                    (
+                        Status::Checked,
+                        vec!["full_page_writes: Aurora's storage doesn't tear pages".to_string()],
+                        found,
+                    )
+                } else {
+                    checked([found, rules::full_page_writes(&row)].concat())
+                }
             }
             Check::SettingsNotInEffect => {
                 let (found, gaps) =
